@@ -26,7 +26,7 @@ export class ETrack {
     }
     const h = new Float64Array(n);
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let v = Math.atan2(this.x[b] - this.x[a], -(this.z[b] - this.z[a])); if (i) { while (v - h[i - 1] > Math.PI) v -= 2 * Math.PI; while (v - h[i - 1] < -Math.PI) v += 2 * Math.PI; } h[i] = v; }
-    this.h = h; this.widths(wd); this.stages(j); this.line(); this.speeds(); this.boards(); this.signs(j);
+    this.h = h; this.wd = wd; this.widths(wd); this.stages(j); this.line(); this.speeds(); this.boards(); this.signs(j);
     this.grid = new Map(); for (let i = 0; i < n; i += 4) { const k = Math.floor(this.x[i] / 250) * 65536 + Math.floor(this.z[i] / 250); (this.grid.get(k) ?? this.grid.set(k, []).get(k)).push(i); }
   }
   widths(wd) {

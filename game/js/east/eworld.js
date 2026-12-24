@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, lerp, smooth, rng, STAGES } from '../track.js';
+import { clamp, lerp, smooth, noise, rng, STAGES } from '../track.js';
 import { M, tools } from '../world.js';
 import { night } from '../relief.js';
 import { ETerrain, CELL, key } from './eterrain.js';
 import { F } from './etrack.js';
 import { extras } from './layers.js';
-import { C } from './cfg.js';
+import { C, ROUTE } from './cfg.js';
 import { barriers, barrierKind } from './barrier.js';
 import * as furniture from './furniture.js';
+import { grade, opened, centre, earth } from './real.js';
+import { getFlora } from '../central/flora.js';
 
 export const CH = 200, BUDGET = 6, SHOULDER = .8;
 const std = o => new THREE.MeshStandardMaterial({ roughness: .9, ...o }), DS = THREE.DoubleSide;
@@ -20,7 +22,7 @@ export const MATS = {
   exit: new THREE.MeshBasicMaterial({ color: '#1fd86a' }),
 };
 const tone = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const DIRT = tone('#8a8270'), STONE = tone('#a5a49a'), COVER = tone('#55693a'), ASPH = tone('#ffffff'), HARD = tone('#c9c4b8'), unitC = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+const SOIL = tone('#b9a88c'), GROWN = tone('#90a266'), DIRT = tone('#8a8270'), STONE = tone('#a5a49a'), COVER = tone('#55693a'), ASPH = tone('#ffffff'), HARD = tone('#c9c4b8'), unitC = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 
 const merge = g => {
   const by = new Map();
@@ -34,10 +36,12 @@ const merge = g => {
 export class EWorld {
   constructor(scene, T) {
     this.scene = scene; this.T = T; this.layers = []; this.shapers = []; this.paint = []; this.chunks = new Map(); this.builds = []; this.warmAt = C?.WARM; this.ctx = null; this.last = 0; this.ms = [];
+    if (C) grade(ROUTE);
     for (const f of extras) f(this);
     T.kindOf = (s, side) => barrierKind(this, s, side); this.land = new ETerrain(scene, T, this); this.lampsets = [];
     this.cells = []; for (let i = 0; i * CH < T.length; i++) { const set = new Set(); for (let s = i * CH; s <= Math.min(T.length, (i + 1) * CH); s += 20) { const k = Math.min(T.n - 1, s / 5 | 0), x = T.x[k], z = T.z[k]; for (let a = Math.floor((x - 150) / CELL); a <= Math.floor((x + 150) / CELL); a++) for (let b = Math.floor((z - 150) / CELL); b <= Math.floor((z + 150) / CELL); b++) if (this.land.level.has(key(a, b))) set.add(key(a, b)); } this.cells.push([...set]); }
     for (const f of furniture.layers) f(this);
+    if (C && ROUTE !== 'wuling') opened(this);
   }
   roadDist(x, z, skip = -1e9) {
     const T = this.T; let best = 1e9; const list = this.land.cand.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!list) return best;
@@ -82,7 +86,8 @@ export class EWorld {
     const two = s => !T.oneway(s) && !C?.PLAIN?.(s);
     line(() => .18, .14, M.white, two); line(s => W(s) - .18, .14, M.white);
     line(() => .25, .14, M.yellow, s => T.oneway(s));
-    for (const e of [-.14, .14]) line(s => T.axis(s) + e, .11, M.yellow, two);
+    for (const e of [-.14, .14]) line(s => T.axis(s) + e, .11, M.yellow, s => two(s) && centre(T, s) === 'double');
+    for (let s = Math.ceil(s0 / 9) * 9; s < s1; s += 9) if (two(s) && centre(T, s) === 'dash') line(v => T.axis(v), .12, M.yellow, null, s, Math.min(s1, s + 4));
     for (let s = s0 + 2; s < s1 - 4; s += 10) { const n = T.laneCount(s); for (let l = 1; l < n; l++) for (const dir of T.oneway(s) ? [1] : [1, -1]) line(v => { const L = T.axis(v), w = W(v); return T.oneway(s) ? l * w / n : dir > 0 ? L + l * (w - L) / n : L - l * L / n; }, .13, M.white, null, s, s + 4); }
     for (const side of [-1, 1]) {
       const edge = s => side > 0 ? W(s) : 0, at = (s, e) => edge(s) + side * e;
@@ -94,6 +99,14 @@ export class EWorld {
       }
       const runs = l => l.reduce((o, [a, b]) => { const p = o.at(-1); p && a - p[1] < .1 ? p[1] = b : o.push([a, b]); return o; }, []);
       for (const [a, b] of runs(wall)) {
+        if (C) {
+          const rise = s => clamp(ground(s, at(s, 4.6)) - Y(s), .3, 2.6) * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
+          strip(s => { const y = Y(s), t = rise(s) * (.8 + .4 * noise(s / 13, side * 3)), P = T.pos(s, at(s, 3), {}); if (this.roadDist(P.x, P.z, s) < 1) return null; return [[at(s, 1.5), y - .6, SOIL], [at(s, 1.95), y + t * .3, noise(s / 9, side) > .6 ? SOIL : GROWN], [at(s, 2.9), y + t * .85, GROWN], [at(s, 3.9), y + t + .15, GROWN], [at(s, 4.8), Math.min(y + t, ground(s, at(s, 4.8))) - .3, GROWN]]; }, earth(), { a, b, uv: (s, d, y) => [s / 2.5, (y + d) / 2.5] });
+          const tufts = [], G = getFlora();
+          for (let v = Math.ceil(a / .9) * .9; v < b; v += .9) { const e = 1.9 + R() * 1.9, size = .25 + R() * .4, P = T.pos(v, at(v, 3), {}); if (this.roadDist(P.x, P.z, v) >= 1) tufts.push([v, at(v, e), Y(v) + rise(v) * Math.min(.9, (e - 1.5) / 1.7) - .12, size * 1.6, size * 1.3, size * 1.6, R() * 6.3]); }
+          const m = inst(G.shrub, G.leaves, tufts); if (m) m.userData.shared = true;
+          continue;
+        }
         const h = s => { const d = at(s, 1.9), P = T.pos(s, d, {}); return this.roadDist(P.x, P.z, s) < 1 ? .4 : clamp(ground(s, at(s, 4.6)) - Y(s) - .2, .4, 3.6); };
         const taper = s => (h(s - 6) + 2 * h(s) + h(s + 6)) / 4 * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
         strip(s => [[at(s, 1.55), Y(s) - .8], [at(s, 1.85), Y(s) + taper(s)]], M.conc, { a, b, uv: (s, d, y) => [s / 3, y / 3] });

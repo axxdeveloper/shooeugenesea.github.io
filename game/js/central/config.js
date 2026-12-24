@@ -33,7 +33,7 @@ export const SIGHTS = [
   { name: '長春祠', s: 178605, side: '右', note: '白牆橘瓦祠堂與瀑布' },
   { name: '太魯閣牌樓', s: 180800, side: '左', note: '紅柱琉璃瓦牌樓，終點' },
 ];
-export const DENSE = { 'c-hakka': .5, 'c-valley': 1, 'c-lin37': .7, 'c-deji': .75, 'c-lishan': .45, 'c-alpine': .45, 'c-descent': 1, 'c-upper': .85, 'c-gorge': 0 };
+export const DENSE = { 'c-hakka': .5, 'c-valley': 1, 'c-lin37': .7, 'c-deji': .75, 'c-lishan': .45, 'c-alpine': .7, 'c-descent': 1, 'c-upper': .85, 'c-gorge': 0 };
 export const OVER = { 'c-valley': .35, 'c-deji': .25, 'c-alpine': .1, 'c-descent': .5, 'c-upper': .4 };
 export const MIX = {
   'c-hakka': { front: ['tree', 'bamboo', 'banana', 'shrub', 'betel'], back: ['tree', 'bamboo', 'mound'], low: ['low', 'grass', 'grass', 'shrub'] },

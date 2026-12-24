@@ -133,7 +133,7 @@ export default function (world) {
   const wallKind = (s, side) => {
     const fixed = within(FIXED, s); if (fixed) return fixed[2];
     const r = rng(Math.floor((s + side * 47) / 130) * 13 + side + 40)(), high = s > 68000 && s < 126000;
-    return r < (high ? .08 : .2) ? 'stone' : r < (high ? .4 : .46) ? 'concrete' : r < (high ? .72 : .66) ? 'rock' : 'green';
+    return r < .06 ? 'stone' : r < (high ? .24 : .22) ? 'concrete' : r < (high ? .4 : .32) ? 'rock' : 'green';
   };
   const walled = (s, side) => open(s) && (world.townAt?.(s) ?? 'farm') === 'farm' && ground(s, side, 4.6) > 1.3;
   world.ownWall = (s, side) => s > 154600 && s < 155000 || side > 0 && s > 28880 && s < 28975 ? .05 : walled(s, side) && (cutAt(s, side) || wallKind(s, side) !== 'stone') ? .05 : 0;

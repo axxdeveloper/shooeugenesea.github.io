@@ -81,9 +81,9 @@ export default function (world) {
   const walls = (s, side) => {
     if (!open(s) || T.gorge(s) || side === sideOf(s) || orchard(s, side) || scree(s, side) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null;
     const forced = within(WALLS, s); if (forced) return forced[2] === 'slope' ? [wallM, 6.5] : [ivyM, forced[2] === 'low' ? 2 : 3.6];
-    if (s > 20000 && s < 45000) return noise(s / 140, side * 6.1) > .45 ? [ivyM, 2.4] : null;
-    if (s > 95800 && s < 123500) return noise(s / 210, side * 4.4) > .4 ? [wallM, 6] : noise(s / 130, 9) > .55 ? [ivyM, 2.6] : null;
-    if (s > 66000 && s < 95800 || s > 147900 && s < 156000) return noise(s / 170, side * 2.2) > .42 ? [ivyM, 3.2] : null;
+    if (s > 20000 && s < 45000) return noise(s / 140, side * 6.1) > .6 ? [ivyM, 2.4] : null;
+    if (s > 95800 && s < 123500) return noise(s / 210, side * 4.4) > .62 ? [wallM, 6] : noise(s / 130, 9) > .7 ? [ivyM, 2.6] : null;
+    if (s > 66000 && s < 95800 || s > 147900 && s < 156000) return noise(s / 170, side * 2.2) > .6 ? [ivyM, 3.2] : null;
     return null;
   };
   const wallHeight = (s, side) => { const w = walls(s, side); if (!w) return 0; const rise = ground(s, at_(s, side, 7)); if (within(WALLS, s)) return w[1]; return rise < 1.2 ? 0 : Math.min(w[1] * (.75 + noise(s / 45, 1.1) * .5), rise + 1.2); };
