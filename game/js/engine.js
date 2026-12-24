@@ -99,6 +99,10 @@ export class Sound {
     if (near !== !!this.near) { this.near = near; if (near) this.all.connect(this.echo); this.ramp(this.echo.gain, near ? .24 : 0, .13); this.echoEnd = t + 1.5; }
     if (!near && this.echoEnd && t > this.echoEnd) this.all.disconnect(this.echo), this.echoEnd = 0;
   }
+  joint(level) {
+    const t = this.ac.currentTime, o = node(this.ac, 'createOscillator', {}), g = node(this.ac, 'createGain', { gain: 0 }, this.mix);
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(48, t + .09); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.035 * level, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .1); o.connect(g); o.start(t); o.stop(t + .12);
+  }
   hush() {
     const still = p => { p.cancelScheduledValues(0); p.value = 0; };
     for (const row of this.layers) for (const l of row) l.gain.forEach(g => still(g.gain));
@@ -138,7 +142,7 @@ export class Sound {
     this.ramp(this.pipe.gain.gain, on ? p.hum * (.8 + 1.2 * rev) : 0, .1); this.ramp(this.pipe.filter.frequency, 220 + 380 * rev, .08);
     this.ramp(this.whistle.gain.gain, on ? (p.turbo ? .02 * this.spool + .11 * vent : .05 * Math.abs(this.spool - this.calm)) : 0, p.turbo ? .012 : .1); this.ramp(this.whistle.filter.frequency, p.turbo ? (vent ? 2100 - 900 * gone : 1300 + 900 * this.spool) : 1400 + 800 * this.spool, .05); if (p.turbo) this.whistle.filter.Q.value = vent ? 1.2 : 6;
     this.ramp(this.whine.gain, on && s.boost && !p.rpm ? .0055 * (1 - this.push * .75) : 0, .12); for (const { q, m } of this.motor) this.ramp(q.frequency, (620 + v * 8) * m * (1 + this.wob), .1);
-    this.ramp(this.tyre.gain.gain, on ? .22 * fast : 0, .1); this.ramp(this.tyre.filter.frequency, 220 + 420 * fast, .1);
+    const road = s.surface; this.ramp(this.tyre.gain.gain, on ? .22 * fast * (road === 'bridge' ? .7 : 1) : 0, .1); this.ramp(this.tyre.filter.frequency, (220 + 420 * fast) * (road === 'bridge' ? 1.25 : road === 'shoulder' ? .65 : road === 'rough' ? 1.12 : 1), .1);
     this.ramp(this.wind.gain, on ? fast * fast * (s.boost ? .34 : .26) * (this.cover ? .45 : 1) : 0, .12);
     this.pass(on ? s.rivals : [], v);
     this.space(on ? s.cover : null, on && s.gorge);

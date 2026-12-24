@@ -1,10 +1,11 @@
 const noises = new WeakMap(), noise = ac => { let b = noises.get(ac); if (!b) { b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = b.getChannelData(0); let q = 1; for (let i = 0; i < d.length; i++) { q = q * 16807 % 2147483647; d[i] = q / 1073741823.5 - 1; } noises.set(ac, b); } return b; };
 const env = (ac, out, t, peak, rise, len) => { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + rise); g.gain.exponentialRampToValueAtTime(.0001, t + len); g.connect(out); return g; };
 const hush = (ac, out, t, type, f, q, peak, rise, len) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(); s.buffer = noise(ac); b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b).connect(env(ac, out, t, peak, rise, len)); s.start(t, .1); s.stop(t + len + .02); };
+const crunch = (ac, out, t, peak, len) => { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), lows = [ac.createBiquadFilter(), ac.createBiquadFilter()]; s.buffer = noise(ac); b.type = 'bandpass'; b.frequency.value = 520; b.Q.value = .9; for (const q of lows) q.type = 'lowpass', q.frequency.value = 900; s.connect(b).connect(lows[0]).connect(lows[1]).connect(env(ac, out, t, peak, .003, len)); s.start(t, .1); s.stop(t + len + .02); };
 const note = (ac, out, t, type, f0, f1, peak, rise, len) => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); o.connect(env(ac, out, t, peak, rise, len)); o.start(t); o.stop(t + len + .02); };
 export const CRASH = {
-  car: (ac, out, t, v) => { note(ac, out, t, 'sine', 120, 55, .091 * v, .006, .2); hush(ac, out, t, 'lowpass', 700, .7, .07 * v, .004, .12); note(ac, out, t, 'triangle', 640, 610, .0126 * v, .003, .11); note(ac, out, t, 'triangle', 958, 930, .0084 * v, .003, .08); },
-  truck: (ac, out, t, v) => { note(ac, out, t, 'sine', 75, 38, .097 * v, .008, .4); hush(ac, out, t, 'lowpass', 260, .7, .091 * v, .006, .28); },
+  car: (ac, out, t, v) => { const hard = v > .6 ? v : 0; note(ac, out, t, 'sine', 105, 42, .083 * v, .006, .2 + .14 * v); hush(ac, out, t, 'lowpass', 500, .7, .055 * v, .004, .12); if (hard) crunch(ac, out, t + .03, .06 * hard, .11); },
+  truck: (ac, out, t, v) => { note(ac, out, t, 'sine', 75, 38, .097 * v, .008, .4); hush(ac, out, t, 'lowpass', 260, .7, .091 * v, .006, .28); if (v > .6) crunch(ac, out, t + .03, .025 * v, .12); },
   rail: (ac, out, t, v) => hush(ac, out, t, 'bandpass', 1300, 1.4, .09 * v, .05, .6),
   cone: (ac, out, t, v) => { note(ac, out, t, 'triangle', 430, 250, .033 * v, .003, .08); hush(ac, out, t, 'bandpass', 1900, 2, .05 * v, .002, .06); },
 };
@@ -160,7 +161,7 @@ export function sfx(get, G, T, course, cars) {
     log: [], duck: 0,
     crash() {
       const s = get(); if (!s) return; const now = s.ac.currentTime; quiet = now + 1.5; last = 9; lastAt = now; api.log.push('crash');
-      note(s.ac, s.bus, now, 'sine', 95, 32, .2, .008, .7); hush(s.ac, s.bus, now, 'lowpass', 900, .6, .16, .006, .45); hush(s.ac, s.bus, now + .09, 'bandpass', 2200, 1, .045, .01, .5); note(s.ac, s.bus, now + .02, 'triangle', 410, 370, .028, .004, .3); hush(s.ac, s.bus, now + .3, 'bandpass', 1300, 1.4, .06, .08, .9);
+      note(s.ac, s.bus, now, 'sine', 95, 32, .2, .008, .7); hush(s.ac, s.bus, now, 'lowpass', 900, .6, .16, .006, .45); hush(s.ac, s.bus, now + .09, 'bandpass', 2200, 1, .045, .01, .5); crunch(s.ac, s.bus, now + .02, .05, .14); hush(s.ac, s.bus, now + .3, 'bandpass', 1300, 1.4, .06, .08, .9);
     },
     hit(v, k = 'car') {
       const s = get(); if (!s) return; const now = s.ac.currentTime, held = now < quiet; quiet = now + .9; if (held && !(v > last * 1.5 && now - lastAt >= .3)) return;

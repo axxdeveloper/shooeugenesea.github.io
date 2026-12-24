@@ -161,7 +161,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
       const push = go && (c.dir > 0 || c.v < 3 || c.wreck) ? shove(G, c, now, dd, L, dt) : 0; if (push) c.s += push, c.d += (dd < 0 ? -3 : 3) * dt;
       if (go && !G.acc && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
-        const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
+        const closing = Math.abs(G.v - c.v * c.dir), kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', Math.max(.3, Math.min(.9, .3 + closing / 30)), .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
         if (c.dir < 0) c.give = 4;
       } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', COUPE ? '' : `電池 +${add * 100 | 0}%`, .7); } }
     }
