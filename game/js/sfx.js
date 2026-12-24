@@ -31,7 +31,61 @@ function call(ac, out, t, h, beeps, level, pan, near, far, pass, grow = level) {
 }
 const loud = rel => .18 + .82 / (1 + Math.max(0, rel) / 55), heavy_ = c => /truck|semi|tanker|trailer|bus|coach/.test(c.type);
 const lamp = (c, front) => c.g.children.find(m => { if (!m.isMesh || m.material.vertexColors) return false; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return front ? b.max.z < 0 : b.min.z > 0; });
+const PASS = {
+  car: { f: 96, wave: 'sawtooth', cut: 380, eng: .022, rush: .15, hiss: 950, reach: 6, thump: 0 },
+  heavy: { f: 58, wave: 'sawtooth', cut: 420, eng: .085, rush: .19, hiss: 480, reach: 11, thump: .22 },
+  scooter: { f: 185, wave: 'square', cut: 1100, eng: .022, rush: .05, hiss: 1100, reach: 5, thump: 0 },
+  rival: { f: 390, wave: 'sawtooth', cut: 2100, eng: .045, rush: .12, hiss: 900, reach: 9, thump: 0 },
+};
+function passing(get, G, T, cars) {
+  let ac = null, out, send, room, tun = 0, wait = 0, voices;
+  const build = s => {
+    ac = s.ac; const n = ac.sampleRate * 2, buf = ac.createBuffer(1, n, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const gain = (v, to) => { const q = ac.createGain(); q.gain.value = v; q.connect(to); return q; }, low = (f, to) => { const q = ac.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = f; q.Q.value = .5; q.connect(to); return q; };
+    out = ac.createGain(); send = ac.createGain(); send.gain.value = 0;
+    const ir = ac.createBuffer(2, Math.round(ac.sampleRate * 1.1), ac.sampleRate); for (let k = 0; k < 2; k++) { const a = ir.getChannelData(k); let y = 0; for (let i = 0; i < a.length; i++) y += .25 * ((Math.random() * 2 - 1) * Math.exp(-6 * i / a.length) - y), a[i] = y; }
+    room = ac.createConvolver(); room.buffer = ir; send.connect(room);
+    voices = [0, 1, 2, 3].map(() => {
+      const pan = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); pan.connect(out);
+      const eng = gain(0, pan), cut = low(600, eng), rush = gain(0, pan), hiss = low(800, rush), thump = gain(0, pan), deep = low(130, thump);
+      const osc = [1, 1.012].map(m => { const q = ac.createOscillator(); q.frequency.value = 90 * m; q.connect(cut); q.start(); return { q, m }; });
+      const nz = ac.createBufferSource(); nz.buffer = buf; nz.loop = true; nz.connect(hiss); nz.connect(deep); nz.start(0, Math.random() * 1.9);
+      return { pan, eng, cut, rush, hiss, thump, osc, c: null, free: 0, kind: null, ahead: 0, tune: 1 };
+    });
+  };
+  const set = (p, v, tau = .045) => p.setTargetAtTime(v, ac.currentTime, tau);
+  const quiet = q => { for (const g of [q.eng, q.rush, q.thump]) set(g.gain, 0, .08); };
+  let dest = null;
+  return dt => {
+    if ((wait -= dt) > 0) return; wait = .03;
+    const s = get(); if (!s) return;
+    if (s.ac !== ac) build(s), dest = null;
+    if (dest !== s.bus) { out.disconnect(); room.disconnect(); dest = s.bus; out.connect(dest); out.connect(send); room.connect(dest); for (const q of voices) { for (const g of [q.eng, q.rush, q.thump]) g.gain.cancelScheduledValues(0), g.gain.value = 0; q.c = null; } }
+    const near = [];
+    if (G.mode === 'race' && !G.br) {
+      const add = (c, ahead, vel, kind) => { if (Math.abs(ahead) > 55) return; const side = c.d - G.d; if (Math.abs(side) > 16) return; const d = Math.hypot(ahead, side); near.push({ c, ahead, side, d, rel: vel - G.v, kind }); };
+      for (const c of cars) if (c.on !== false && c.g.visible && !c.wreck) add(c, c.s - G.s, c.dir < 0 ? -c.v : c.v, /truck|semi|tanker|trailer|bus|coach/.test(c.type) ? 'heavy' : c.type === 'scooter' ? 'scooter' : 'car');
+      for (const c of G.rivals || []) if (c.on) add(c, G.X ? c.s - G.s : c.c - G.c, c.v, 'rival');
+      near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, 4);
+    }
+    const now = ac.currentTime;
+    for (const q of voices) if (q.c && !near.some(o => o.c === q.c)) quiet(q), q.c = null, q.free = now + .3;
+    for (const o of near) if (!voices.some(q => q.c === o.c)) { const q = voices.find(q => !q.c && now >= q.free); if (!q) continue; q.c = o.c; q.kind = o.kind; q.ahead = o.ahead; q.tune = .9 + Math.random() * .2; const h = PASS[o.kind]; for (const { q: n, m } of q.osc) n.type = h.wave, n.frequency.setValueAtTime(h.f * m * q.tune, now); q.cut.frequency.setValueAtTime(h.cut, now); }
+    for (const q of voices) {
+      const o = q.c && near.find(o => o.c === q.c); if (!o) continue;
+      const h = PASS[q.kind], x = o.d / h.reach, close = 1 / (1 + x * x), fast = Math.max(.12, Math.min(1, Math.abs(o.rel) / 40)), pitch = Math.max(.82, Math.min(1.2, 343 / (343 + o.ahead * o.rel / Math.max(1, o.d) * 1.5)));
+      for (const { q: n, m } of q.osc) set(n.frequency, h.f * m * q.tune * pitch);
+      set(q.eng.gain, h.eng * close * (.45 + .55 * fast)); set(q.rush.gain, h.rush * close * close ** .5 * fast); set(q.hiss.frequency, h.hiss * pitch * (.7 + .6 * fast));
+      set(q.pan.pan || q.pan.gain, q.pan.pan ? Math.max(-.85, Math.min(.85, o.side / (Math.abs(o.ahead) * .5 + 3))) : 1);
+      if (h.thump && q.ahead * o.ahead < 0 && Math.abs(o.side) < 9) { const g = q.thump.gain, v = h.thump * fast / (1 + Math.abs(o.side) / 8); g.cancelScheduledValues(now); g.setTargetAtTime(v, now, .04); g.setTargetAtTime(0, now + .14, .12); }
+      q.ahead = o.ahead;
+    }
+    const inside = !!(T.inShed?.(G.s) || T.inTunnel?.(G.s));
+    if (inside !== !!tun) tun = inside ? 1 : 0, set(send.gain, inside ? .8 : 0, .15);
+  };
+}
 export function sfx(get, G, T, course, cars) {
+  const sweep = passing(get, G, T, cars);
   let quiet = 0, last = 0, lastAt = 0, clock = 0, next = 0, hot = null, glare = null, voices = [];
   const met = new WeakMap(), flashing = new Set();
   const dark = c => { const m = c.head; if (m) m.material = c.plain; c.head = null; flashing.delete(c); };
@@ -90,7 +144,7 @@ export function sfx(get, G, T, course, cars) {
       last = v; lastAt = now; CRASH[k](s.ac, s.bus, now, k === 'rail' || k === 'cone' ? 1 : Math.min(1, v / .9)); api.log.push(k);
     },
     update(dt) {
-      clock += dt;
+      clock += dt; sweep(dt);
       for (const c of flashing) if ((c.flash -= dt) <= 0 || G.mode !== 'race' || !shown(c)) dark(c); else c.head.material = c.flash % .24 > .1 ? glare : c.plain;
       for (const c of cars) {
         if (c.lamp > 0) { const m = c.braked; if ((c.lamp -= dt) <= 0 && c.tail && m) m.material = c.tail; }
