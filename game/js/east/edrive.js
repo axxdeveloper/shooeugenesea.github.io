@@ -30,6 +30,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const k = clamp(spread(), .7, 2);
       const s = G.s + (c.dir > 0 ? (first ? C?.CARS ? 80 : 220 : C?.CARS ? 450 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = C?.HEAVY && /truck|bus|trailer/.test(c.type) ? C.HEAVY : (C?.PACE ?? 12) + Math.random() * (C?.SPREAD ?? 7);
       if (!fits(s, v, c.dir, c)) continue;
+      G.unwreck?.(c);
       Object.assign(c, { s, v, cruise: v * c.drv.pace, on: true, lv: 0, ax: 0, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
     }
     c.on = false; c.g.visible = false; c.wait = 1 + Math.random() * 3;
@@ -42,7 +43,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       let free = cars.filter(c => c.dir > 0 && (!c.on || c.s < G.s - 25 || c.s > G.s + 2600));
       const group = P.groups ? P.groups[((Math.floor(at / P.every) % P.groups.length) + P.groups.length) % P.groups.length] : P.group;
       if (P.groups) free = group.map(([, , type]) => { const heavy = c => /truck|bus|trailer/.test(c.type), c = free.find(c => type ? c.type === type : !heavy(c)) ?? free[0]; free = free.filter(o => o !== c); return c; });
-      free.slice(0, group.length).forEach((c, i) => { if (!c) return; const [lane, off, , pace] = group[i], s = at + off, v = P.groups ? pace : P.v; if (s > P.to + 200) return; Object.assign(c, { s, v, cruise: v, on: true, lv: 0, ax: 0, hit: 0, wreck: null, lane, seen: false }); c.d = T.laneD(s, lane, 1); });
+      free.slice(0, group.length).forEach((c, i) => { if (!c) return; const [lane, off, , pace] = group[i], s = at + off, v = P.groups ? pace : P.v; if (s > P.to + 200) return; G.unwreck?.(c); Object.assign(c, { s, v, cruise: v, on: true, lv: 0, ax: 0, hit: 0, wreck: null, lane, seen: false }); c.d = T.laneD(s, lane, 1); });
     }
     flock = k; return true;
   };

@@ -96,11 +96,7 @@ export function makeThrown({ scene, T, course, G, cars, thud, toast }) {
         const p = locate(x, z, G.s), ds = p.s - G.s, dd = p.d - G.d;
         if (Math.abs(q.y - T.pos(clamp(p.s, 0, T.length - 1), p.d, C).y) > 2.5) continue;
         if (Math.abs(ds) < L + .25 && Math.abs(dd) < W + .25) {
-          if (G.v < 2) continue;
-          const side = sideOf(p), o = { s: Math.max(p.s, G.s + L), d: p.d };
-          throwMan(o, [q.shirt, q.pants, null], G.v, side); pay(o);
-          list.splice(i, 1); CROWD.touch();
-          for (const j of jumping) if (j.q === q) jumping.delete(j);
+          continue;
         } else if (!q.jumping && G.v > 3 && ds > 0 && ds - L < G.v * THROWN.jump && Math.abs(dd) < W + .7) {
           q.jumping = true; jumping.add({ q, s: p.s, d: p.d, to: G.d + (dd < 0 ? -1 : 1) * (W + 1.3), t: 0 });
         }

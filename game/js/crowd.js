@@ -234,7 +234,7 @@ export default function crowds(scene, T, world, route, G, lite) {
 
   const P = {}, safe = (s, side, off, loose) => {
     if (s < 5 || s > T.length - 5 || T.inTunnel?.(s) || T.inShed?.(s) || T.onBridge?.(s)) return null;
-    const e = east ? T.barrier(s, side).e : 4.6, d = side > 0 ? T.width(s) + e + off : -e - off;
+    const e = east ? T.barrier(s, side).e + .45 : 5.1, d = side > 0 ? T.width(s) + e + off : -e - off;
     if (!east) { if (side < 0 || T.at(T.up, s) > .3 || T.areas.some(a => s > a.sMin - 50 && s < a.sMax + 50)) return null; T.pos(s, d, P); return { x: P.x, y: T.roadY(s) - .05, z: P.z, h: P.h, d }; }
     if (!loose && world.clear && !world.clear(s, d, .25)) return null;
     T.pos(s, d, P); const x = P.x, y = P.y, z = P.z, h = P.h, g = ground({ x, y, z });

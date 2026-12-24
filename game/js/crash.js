@@ -1,7 +1,7 @@
 import { BW } from './grip.js';
 import * as THREE from 'three';
 
-export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rear: [190, 160, 80], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
+export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 110, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rear: [190, 160, 80], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
 const MASS = { player: 800, rival: 800, sedan: 1400, suv: 2000, van: 2000, truck: 15000, trailer: 15000, bus: 15000 };
 const NAME = { sedan: '轎車', suv: '休旅車', van: '廂型車', truck: '大貨車', trailer: '聯結車', bus: '客運', rival: '賽車' };
 const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
@@ -44,6 +44,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
     if (!o.car) w.hurt ??= damage(o);
     wrecks.add(o); return w;
   };
+  G.unwreck = o => { if (o.wreck) { mend(o.wreck); o.wreck = null; } o.haz = 0; o.ghost = 0; wrecks.delete(o); };
   const self = {
     impacts: [], lean: 0, info: null, slew: null,
     reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); G.rivalAcc?.reset(); G.cliffFx?.reset(); self.info = self.slew = null; G.fling = null; },
@@ -83,7 +84,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       else if (rival) {
         wreck(o, { yawTo: -side * off * .22, len: .7, cap: o.v, vd: side * off * 1.2, back: true });
       } else {
-        const roll = !heavy && strong && off > .2 ? dv >= LIMIT.roll ? Math.PI : Math.PI / 2 : 0, flat = o.wreck?.rollTo || 0;
+        const roll = !heavy && dv >= 90 && off > .35 ? dv >= LIMIT.roll ? Math.PI : Math.PI / 2 : 0, flat = o.wreck?.rollTo || 0;
         wreck(o, heavy ? { sway: clamp(dv / 90, .2, 1), len: 1, vd: side * off * .8 } : { yawTo: -side * off * clamp(dv / 60, .35, strong ? Math.PI : 1.2), rollTo: flat || side * roll, len: roll ? 1.1 : .9, vd: side * Math.min(5, dv * .06 * (off + .15)) });
         o.wreck.H = small ?? 3; o.wreck.hold = 1.2; o.wreck.brake = out ? 13 : null;
         if (!strong && !out) toast('追撞', '繞過前車再加速', 1.4);
