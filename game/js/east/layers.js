@@ -4,4 +4,9 @@ import verge from './verge-e.js';
 import towns from './towns.js';
 import marks from './marks-e.js';
 
-export const extras = [coastLayer, tunnel, verge, towns, marks];
+import gorge from '../central/gorge.js';
+import scenery from '../central/scenery.js';
+import suhua from './suhua.js';
+import { CENTRAL, SUHUA } from './cfg.js';
+
+export const extras = CENTRAL ? [tunnel, verge, towns, gorge, scenery] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

@@ -85,10 +85,10 @@ export class EWorld {
     for (let s = s0 + 2; s < s1 - 4; s += 10) { const n = T.laneCount(s); for (let l = 1; l < n; l++) for (const dir of T.oneway(s) ? [1] : [1, -1]) line(v => { const L = T.axis(v), w = W(v); return T.oneway(s) ? l * w / n : dir > 0 ? L + l * (w - L) / n : L - l * L / n; }, .13, M.white, null, s, s + 4); }
     for (const side of [-1, 1]) {
       const edge = s => side > 0 ? W(s) : 0, at = (s, e) => edge(s) + side * e;
-      strip(s => { if (T.inTunnel(s) || T.onBridge(s)) return null; const y = Y(s), low = Math.min(y - .7, ground(s, at(s, 1.75)) - .35), wall = y - low > 1.3, c = wall ? STONE : DIRT; return [[at(s, SHOULDER), y - .012, DIRT], [at(s, 1.4), y - .1, DIRT], [at(s, 1.42), y - .12, c], [at(s, wall ? 1.55 : 1.85), low, c]]; }, MATS.verge, { uv: (s, d, y) => [s / 4, y / 3] });
+      strip(s => { if (T.inTunnel(s) || T.onBridge(s) || T.gorge(s)) return null; const y = Y(s), low = Math.min(y - .7, ground(s, at(s, 1.75)) - .35), wall = y - low > 1.3, c = wall ? STONE : DIRT; return [[at(s, SHOULDER), y - .012, DIRT], [at(s, 1.4), y - .1, DIRT], [at(s, 1.42), y - .12, c], [at(s, wall ? 1.55 : 1.85), low, c]]; }, MATS.verge, { uv: (s, d, y) => [s / 4, y / 3] });
       const wall = [];
       for (let a = s0; a < s1 - .5; a += 10) {
-        const b = Math.min(s1, a + 10), m = (a + b) / 2; if (T.inTunnel(m) || T.inShed(m) || T.onBridge(m) || this.seaWall?.(m, side)) continue;
+        const b = Math.min(s1, a + 10), m = (a + b) / 2; if (T.inTunnel(m) || T.inShed(m) || T.onBridge(m) || T.gorge(m) || this.seaWall?.(m, side)) continue;
         if (ground(m, at(m, 4.6)) - Y(m) > 1.3 && (this.townAt?.(m) ?? 'farm') === 'farm') wall.push([a, b]);
       }
       const runs = l => l.reduce((o, [a, b]) => { const p = o.at(-1); p && a - p[1] < .1 ? p[1] = b : o.push([a, b]); return o; }, []);
@@ -115,7 +115,7 @@ export class EWorld {
     const { T, s0, s1, strip, inst, at } = q, W = s => T.width(s), Y = s => T.roadY(s);
     let any = false; for (let s = s0; s <= s1; s += 5) any ||= T.inTunnel(s) || T.inShed(s); if (!any) return;
     const arch = s => { const w = W(s), y = Y(s), c = w / 2, r = w / 2 + 1.25; return [[-1.25, y - .2], [-1.25, y + 3.4], ...[1, 2, 3, 4, 5, 6, 7].map(k => { const a = Math.PI * (1 - k / 8); return [c + Math.cos(a) * r, y + 3.4 + Math.sin(a) * 2.9]; }), [w + 1.25, y + 3.4], [w + 1.25, y - .2]]; };
-    strip(s => T.inTunnel(s) ? arch(s) : null, MATS.lining, { uv: (s, d, y) => [s / 6, (d + y) / 4], shadow: true });
+    strip(s => T.inTunnel(s) && !T.gorge(s) ? arch(s) : null, MATS.lining, { uv: (s, d, y) => [s / 6, (d + y) / 4], shadow: true });
     for (const t of T.tunnels) if (!t.shed) for (const [a, b] of [[t.s0, Math.min(t.s1, t.s0 + 18)], [Math.max(t.s0, t.s1 - 18), t.s1]]) strip(s => { if (!T.inTunnel(s)) return null; const w = W(s), y = Y(s); return [[-11, y - 1.5, COVER], [-9, y + 7.4, COVER], [-2, y + 9.2, COVER], [w + 2, y + 9.2, COVER], [w + 9, y + 7.4, COVER], [w + 11, y - 1.5, COVER]]; }, MATS.verge, { a, b, uv: (s, d, y) => [s / 4, d / 3] });
     const lamps = [], exits = [];
     for (let s = Math.ceil(s0 / 8) * 8; s < s1; s += 8) if (T.inTunnel(s)) for (const d of [.6, W(s) - .6]) lamps.push([s, d, Y(s) + 4.75, .35, .1, 1.6]);
@@ -139,7 +139,7 @@ export class EWorld {
       }
     }
     for (let a = s0; a < s1 - .5; a += 5) {
-      if (!T.inShed(a + 2.5)) continue; const b = Math.min(s1, a + 5), open = T.coast(a).sign, edge = (s, side, e) => (side > 0 ? W(s) + e : -e);
+      if (!T.inShed(a + 2.5) || T.gorge(a)) continue; const b = Math.min(s1, a + 5), open = T.coast(a).sign, edge = (s, side, e) => (side > 0 ? W(s) + e : -e);
       strip(s => [[edge(s, -open, 1.2), Y(s) - .5], [edge(s, -open, 1.2), Y(s) + 5.4]], MATS.lining, { a, b, shadow: true });
       strip(s => { const y = Y(s), l = edge(s, -open, 1.5), r = edge(s, open, 1.5); return [[l, y + 5.4], [r, y + 5.4], [r, y + 6.1], [l, y + 6.1], [l, y + 5.4]]; }, M.conc, { a, b, shadow: true });
       inst(unitC, M.conc, [[a + 2.5, edge(a + 2.5, open, 1.36), Y(a + 2.5) - .5, .5, 6, .5]], true);

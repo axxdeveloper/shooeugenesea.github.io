@@ -1,19 +1,20 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../track.js';
 import { box as gb, cyl as gc, merge, paint, parkedGeo } from '../cars.js';
+import { C } from './cfg.js';
 
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 export const SHOPS = ['阿發雜貨', '茗香茶行', '老街茶鋪', '溪畔茶莊', '春田麵店', '海味小吃', '順風機車', '金順五金', '大吉藥局', '永豐米行', '福來早餐', '浪花咖啡', '南灣衝浪', '暖泉會館', '湯悅飯店', '現撈海產', '烤小鳥', '旗魚丸湯', '冷氣水電', '輪胎行', '阿珠便當', '手工剉冰', '米苔目', '牛肉麵', '釋迦專賣', '金針山產', '海風商行', '滿家百貨', '清心豆花', '包種茶', '洋蔥特產', '港邊餐廳'];
-export const VSHOPS = ['茶葉批發', '溫泉旅館', '海景民宿', '檳榔冷飲', '活海產店', '牙醫診所', '中西藥局', '汽車旅館', '機車修理', '手沖咖啡', '衝浪教學', '百貨商場', '自助便當', '柴燒麵食', '水電行', '烤鳥老店'];
+export const VSHOPS = C?.VSHOPS ?? ['茶葉批發', '溫泉旅館', '海景民宿', '檳榔冷飲', '活海產店', '牙醫診所', '中西藥局', '汽車旅館', '機車修理', '手沖咖啡', '衝浪教學', '百貨商場', '自助便當', '柴燒麵食', '水電行', '烤鳥老店'];
 export const WARN = ['連續彎道', '注意落石', '減速慢行', '隧道開燈', '禁止超車', '注意行人', '易肇事路段', '陡坡慢行'];
-const NAMES = ['新店', '坪林', '礁溪', '宜蘭', '羅東', '蘇澳', '南方澳', '東澳', '南澳', '和平', '太魯閣', '新城', '花蓮', '鹽寮', '水璉', '磯崎', '豐濱', '石梯坪', '靜浦', '長濱', '成功', '三仙台', '東河', '都蘭', '台東', '知本', '太麻里', '金崙', '大武', '楓港', '清水斷崖', '屏東', '多良車站', '頭城', '冬山', '崇德', '和仁', '八仙洞', '多良', '北回歸線', '南迴高架橋', '水往上流', '車城', '安朔', '草埔', '加路蘭', '芭崎', '小野柳'];
+const NAMES = C?.NAMES ?? ['新店', '坪林', '礁溪', '宜蘭', '羅東', '蘇澳', '南方澳', '東澳', '南澳', '和平', '太魯閣', '新城', '花蓮', '鹽寮', '水璉', '磯崎', '豐濱', '石梯坪', '靜浦', '長濱', '成功', '三仙台', '東河', '都蘭', '台東', '知本', '太麻里', '金崙', '大武', '楓港', '清水斷崖', '屏東', '多良車站', '頭城', '冬山', '崇德', '和仁', '八仙洞', '多良', '北回歸線', '南迴高架橋', '水往上流', '車城', '安朔', '草埔', '加路蘭', '芭崎', '小野柳'];
 
-const TW = 2048, hcell = i => [i % 5 * 384, 512 + (i / 5 | 0) * 80, 384, 80], vcell = i => [i * 80, 1088, 80, 384], ncell = i => [i % 8 * 256, 1472 + (i / 8 | 0) * 80, 256, 80];
+const SHIELDS = C?.SHIELDS ?? ['9', '11', '26'], TW = 2048, hcell = i => [i % 5 * 384, 512 + (i / 5 | 0) * 80, 384, 80], vcell = i => [i * 80, 1088, 80, 384], ncell = i => [i % 8 * 256, 1472 + (i / 8 | 0) * 80, 256, 80];
 export const R2 = ([x, y, w, h], m = 2) => [(x + m) / TW, 1 - (y + h - m) / TW, (x + w - m) / TW, 1 - (y + m) / TW];
 export const TILE = i => R2([i % 8 * 256, (i / 8 | 0) * 256, 256, 256], 1);
 export const WHITE = R2([2000, 2000, 40, 40], 8);
 export const HSIGN = t => R2(hcell(Math.max(0, SHOPS.indexOf(t)))), VSIGN = i => R2(vcell(i % 16)), WSIGN = t => R2(vcell(16 + WARN.indexOf(t))), NAME = t => { const i = NAMES.indexOf(t); return i < 0 ? null : R2(ncell(i), 1); };
-export const DIGIT = c => R2([c === 'K' ? 640 : +c * 64, 1952, 64, 96], 2), SHIELD = r => R2([768 + ['9', '11', '26'].indexOf(r) * 96, 1952, 96, 96], 1);
+export const DIGIT = c => R2([c === 'K' ? 640 : +c * 64, 1952, 64, 96], 2), SHIELD = r => R2([768 + SHIELDS.indexOf(r) * 96, 1952, 96, 96], 1);
 
 const atlas = night => {
   const c = document.createElement('canvas'); c.width = c.height = night ? 1024 : TW; const x = c.getContext('2d'), R = rng(311); if (night) x.scale(.5, .5);
@@ -49,7 +50,7 @@ const atlas = night => {
   WARN.forEach((t, i) => { const [X, Y, w, h] = vcell(16 + i); box(X, Y, w, h, night ? '#7a5a00' : '#f0b21c'); if (!night) { x.strokeStyle = '#1a1a14'; x.lineWidth = 4; x.strokeRect(X + 6, Y + 6, w - 12, h - 12); } [...t].forEach((q, e) => text(q, X + w / 2, Y + 14 + (h - 28) / t.length * (e + .5), w - 18, Math.min(62, (h - 30) / t.length * .9), '#141410')); });
   NAMES.forEach((t, i) => { const [X, Y, w, h] = ncell(i); box(X, Y, w, h, night ? '#063a20' : '#0b6b41'); text(t, X + w / 2, Y + h / 2 + 3, w - 16, 62, night ? '#aaa' : '#f4f6f0', 700); });
   for (let i = 0; i < 11; i++) { const X = i * 64, Y = 1952; box(X, Y, 64, 96, night ? '#063a20' : '#0b6b41'); text(i === 10 ? 'K' : String(i), X + 32, Y + 51, 58, 84, night ? '#aaa' : '#f4f6f0', 700); }
-  ['9', '11', '26'].forEach((t, i) => { const X = 768 + i * 96, Y = 1952; if (!night) box(X, Y, 96, 96, '#dfe2e0'); x.fillStyle = night ? '#0a2050' : '#1b47a0'; x.beginPath(); x.moveTo(X + 6, Y + 14); x.quadraticCurveTo(X + 48, Y - 2, X + 90, Y + 14); x.quadraticCurveTo(X + 92, Y + 68, X + 48, Y + 94); x.quadraticCurveTo(X + 4, Y + 68, X + 6, Y + 14); x.fill(); text(t, X + 48, Y + 48, 62, 62, '#fff'); });
+  SHIELDS.forEach((t, i) => { const X = 768 + i * 96, Y = 1952; if (!night) box(X, Y, 96, 96, '#dfe2e0'); x.fillStyle = night ? '#0a2050' : '#1b47a0'; x.beginPath(); x.moveTo(X + 6, Y + 14); x.quadraticCurveTo(X + 48, Y - 2, X + 90, Y + 14); x.quadraticCurveTo(X + 92, Y + 68, X + 48, Y + 94); x.quadraticCurveTo(X + 4, Y + 68, X + 6, Y + 14); x.fill(); text(t, X + 48, Y + 48, 62, 62, '#fff'); });
   box(1996, 1996, 48, 48, night ? '#ffd9a0' : '#fff');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 };
@@ -210,7 +211,7 @@ export const STYLES = {
   jinlun: { fl: [1, 3], wid: [6, 11], set: [5, 12], gap: .35, wall: ['#e8e2cf', '#d9b59a', '#a9c4bc', '#cdd3d4', '#c97f5f'], up: [0, 2, 9], low: [6, 7, 4], sign: .5, vsign: .5, shops: ['暖泉會館', '金針山產', '阿發雜貨', '米苔目'], vshops: [1, 1, 2], L: 'row', R: 'row', tiled: .35 },
   fenggang: { fl: [1, 3], wid: [4.5, 8], set: [3.6, 5.5], gap: .1, wall: ['#d8d3c6', '#c9a593', '#b9b6ae', '#a96e5a'], up: [1, 0, 8], low: [4, 4, 5, 4], sign: .95, vsign: .6, warm: 1, shops: ['烤小鳥', '烤小鳥', '洋蔥特產', '旗魚丸湯', '阿珠便當'], vshops: [15, 15, 3, 4], L: 'row', R: 'row', walk: 1, stall: 1 },
 };
-export const ZONES = [[120, 2150, 'xindian'], [26100, 28100, 'pinglin'], [60300, 62900, 'jiaoxi'], [62900, 78000, 'farm'], [78000, 81500, 'yilan'], [81500, 91600, 'farm'], [91600, 94100, 'suao'], [107900, 109100, 'low'], [117700, 119900, 'low'], [145400, 146700, 'heping'], [167300, 169000, 'chongde'], [183400, 186400, 'chongde'], [189800, 194700, 'hualien'], [207450, 207850, 'village'], [218000, 218900, 'village'], [230800, 231600, 'village'], [244200, 245100, 'village'], [262900, 263500, 'village'], [267900, 268500, 'village'], [279900, 281200, 'chenggong'], [289300, 289900, 'village'], [294100, 294600, 'village'], [306200, 308300, 'chenggong'], [311900, 312400, 'village'], [317500, 318000, 'village'], [324700, 325500, 'village'], [338300, 339800, 'dulan'], [354800, 358600, 'taitung'], [363200, 364000, 'village'], [380300, 382000, 'taimali'], [390300, 391100, 'jinlun'], [414300, 415500, 'dawu'], [418300, 418800, 'village'], [422000, 422500, 'village'], [446300, 447100, 'fenggang']];
+export const ZONES = C?.ZONES ?? [[120, 2150, 'xindian'], [26100, 28100, 'pinglin'], [60300, 62900, 'jiaoxi'], [62900, 78000, 'farm'], [78000, 81500, 'yilan'], [81500, 91600, 'farm'], [91600, 94100, 'suao'], [107900, 109100, 'low'], [117700, 119900, 'low'], [145400, 146700, 'heping'], [167300, 169000, 'chongde'], [183400, 186400, 'chongde'], [189800, 194700, 'hualien'], [207450, 207850, 'village'], [218000, 218900, 'village'], [230800, 231600, 'village'], [244200, 245100, 'village'], [262900, 263500, 'village'], [267900, 268500, 'village'], [279900, 281200, 'chenggong'], [289300, 289900, 'village'], [294100, 294600, 'village'], [306200, 308300, 'chenggong'], [311900, 312400, 'village'], [317500, 318000, 'village'], [324700, 325500, 'village'], [338300, 339800, 'dulan'], [354800, 358600, 'taitung'], [363200, 364000, 'village'], [380300, 382000, 'taimali'], [390300, 391100, 'jinlun'], [414300, 415500, 'dawu'], [418300, 418800, 'village'], [422000, 422500, 'village'], [446300, 447100, 'fenggang']];
 STYLES.dawu = { ...STYLES.village, fl: [1, 3], set: [4, 8], gap: .2, sign: .5, shops: ['米苔目', '阿珠便當', '現撈海產', '阿發雜貨'] };
 export const zoneAt = s => { let lo = 0, hi = ZONES.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; if (ZONES[m][0] <= s) lo = m; else hi = m - 1; } const z = ZONES[lo]; return s >= z[0] && s < z[1] ? z : null; };
 

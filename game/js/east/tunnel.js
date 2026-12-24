@@ -42,7 +42,7 @@ class Bag {
 }
 
 export default function (world) {
-  const T = world.T, face = faceTex(), lin = liningTex(), flo = floorTex(); for (const t of [lin, flo]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  const T = Object.assign(Object.create(world.T), { inTunnel: s => !world.T.gorge(s) && world.T.inTunnel(s), inShed: s => !world.T.gorge(s) && world.T.inShed(s) }), face = faceTex(), lin = liningTex(), flo = floorTex(); for (const t of [lin, flo]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const linM = new THREE.MeshBasicMaterial({ map: lin, side: THREE.DoubleSide, fog: false });
   const floM = new THREE.MeshBasicMaterial({ map: flo, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
   const conM = new THREE.MeshStandardMaterial({ map: face, vertexColors: true, roughness: .9, side: THREE.DoubleSide });
@@ -61,7 +61,7 @@ export default function (world) {
     const arch = (s, inset) => { const w = W(s), y = Y(s), c = w / 2, r = w / 2 + 1.25 - inset; return [[-1.25 + inset, y - .2], [-1.25 + inset, y + 1.6], [-1.25 + inset, y + 3.4], ...[1, 2, 3, 4, 5, 6, 7].map(k => { const a = Math.PI * (1 - k / 8); return [c + Math.cos(a) * r, y + 3.4 + Math.sin(a) * (2.9 - inset)]; }), [w + 1.25 - inset, y + 3.4], [w + 1.25 - inset, y + 1.6], [w + 1.25 - inset, y - .2]]; };
     const VS = [0, .11, .22, .28, .35, .42, .5, .58, .65, .72, .78, .89, 1];
     const base = Math.floor(s0 / 800) * 800;
-    strip(s => T.inTunnel(s) ? arch(s, .06) : null, linM, { uv: (s, d, y) => { const a = arch(s, .06); let k = 0, best = 1e9; a.forEach((p, i) => { const e = Math.abs(p[0] - d) + Math.abs(p[1] - y); if (e < best) best = e, k = i; }); return [(s - base) / 8, VS[k]]; } });
+    strip(s => T.inTunnel(s) && !T.gorge(s) ? arch(s, .06) : null, linM, { uv: (s, d, y) => { const a = arch(s, .06); let k = 0, best = 1e9; a.forEach((p, i) => { const e = Math.abs(p[0] - d) + Math.abs(p[1] - y); if (e < best) best = e, k = i; }); return [(s - base) / 8, VS[k]]; } });
     const fl = strip(s => T.inTunnel(s) ? [[-.75, Y(s) + .036], [W(s) / 2, Y(s) + .036], [W(s) + .75, Y(s) + .036]] : null, floM, { uv: (s, d) => [(d + .75) / (W(s) + 1.5), (s - base) / 8] });
     if (fl) { fl.renderOrder = 2; fl.receiveShadow = false; }
     const dl = [], dr = [];

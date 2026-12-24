@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { townAt } from './towns.js';
+import { noise } from '../track.js';
+import { C } from './cfg.js';
 import { M } from '../world.js';
 import { MATS } from './eworld.js';
 
@@ -7,7 +9,7 @@ const col = h => new THREE.Color(h).toArray();
 const STONE = [col('#a5a49a'), col('#8f8e86'), col('#b2afa3')], DARK = col('#66645a'), RAILW = col('#dedfd9'), DIRT = col('#8a8270');
 const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 let postM = null, boardM = null;
-export const CLOSED = [[159370, 159450, -1], [169470, 169560, 1], [226240, 226310, -1], [258000, 258080, -1], [258062, 258110, 1], [263960, 264110, 1], [270100, 270740, 1], [339180, 339320, 1], [339870, 339950, 1], [394270, 394500, 1], [445225, 445290, 1]];
+export const CLOSED = C?.CLOSED ?? [[159370, 159450, -1], [169470, 169560, 1], [226240, 226310, -1], [258000, 258080, -1], [258062, 258110, 1], [263960, 264110, 1], [270100, 270740, 1], [339180, 339320, 1], [339870, 339950, 1], [394270, 394500, 1], [445225, 445290, 1]];
 const cone = new THREE.CylinderGeometry(.045, .18, .72, 8).translate(0, .36, 0), band = new THREE.CylinderGeometry(.088, .118, .16, 8, 1, true).translate(0, .4, 0), board = new THREE.PlaneGeometry(1, .56);
 const boardMat = (label = '封閉', bg = '#c4231c', w = 256) => {
   const c = Object.assign(document.createElement('canvas'), { width: w, height: 144 }), x = c.getContext('2d');
@@ -17,12 +19,25 @@ const boardMat = (label = '封閉', bg = '#c4231c', w = 256) => {
   return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
 };
 
+let stripeM;
+const stripes = () => { if (stripeM) return stripeM; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#e2b31c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#1b1b19'; for (let i = -64; i < 128; i += 32) { x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 16, 64); x.lineTo(i + 80, 0); x.lineTo(i + 64, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.2, 1.6); return stripeM = new THREE.MeshStandardMaterial({ map: t, roughness: .8, side: THREE.DoubleSide }); };
+
+let mossM;
+const mossy = () => { if (mossM) return mossM; const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#8b8a7e'; x.fillRect(0, 0, 256, 64); for (let i = 0; i < 1500; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, k = Math.abs(Math.sin(i * 78.233) * 24634.6345) % 1; x.fillStyle = i % 5 < 2 ? `rgba(72,${78 + h * 30},50,${.12 + k * .28})` : i % 5 < 4 ? `rgba(48,46,38,${k * .35})` : `rgba(190,188,172,${k * .4})`; x.beginPath(); x.ellipse(h * 256, k < .5 ? k * 26 : k * 64, 1 + k * 7, 1 + h * 4, 0, 0, 7); x.fill(); } for (let i = 0; i < 256; i += 64) { x.fillStyle = 'rgba(30,28,22,.5)'; x.fillRect(i, 0, 2, 64); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return mossM = new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide }); };
+
 export function barrierKind(world, s, side, ground) {
   const T = world.T;
   if (T.inTunnel(s)) return 'tunnel';
   if (T.inShed(s)) return 'shed';
   if (T.onBridge(s)) return 'bridge';
   if (CLOSED.some(q => q[2] === side && s >= q[0] && s <= q[1])) return 'closed';
+  if (C?.inGorge(s)) return T.valley?.(s) !== side ? 'shoulder' : s > 171300 && s < 172900 ? 'open' : 'rail';
+  if (C && s > 45000 && s < 95800 && T.valley?.(s) === side && (townAt(s) ?? 'farm') === 'farm') return 'moss';
+  if (C && s > 95800 && s < 123500 && T.valley?.(s) === side && noise(s / 220, 3.3) > .56) return 'jersey';
+  const zone = C && T.region(s).id;
+  if (zone === 'c-alpine' && (townAt(s) ?? 'farm') === 'farm') return 'rust';
+  if (zone === 'c-lin37' && T.coast(s).sign === side) return 'curb';
+  if (C && T.valley?.(s) === side && [20380, 34780, 44915].some(b => s > b - 240 && s < b + 90)) return 'rail';
   if (world.seaWall?.(s, side)) return s > 150000 && s < 166000 ? 'parapet' : 'seawall';
   if ((townAt(s) ?? 'farm') !== 'farm') return 'town';
   const e = T.barrier(s, side).e, d = side > 0 ? T.width(s) + e + 3.5 : -e - 3.5;
@@ -65,6 +80,28 @@ export function barriers(world, q) {
           cones.push([s + 1, d(s + 1, .2), Y(s + 1), 1, 1, 1, 0, new THREE.Color('#f26a10')]); bands.push([s + 1, d(s + 1, .2), Y(s + 1)]);
         }
         for (let s = Math.ceil(a / 24) * 24 + 1; s < b; s += 24) { posts.push([s, d(s, .55), Y(s), .08, .95, .08, 0, '#8d9092']); boards.push([s - .08, d(s, .55), Y(s) + 1.2]); }
+      } else if (kind === 'marble') {
+        solid([[0, -.15], [0, .2], [.3, .2], [.3, -2.4]], M.conc);
+        line([[0, .82], [0, .96], [.24, .96], [.24, .82]], MATS.verge, col('#cfccc2'));
+        each(2.4, .12, .2, .2, .64, '#d9d5ca');
+        each(.8, .12, .2, .09, .62, '#b9b6ae');
+      } else if (kind === 'open') {
+        solid([[0, -.3], [0, .16], [.26, .16], [.34, -.3]], M.conc);
+        for (const y of [.52, .93]) line([[.08, y], [.04, y + .05], [.12, y + .05], [.12, y]], MATS.verge, col('#b9bcb8'));
+        each(2.4, .07, .06, .07, .98, '#8f9490');
+      } else if (kind === 'shoulder') {
+        solid([[0, -.3], [0, .17], [.3, .17], [.42, -.3]], M.conc);
+      } else if (kind === 'moss') {
+        solid([[0, -.3], [0, .68], [.08, .78], [.36, .78], [.44, -.3]], mossy(), col('#ffffff'));
+      } else if (kind === 'jersey') {
+        line([[-.04, 0], [.06, .26], [.14, .86], [.34, .86], [.44, 0]], stripes(), col('#ffffff'));
+        each(6, .1, .86, .09, .12, '#c8261c');
+      } else if (kind === 'rust') {
+        line([[.06, .42], [0, .52], [.06, .6], [0, .69], [.06, .78]], MATS.verge, col('#c9861f'));
+        each(4, .1, -.1, .11, .95, '#8a2f22');
+      } else if (kind === 'curb') {
+        solid([[0, -.3], [0, .55], [.14, .66], [.34, .66], [.42, -.3]], M.conc);
+        each(6, .2, .66, .16, .14, '#d9a019');
       } else if (kind === 'tunnel') {
         line([[-.33, -.012], [0, -.012]], MATS.verge, DIRT);
         solid([[0, -.05], [0, .3], [.17, .3], [.17, -.05]], M.conc);
@@ -95,7 +132,7 @@ export function barriers(world, q) {
       }
     }
   }
-  for (const [s, label] of [[45380, '宜蘭縣界']]) if (s >= s0 && s < s1) {
+  for (const [s, label] of C ? [] : [[45380, '宜蘭縣界']]) if (s >= s0 && s < s1) {
     const W = T.width(s), h = W / 2 + 2.9, face = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), boardMat(label, '#0b6b41', 576)), p = at(s, W / 2, Y(s) + 6.3);
     face.position.set(p.x, p.y, p.z); face.rotation.y = -p.h; group.add(face);
     for (const e of [-1, 1]) posts.push([s + .15, W / 2 + e * h, Y(s) - .5, .3, 7.6, .3, 0, '#8d9092']);

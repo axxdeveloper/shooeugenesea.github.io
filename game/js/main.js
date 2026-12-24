@@ -15,7 +15,7 @@ import { loadRamps, buildRamp, START_U, LAMP_OFF, LAMP_ON } from './ramps.js';
 import { Governor, Meter } from './perf.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
 const fmt = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
-const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ROUTE === 'east' || ROUTE === 'nine', E = EAST ? await import('./east/index.js') : null;
+const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
 const T = E ? await E.loadTrack(ROUTE) : new Track(await (await fetch('route.json')).json()), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
 const [S0, S1] = T.span ?? [0, T.length], SPAN = S1 - S0;
 const AUTH = E?.AUTH ?? .4, DRIFT = E?.DRIFT ?? .28, FULL = (T.key ?? '') + 'full';

@@ -3,6 +3,7 @@ import { clamp, lerp, smooth, noise } from '../track.js';
 import { landMaterial } from '../relief.js';
 import { height, cAt, coarseH, tiles, CX, CZ, CC, CNX, CNZ, FC, N } from './erelief.js';
 import { F } from './etrack.js';
+import { C, CENTRAL, SUHUA } from './cfg.js';
 
 export const CELL = FC, MID = FC * N, SUB = 24, COARSE = 6;
 export const key = (i, j) => (i + 8192) * 16384 + j + 8192;
@@ -40,12 +41,46 @@ vec3 ground(vec2 p, float h, vec3 n, vec4 w, float px){
   return mix(g, crown, wood * .92);
 }
 `;
+export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uNoise: { value: null } };
+const noiseTex = () => { const N = 256, d = new Uint8Array(N * N * 4), lat = (n, seed) => { const g = Float32Array.from({ length: n * n }, (_, i) => { const v = Math.sin((i + seed) * 12.9898) * 43758.5453; return v - Math.floor(v); }); return (x, y) => { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), at = (s, t) => g[(t % n) * n + s % n]; return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q; }; }; const o = [lat(16, 1), lat(35, 301), lat(76, 907), lat(165, 2203)], single = lat(16, 4001); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; d[k] = 255 * (.5 * o[0](x, y) + .25 * o[1](x, y) + .125 * o[2](x, y) + .0625 * o[3](x, y)); d[k + 1] = 255 * single(x, y); d[k + 3] = 255; } const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
+const AIR_HEAD = `uniform float uSea, uAmount, uTime, uHaze, uLake, uCrag; uniform vec3 uOrg; varying vec3 vAbs, vEye;
+uniform sampler2D uNoise;
+float cn(vec2 p){ return texture2D(uNoise, p / 16.).g; }
+float cf(vec2 p){ return texture2D(uNoise, p / 16.).r; }
+float cloudTop(vec2 p){ return uSea - 75. + smoothstep(.3, .72, cf(p / 620.)) * 165. + (cn(p / 170.) - .5) * 30.; }
+`;
+const AIR = `#include <opaque_fragment>
+{ vec3 ray = vAbs - vEye; float dist = length(ray.xz);
+  gl_FragColor.rgb *= mix(vec3(1.), vec3(.66, .74, .72), smoothstep(1200., 2000., vAbs.y));
+  if (uCrag > 0.) { vec3 fn = normalize(cross(dFdx(vAbs), dFdy(vAbs))); float steep = 1. - abs(fn.y), lum = dot(gl_FragColor.rgb, vec3(.3, .6, .1));
+    float u = vAbs.x * .8 + vAbs.z * .6, bare = cf(vec2(u / 38., vAbs.y / 150.)) * .65 + cf(vec2(u / 7., vAbs.y / 46.)) * .35;
+    float k = uCrag * smoothstep(.34, .62, steep) * smoothstep(.5, .6, bare);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(.36, .355, .33) * (.45 + lum * 2.6) * (.7 + .6 * cn(vec2(u / 2.2, vAbs.y / 11.))), k); }
+  if (vAbs.y < uLake && vEye.y > uLake) { float t = (vEye.y - uLake) / (vEye.y - vAbs.y); vec2 p = vEye.xz + ray.xz * t; float w = cn(p / 6. + vec2(uTime * .4, 0.)) * .6 + cn(p / 23. - uTime * .1) * .4, fr = pow(1. - clamp((vEye.y - uLake) / length(vec3(ray.xz * t, vEye.y - uLake)), 0., 1.), 3.);
+    gl_FragColor.rgb = mix(vec3(.05, .17, .15), vec3(.42, .55, .66), fr * .85 + (w - .5) * .18); dist *= t; }
+  float hz = uHaze * smoothstep(220., 4200., dist);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(.16, .27, .47), vec3(.5, .62, .78), smoothstep(2500., 14000., dist)), hz * .86);
+  if (uAmount > 0. && vAbs.y < uSea + 110. && vEye.y > uSea + 20.) {
+    float fall = vEye.y - vAbs.y, t = max(0., (vEye.y - uSea - 110.) / fall), span = 1. - t, hit = -1., prev = t;
+    vec2 drift = vec2(uTime * 5., uTime * 1.4);
+    for (int i = 1; i <= 8; i++) { float u = float(i) / 8., at = t + span * u * u; if (vEye.y - fall * at < cloudTop(vEye.xz + ray.xz * at + drift)) { hit = at; break; } prev = at; }
+    if (hit > 0.) { for (int i = 0; i < 2; i++) { float mid = (prev + hit) * .5; if (vEye.y - fall * mid < cloudTop(vEye.xz + ray.xz * mid + drift)) hit = mid; else prev = mid; }
+      vec2 p = vEye.xz + ray.xz * hit + drift; float top = cloudTop(p), wisp = cf(p / 95.);
+      float a = smoothstep(0., 55., vEye.y - fall * hit - vAbs.y + (wisp - .5) * 40.) * .97;
+      float lit = clamp(.5 + (top - cloudTop(p + vec2(120., 70.))) * .011 + (top - uSea) * .0042 + (wisp - .5) * .55, 0., 1.);
+      vec3 col = mix(vec3(.36, .45, .62), vec3(.99, .97, .94), lit);
+      col = mix(col, vec3(.66, .73, .85), smoothstep(2500., 14000., dist * hit) * .7);
+      float k = min(1., uAmount * 2.4); gl_FragColor.rgb = mix(gl_FragColor.rgb, col, a * k); } } }`;
+const aired = s => { air.uNoise.value ??= noiseTex(); Object.assign(s.uniforms, air);
+  s.vertexShader = 'uniform vec3 uOrg; varying vec3 vAbs, vEye;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vAbs = (modelMatrix * vec4(position, 1.)).xyz + uOrg; vEye = cameraPosition + uOrg;');
+  s.fragmentShader = AIR_HEAD + s.fragmentShader.replace('#include <opaque_fragment>', AIR); };
 const land = () => {
   const m = landMaterial(), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'eastland';
   m.onBeforeCompile = s => {
     base(s); s.vertexShader = 'varying float vHt; varying vec3 vNw;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vHt = position.y; vNw = normal;');
     s.fragmentShader = 'varying float vHt; varying vec3 vNw;\n' + s.fragmentShader.replace('diffuseColor.rgb = land(vWp, vLw, px)', 'diffuseColor.rgb = ground(vWp, vHt, normalize(vNw), vLw, px)')
       .replace('float lights(', GROUND + 'float lights(').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(normal + (viewMatrix * vec4(vec3(0., .4, 0.) + gBump, 0.)).xyz);');
+    if (C || SUHUA) aired(s);
   };
   return m;
 };
@@ -74,22 +109,26 @@ export class ETerrain {
   }
   raw(x, z) { let h = height(x, z); for (const f of this.world.shapers) h = f(x, z, h); return h; }
   surface(x, z, list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC)))) {
-    const T = this.T, q = this.q; let h = this.raw(x, z), up = 1e9, lo = -1e9, tl = -1e9, ty = NaN, amin = 1e9, near = 1e9;
+    const T = this.T, q = this.q; let h = this.raw(x, z), sink = 1e9, sy = 0, up = 1e9, lo = -1e9, tl = -1e9, ty = NaN, amin = 1e9, near = 1e9, deck = -1e9;
     if (list) for (let m = 0; m < list.length; m++) {
       const i = list[m], j = i + 1 < T.n ? i + 1 : i, ax = T.x[i], az = T.z[i], dx = T.x[j] - ax, dz = T.z[j] - az;
       let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
       const px = x - ax - dx * t, pz = z - az - dz * t, dist = Math.hypot(px, pz); if (dist > 72) continue;
       const hh = T.h[i] + (T.h[j] - T.h[i]) * t, right = px * Math.cos(hh) + pz * Math.sin(hh) > 0, half = right ? T.wr[i] : T.wl[i], a = dist - half - 1.1, y = T.ry[i] + (T.ry[j] - T.ry[i]) * t, f = T.flags[i];
       if (a < near) near = a;
-      if (f & F.tunnel && !(f & F.shed)) { const v = y + 8.5 - Math.max(0, a - 9) * .6; if (v > tl) tl = v; if (dist < half + 2.6) ty = y; continue; }
+      if (C && a < 0 && y > deck) deck = y;
+      if (f & 32) { if (a < sink) sink = a, sy = y; continue; }
+      if (f & F.tunnel && !(f & F.shed)) { const v = y + 8.5 - Math.max(0, a - 9) * .6; if (v > tl) tl = v; if (dist < half + 2.6 && !(C && ty > y)) ty = y; continue; }
       if (a < amin) amin = a;
       if (f & F.bridge) { const v = y - 3.4 + Math.max(0, a - 2) * 1.2; if (v < up) up = v; continue; }
       const e = a > 2.4 ? a - 2.4 : 0, hw = this.wall[i], cut = Math.min(e * 2.2, hw) + Math.max(0, e - hw / 2.2) * .9, flat = Math.min(.85, e * .3) + Math.max(0, a - 24) * .6, u = y - .55 + cut + (flat - cut) * this.open[right ? 1 : 0][i], l = y - .7 - Math.max(0, a - .5) * 1.35; if (u < up) up = u; if (l > lo) lo = l;
     }
     const base = h;
     h = Math.max(h, lo, tl); if (h > up) h = up;
-    if (amin > 40 && amin < 1e8) h = lerp(h, Math.max(base, tl), smooth(40, 58, amin));
+    if (sink < 1e8) h = lerp(Math.min(h, sy - 90), h, smooth(45, 70, sink));
+    if (amin > 40 && amin < 1e8 && sink > 45) h = lerp(h, Math.max(base, tl), smooth(40, 58, amin));
     if (near > 7 && near < 58) h += (noise(x / 9, z / 9) - .5) * Math.min(2.2, (near - 7) * .07) * (1 - smooth(40, 58, near));
+    if (h > deck - .55 && h < deck + 6.8) h = deck - .55;
     q.h = h; q.ty = ty; q.a = near; return q;
   }
   segs(own, i, j) { const l = this.level.get(key(i, j)); return Math.min(own, l === 2 ? SUB : l ? COARSE : 1); }
@@ -137,7 +176,7 @@ export class ETerrain {
   midTile(ti, tj) {
     const T = this.T, x0 = ti * MID, z0 = tj * MID, s = N + 3, hs = new Float32Array(s * s), v = [], nn = [], u = [], w = [], at = (a, b) => hs[(b + 1) * s + a + 1];
     const S = T.near(x0 + MID / 2, z0 + MID / 2);
-    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) { const x = x0 + a * FC, z = z0 + b * FC; let h = this.raw(x, z); const list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC))); if (list) for (const i of list) { if (T.flags[i] & F.tunnel) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (d < 80 && T.ry[i] - 6 < h) h = T.ry[i] - 6; } hs[(b + 1) * s + a + 1] = h; }
+    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) { const x = x0 + a * FC, z = z0 + b * FC; let h = this.raw(x, z); const list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC))); if (list) for (const i of list) { if (T.flags[i] & F.tunnel && !(T.flags[i] & 32)) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (T.flags[i] & 32) { if (d < 60) h = Math.min(h, T.ry[i] - 90); continue; } if (d < 80 && T.ry[i] - 6 < h) h = T.ry[i] - 6; } hs[(b + 1) * s + a + 1] = h; }
     for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
       const x = x0 + a * FC, z = z0 + b * FC, p = at(a + 1, b) - at(a - 1, b), q = at(a, b + 1) - at(a, b - 1), l = Math.hypot(p, 2 * FC, q), h = at(a, b);
       v.push(a * FC, h, b * FC); nn.push(-p / l, 2 * FC / l, -q / l); u.push(x, z); w.push(...this.weights(x, z, h, Math.hypot(p, q) / (2 * FC), S.s, 1e4));
@@ -155,7 +194,7 @@ export class ETerrain {
     return out.sort((a, b) => a.d - b.d);
   }
   farMesh() {
-    const B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
+    const central = CENTRAL, B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
     const roadAt = new Map(); for (let i = 0; i < T.n; i += 20) { const k = key(Math.floor(T.x[i] / (B * CC)), Math.floor(T.z[i] / (B * CC))); (roadAt.get(k) ?? roadAt.set(k, []).get(k)).push(i); }
     const H = (i, j) => { const x = CX + i * CC, z = CZ + j * CC; let h = cAt(i, j); const a = Math.floor(x / (B * CC)), b = Math.floor(z / (B * CC)); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const k of roadAt.get(key(a + u, b + v)) ?? []) if (Math.abs(T.x[k] - x) < 700 && Math.abs(T.z[k] - z) < 700) h = Math.min(h, T.ry[k] - 30); return h; };
     for (let J = 0; J < bz; J++) for (let I = 0; I < bx; I++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) { const h = cAt(I * B + i, J * B + j); lo = Math.min(lo, h); hi = Math.max(hi, h); } let d = 9; const x = Math.floor((CX + (I + .5) * B * CC) / (B * CC)), z = Math.floor((CZ + (J + .5) * B * CC) / (B * CC)); for (let u = -12; u <= 12 && d > 1; u++) for (let v = -12; v <= 12; v++) if (roadAt.has(key(x + u, z + v))) d = Math.min(d, Math.max(Math.abs(u), Math.abs(v)) < 7 ? 1 : 2); step[J * bx + I] = hi - lo < 7 ? 4 : d === 9 ? 4 : d; }
@@ -167,7 +206,7 @@ export class ETerrain {
         const edge = i === 0 ? [I - 1, J, gj, 1] : i === k ? [I + 1, J, gj, 1] : j === 0 ? [I, J - 1, gi, 0] : j === k ? [I, J + 1, gi, 0] : null;
         if (edge && edge[0] >= 0 && edge[1] >= 0 && edge[0] < bx && edge[1] < bz) { const [ei, ej, g, vert] = edge, os = step[ej * bx + ei], r = g % os; if (r) h = vert ? H(gi, gj - r) * (1 - r / os) + H(gi, gj - r + os) * (r / os) : H(gi - r, gj) * (1 - r / os) + H(gi - r + os, gj) * (r / os); }
         const real = cAt(gi, gj), slope = Math.hypot(cAt(gi + 1, gj) - cAt(gi - 1, gj), cAt(gi, gj + 1) - cAt(gi, gj - 1)) / (2 * CC);
-        if (real < 0) C.copy(sea); else C.copy(real < 90 && slope < .08 ? plain : low).lerp(high, smooth(150, 900, real)).lerp(rock, smooth(.6, 1, slope)).multiplyScalar(.82 + .36 * noise(x / 900, z / 900));
+        if (real < 0) C.copy(sea); else C.copy(real < 90 && slope < .08 ? plain : low).lerp(high, central ? smooth(700, 2300, real) : smooth(150, 900, real)).lerp(rock, central ? smooth(.85, 1.35, slope) : smooth(.6, 1, slope)).multiplyScalar(.82 + .36 * noise(x / 900, z / 900));
         v.push(x, h, z); c.push(C.r, C.g, C.b);
       }
       for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const a = m + j * (k + 1) + i, b = a + 1, d = a + k + 1; ix.push(a, d, b, b, d, d + 1); }
@@ -176,6 +215,11 @@ export class ETerrain {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     mat.onBeforeCompile = s => { s.vertexShader = 'varying vec2 vFar; varying vec2 vFw;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vFw = position.xz; vec4 w4 = modelMatrix * vec4(transformed, 1.); float rr = length(w4.xz - cameraPosition.xz); vFar = vec2(rr, w4.y); w4.y -= rr * rr / 14640000. + 22. * (1. - smoothstep(2600., 4800., rr)); gl_Position = projectionMatrix * viewMatrix * w4; gl_Position.z = (clamp(rr / 200000., 0., 1.) * 2. - 1.) * gl_Position.w;'); s.fragmentShader = 'varying vec2 vFar; varying vec2 vFw;\nfloat fh(vec2 p){ p = fract(mod(p, 911.) * vec2(.1031, .1173)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + 1.), f.x), f.y); }\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float px = length(fwidth(vFw)); float green = step(diffuseColor.r, diffuseColor.g); diffuseColor.rgb *= 1. + green * ((fn(vFw / 23.) - .5) * .9 * (1. - smoothstep(6., 20., px)) + (fn(vFw / 71.) - .5) * .6 * (1. - smoothstep(20., 60., px)) + (fn(vFw / 230.) - .5) * .35);').replace('#include <fog_fragment>', 'float hz = 1. - exp(-vFar.x / 42000.); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * vec3(.55, .68, .9), smoothstep(2500., 14000., vFar.x) * .45); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hz);'); };
+    if (SUHUA) { const base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); aired(s); }; mat.customProgramCacheKey = () => 'far-suhua'; }
+    if (central) { const base = mat.onBeforeCompile; mat.onBeforeCompile = s => { base(s); aired(s); }; mat.customProgramCacheKey = () => 'far-air';
+      const p = g.attributes.position, n = g.attributes.normal, seen = new Map(), at = i => `${Math.round(p.getX(i))},${Math.round(p.getZ(i))}`;
+      for (let i = 0; i < p.count; i++) { const k = at(i), v = seen.get(k) ?? [0, 0, 0]; v[0] += n.getX(i); v[1] += n.getY(i); v[2] += n.getZ(i); seen.set(k, v); }
+      for (let i = 0; i < p.count; i++) { const [x, y, z] = seen.get(at(i)), l = Math.hypot(x, y, z) || 1; n.setXYZ(i, x / l, y / l, z / l); } }
     this.far = new THREE.Mesh(g, mat); this.far.frustumCulled = false; this.far.renderOrder = -1; this.far.onAfterRender = r => r.clearDepth(); this.scene.add(this.far);
     this.sea = new THREE.Group(); this.seaMat = new THREE.MeshStandardMaterial({ color: '#1d5872', roughness: .22, metalness: .15 }); this.scene.add(this.sea);
   }

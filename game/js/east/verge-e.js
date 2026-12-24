@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { CENTRAL } from './cfg.js';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { CELL } from './eterrain.js';
 import { townAt } from './towns.js';
+import { C } from './cfg.js';
 
 const TAU = Math.PI * 2, FONT = '"PingFang TC","Heiti TC",sans-serif';
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -113,6 +115,7 @@ const FAR = { tree: 'far', canopy: 'far', tall: 'far', casuarina: 'far', hibiscu
 
 const foliageMat = tex => {
   const m = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42, emissive: '#5c7a38', emissiveMap: tex });
+  if (CENTRAL) m.color.setRGB(.66, .72, .7), m.emissive.set('#34482c');
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + .28 * clamp(log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.), 0., 4.);\n#include <alphatest_fragment>'); };
   return m;
 };
@@ -199,6 +202,7 @@ const MIX = {
 const SEAWARD = { baqi: ['grass', 'grass', 'grass', 'pandanus', 'shrub', 'dead', 'hibiscus'], shiti: ['grass', 'grass', 'pandanus', 'pandanus', 'shrub'], changbin: ['grass', 'grass', 'pandanus', 'coconut', 'shrub'], sanxian: ['grass', 'pandanus', 'casuarina', 'casuarina', 'shrub', 'grass'], dulan: ['coconut', 'betel', 'grass', 'shrub', 'casuarina'], taimali: ['coconut', 'grass', 'shrub', 'betel', 'grass'], dawu: ['grass'], suao: ['shrub', 'grass', 'tree', 'low'], nanao: ['shrub', 'tree', 'tree', 'grass'], qingshui: ['shrub', 'grass'], hualien: ['grass', 'shrub'] };
 const RAD = { shrub: 2.1, hibiscus: 1.9, grass: 1.3, low: 1.25, fern: 1.9, pandanus: 2.2, banana: 2.1, mound: 3.6, far: 3.4, casuarina: 1.6, tree: 1, dead: 2 };
 const HIGH = { tree: 11, canopy: 10, treefern: 6, bamboo: 9, coconut: 12, betel: 11, casuarina: 13, hibiscus: 5, banana: 4, pandanus: 3.6, mound: 3.2, far: 8.5, shrub: 2.2, dead: 5 };
+Object.assign(DENSE, C?.DENSE); Object.assign(OVER, C?.OVER); Object.assign(MIX, C?.MIX);
 const SCARS = [99200, 118400, 155300, 159760, 162235, 163700];
 const TALL = new Set(['tree', 'canopy', 'tall', 'casuarina', 'hibiscus', 'bamboo', 'coconut', 'betel', 'treefern', 'far']);
 
@@ -211,7 +215,7 @@ export default function (world) {
   const crownG = tpl.crown.map(b => b.mesh(leafM).geometry);
   const lows = new Map(), lowR = (kind, v, scale) => { const key = kind + v + (scale * 4 | 0); let r = lows.get(key); if (r === undefined) { const p = tpl[kind][v].p, top = 3.8 / ((scale * 4 | 0) / 4 + .1); r = 0; for (let j = 0; j < p.length; j += 3) if (p[j + 1] < top && p[j + 1] > 0) r = Math.max(r, Math.hypot(p[j], p[j + 2])); lows.set(key, r); } return r * scale; };
   const trim = function* (bag, o) { const p = bag.p, hit = new Uint8Array(p.length / 3), keep = []; for (let k = 0; k < hit.length; k++) { if (k % 1200 === 1199) yield; const x = p[k * 3] + o.x, z = p[k * 3 + 2] + o.z; if (world.roadDist(x, z) > -.45) continue; const s = T.near(x, z).s; if (!T.inTunnel(s) && p[k * 3 + 1] + o.y < T.roadY(s) + 3) hit[k] = 1; } const I = bag.i; const mid = (a, b, c = b) => { const at = k => (p[a * 3 + k] + p[b * 3 + k] + p[c * 3 + k] + (c === b ? p[a * 3 + k] - p[c * 3 + k] : 0)) / 3, half = k => (p[a * 3 + k] + p[b * 3 + k]) / 2, q = c === b ? half : at, x = q(0) + o.x, z = q(2) + o.z; if (world.roadDist(x, z) > -.45) return false; const s = T.near(x, z).s; return !T.inTunnel(s) && q(1) + o.y < T.roadY(s) + 3; }; for (let t = 0; t < I.length; t += 3) { if (t % 2400 === 2397) yield; const a = I[t], b = I[t + 1], c = I[t + 2]; if (!hit[a] && !hit[b] && !hit[c] && !mid(a, b) && !mid(b, c) && !mid(c, a) && !mid(a, b, c)) keep.push(a, b, c); } bag.i = keep; };
-  const chunks = new Map(), id = s => T.region(s).id, green = /beiyi|pinglin|nineturns|suao|nanao|baqi|shiti|changbin|sanxian|dawu|nanhui|dulan|taimali/;
+  const chunks = new Map(), id = s => T.region(s).id, green = /^c-|beiyi|pinglin|nineturns|suao|nanao|baqi|shiti|changbin|sanxian|dawu|nanhui|dulan|taimali/;
   const seaSide = s => { const c = T.coast(s); return s > 93000 && c.dist < 420 ? c.sign : 0; };
 
   world.paint.push((w, x, z, h, slope, s) => {
@@ -232,6 +236,7 @@ export default function (world) {
     const solid = s => !T.inTunnel(s) && !T.inShed(s);
     const rise = (s, side, e) => q.ground(s, edge(s, side, e)) - Y(s);
     const wallAt = (s, side) => {
+      const own = world.ownWall?.(clamp(s, 0, T.length - 1), side); if (own) return own;
       if (!solid(s) || T.onBridge(s)) return 0; const r = id(s), town = /xindian|pinglin/.test(r) && T.zone(s).b > .7;
       const faced = /suao|nanao|baqi|shiti|sanxian|dulan|dawu/.test(r) && side !== T.coast(s).sign && noise(s / 150, 12.5) > .48;
       if (town || rise(s, side, 4.6) <= (faced ? .5 : 1.3)) return 0; const p = T.pos(s, edge(s, side, 1.9), P); return world.roadDist(p.x, p.z, s) < 1 ? .4 : faced ? clamp(rise(s, side, 4.6) + .5, 1.4, 3.6) : clamp(rise(s, side, 4.6) - .2, .4, 3.6);
@@ -255,6 +260,7 @@ export default function (world) {
       if (world.roadDist(x, z) < Math.max(.7, (RAD[kind] ?? 0) * scale - .4)) return false;
       const y = o.y ?? Math.max(q.groundAt(x, z), o.floor ?? -1e9); if (y < .4 || y > Y(s) + (o.hi ?? 60)) return false;
       if (kind !== 'tall') { const cap = world.viewCap?.(x, z) ?? 1e9; if (cap < 1e8 && y + (HIGH[kind] ?? 2.6) * scale > Math.max(cap, Y(s) + 1.7)) return false; }
+      if (T.view?.(s, side) && y + (HIGH[kind] ?? 2.6) * scale > Y(s) + .6 || T.bare?.(s, side) && (HIGH[kind] ?? 2.6) * scale > .8) return false;
       const v = R() * 3 | 0, loc = at(s, d, y - .22);
       if (s > 300000 && s < 358000 && side === T.coast(s).sign && T.coast(s).dist < 250 && (s / 250 | 0) % 2 === 0 && y + (HIGH[kind] ?? 2.6) * scale > Y(s) + .7) return false;
       if (o.near !== false && world.roadDist(x, z) + .7 < lowR(kind, v, scale)) return false;
@@ -363,7 +369,7 @@ export default function (world) {
         band(a, b, s => { const y = Y(s), v = taper(s); return [[edge(s, side, 1.47), y - .15], [edge(s, side, 1.77), y + v + .02], [edge(s, side, 2.05), y + v + .04], [edge(s, side, 3.3), Math.min(y + v, q.ground(s, edge(s, side, 3.3))) - .3]]; }, [vb, vt - .03, vb], [vt - .03, vt, vt - .03], r === 'dawu' ? [.5, .5, .54] : [1, 1, 1], kind === 2 ? 8 : 12, 3);
         for (let s = a + R() * 3; s < b; s += 2.6 + R() * 2) { if (R() > (kind === 0 ? .8 : .5) || id(s) === 'qingshui') continue; const l = at(s, edge(s, side, 1.73), Y(s) + taper(s) + .25), hd = l.h; near.add(tpl.vine[R() * 3 | 0], l.x, l.y, l.z, -side * Math.cos(hd), -side * Math.sin(hd), .7 + R() * .4, Math.min(1, taper(s) * .5) * (.6 + R() * .5), ...tintAt(s)); }
       };
-      for (let a = s0; a < s1 - .5; a += 10) { const m = (a + Math.min(s1, a + 10)) / 2; if (side > 0 && m > 348600 && m < 349900) { flush(a); band(a, Math.min(s1, a + 10), s => { const y = Y(s); return [[edge(s, 1, 1.6), y - .3], [edge(s, 1, 2.3), y + .9], [edge(s, 1, 6.2), y + 4.2], [edge(s, 1, 9), y + 4.3]]; }, [.504, .6, .06], [.6, .74, .2], [1.08, 1.05, 1], 5.5, 5); } else if (wallAt(m, side)) run ??= a; else flush(a); }
+      for (let a = s0; a < s1 - .5; a += 10) { const m = (a + Math.min(s1, a + 10)) / 2; if (side > 0 && m > 348600 && m < 349900) { flush(a); band(a, Math.min(s1, a + 10), s => { const y = Y(s); return [[edge(s, 1, 1.6), y - .3], [edge(s, 1, 2.3), y + .9], [edge(s, 1, 6.2), y + 4.2], [edge(s, 1, 9), y + 4.3]]; }, [.504, .6, .06], [.6, .74, .2], [1.08, 1.05, 1], 5.5, 5); } else if (wallAt(m, side) && !world.ownWall?.(m, side)) run ??= a; else flush(a); }
       flush(s1);
 
       for (let a = s0; a < s1 - .5; a += 10) {
@@ -395,7 +401,7 @@ export default function (world) {
       if (post) box(s + .06, d, y - 2, .08, 2 + h * .6, .06, pole);
     };
     if (reg !== 'lanyang' && reg !== 'xindian') for (let s = Math.ceil(s0 / 5.5) * 5.5; s < s1; s += 5.5) {
-      const r = id(s); let k = T.curve(s); if (r === 'nineturns') for (const e of [-14, -7, 7, 14]) { const c = T.curve(clamp(s + e, 0, T.length - 1)); if (Math.abs(c) > Math.abs(k)) k = c; } const hair = r === 'nineturns' && Math.abs(k) > 1 / 30, bend = /beiyi|suao|nanao|qingshui|baqi|nanhui/.test(r) && Math.abs(k) > (r === 'baqi' ? 1 / 80 : 1 / 48) && Math.floor(s / 5.5) % 2 === 0;
+      const r = id(s); let k = T.curve(s); if (r === 'nineturns') for (const e of [-14, -7, 7, 14]) { const c = T.curve(clamp(s + e, 0, T.length - 1)); if (Math.abs(c) > Math.abs(k)) k = c; } const hair = r === 'nineturns' && Math.abs(k) > 1 / 30, bend = /^c-(?!gorge)|beiyi|suao|nanao|qingshui|baqi|nanhui/.test(r) && Math.abs(k) > (r === 'baqi' ? 1 / 80 : 1 / 48) && Math.floor(s / 5.5) % 2 === 0;
       if (!(hair || bend) || !solid(s) || T.onBridge(s)) continue;
       const side = k > 0 ? -1 : 1, d = edge(s, side, 1.55), p = T.pos(s, d, P); const wh = wallAt(s, side); if (world.roadDist(p.x, p.z, s) < .6 || wh > 1.6 && !hair) continue;
       const uv = k > 0 ? CHEV : [CHEV[2], CHEV[1], CHEV[0], CHEV[3]];
@@ -471,6 +477,7 @@ export default function (world) {
           const cap = world.viewCap?.(x, z) ?? 1e9; if (h + r * 1.25 > cap) { r = (cap - h) / 1.25; if (r < 1.4) continue; }
           if (!(roofed && h > y0 + 17) && world.roadDist(x, z) < r * 1.1 + (e0 < 26 ? .4 : 3)) continue;
           if (e0 < 26 && h < y0 + 1.5 && h > y0 - 1.5 - r * 1.3) continue;
+          if (ee < 230 && h + r * 1.3 > y0 - 1 && T.view?.(sm, side) || ee < 60 && T.bare?.(sm, side) || T.high?.(sm) && R() < .6) continue;
           if (ee < 90 && h < y0 - 1 && (h + r * 1.3 > y0 - 1.5 && (open < .62 || ee < 30))) continue;
           const n = noise(x / 34, z / 34), dry = id(sm) === 'nanhui' ? smooth(434000, 444000, sm) : 0, b = (.56 + n * .5 + R() * .22);
           cells.push([x, h - r * .12, z, r, r * (.8 + R() * .5), R() * TAU, b * (.9 + noise(x / 90, z / 90) * .3 + dry * .55), b * (1 + dry * .02), b * (.9 + R() * .15 - dry * .1)]);

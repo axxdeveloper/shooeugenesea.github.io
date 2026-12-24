@@ -1,5 +1,6 @@
 import { clamp, lerp, smooth, STAGES } from '../track.js';
 import { SIGHTS } from './sights.js';
+import { C } from './cfg.js';
 
 export const HALF = 1, FACE = 1.08;
 export const F = { tunnel: 1, bridge: 2, oneway: 4, shed: 8, old: 16 };
@@ -16,8 +17,13 @@ export class ETrack {
     const acc = (d, v0) => { let v = v0; for (let i = 0; i < n; i++) { v += d[i]; d[i] = v / 100; } return d; };
     this.x = acc(i16(), j.x0); this.z = acc(i16(), j.z0); this.ry = acc(i16(), j.y0); const wd = u8(); this.lanesAll = u8(); this.flags = u8(); if (n & 1) o++; this.k = i16().map(v => v / 1e4);
     this.gy = this.ry.map(v => v - .6); this.areas = []; this.key = 'east.'; this.title = 'F1 東部公路大賽'; this.sub = '新店到楓港 447 公里，北宜、蘇花、台11、南迴'; this.fullName = '全程 新店 → 楓港'; this.fullKm = '447 km'; this.endName = '楓港';
-    this.tunnels = j.tunnels.filter(t => !(t.len < 45 && t.maxCover < 6)); this.bridges = j.bridges;
+    if (C) Object.assign(this, C.META);
+    this.tunnels = j.tunnels.filter(t => !(t.len < 45 && t.maxCover < 6)); this.bridges = j.bridges; this.gorgeTunnels = [];
     for (const t of j.tunnels) if (!this.tunnels.includes(t)) for (let i = t.s0 / 5 | 0; i <= t.s1 / 5 && i < n; i++) this.flags[i] &= ~(F.tunnel | F.shed);
+    if (C) {
+      this.gorgeTunnels = this.tunnels.filter(t => C.inGorge((t.s0 + t.s1) / 2)); this.tunnels = this.tunnels.filter(t => !this.gorgeTunnels.includes(t));
+      for (let i = 0; i < n; i++) if (C.inGorge(i * 5)) this.flags[i] |= 32;
+    }
     const h = new Float64Array(n);
     for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let v = Math.atan2(this.x[b] - this.x[a], -(this.z[b] - this.z[a])); if (i) { while (v - h[i - 1] > Math.PI) v -= 2 * Math.PI; while (v - h[i - 1] < -Math.PI) v += 2 * Math.PI; } h[i] = v; }
     this.h = h; this.widths(wd); this.stages(j); this.line(); this.speeds(); this.boards(); this.signs(j);
@@ -44,7 +50,9 @@ export class ETrack {
     const n = this.n, ok = s => { for (let v = s - 40; v <= s + 90; v += 5) { if (v < 0 || v > this.length) continue; const i = Math.round(v / 5); if (this.flags[i] & (F.tunnel | F.bridge | F.shed) || Math.abs(this.k[i]) > 1 / 70) return false; } return true; };
     const nudge = s => { for (let e = 0; e <= 1500; e += 5) for (const q of [s + e, s - e]) if (q > 60 && q < this.length - 320 && ok(q)) return q; return s; };
     const cuts = j.stages.map(q => nudge(Math.max(60, q.s0))); cuts.push(nudge(this.length - 350));
-    STAGES.length = 0; j.stages.forEach((q, i) => STAGES.push([cuts[i], cuts[i + 1], q.from, q.to, BLURB[i]])); this.cuts = cuts;
+    STAGES.length = 0; j.stages.forEach((q, i) => STAGES.push([cuts[i], cuts[i + 1], q.from, q.to, (C?.BLURB ?? BLURB)[i]])); this.cuts = cuts;
+    for (const [at, name] of C?.SPLITS ?? []) { const s = nudge(at), i = STAGES.findIndex(q => s > q[0] && s < q[1]); if (i < 0) continue; const [a, b, from, to, blurb] = STAGES[i]; STAGES.splice(i, 1, [a, s, from, name, blurb], [s, b, name, to, blurb]); cuts.push(s); }
+    cuts.sort((a, b) => a - b);
   }
   line() {
     const n = this.n, e = new Float64Array(n), c = this.h.map(Math.cos), s = this.h.map(Math.sin), X = this.x.slice(), Z = this.z.slice();
@@ -78,17 +86,18 @@ export class ETrack {
     const ic = []; for (const p of j.places) if (/town|village|city/.test(p.kind) && p.dist < 300) ic.push([p.s, p.name.replace(/[ (（].*/, ''), '']);
     for (const q of STAGES) ic.push([q[1], q[3], '']); ic.sort((a, b) => a[0] - b[0]); this.ic = ic.filter((q, i) => !i || q[0] - ic[i - 1][0] > 250 || q[1] !== ic[i - 1][1]);
   }
-  ref(s) { const r = this.data.refs; let v = r[0].ref; for (const q of r) if (q.s <= s) v = q.ref; const l = v.split(';'); return l.find(q => /^(9|11|26)/.test(q)) ?? l[0]; }
+  ref(s) { const r = this.data.refs; let v = r[0].ref; for (const q of r) if (q.s <= s) v = q.ref; const l = v.split(';'); return l.find(q => /^(8|9|11|26)/.test(q)) ?? l[0]; }
   roadName(s) { return '台' + this.ref(s) + '線'; }
   realKm(s) {
     const p = this.kmPts; let lo = 0, hi = p.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; if (p[m].s <= s) lo = m; else hi = m - 1; }
     const a = p[lo], b = p[lo + 1]; if (b && s >= a.s && Math.abs(b.km - a.km - (b.s - a.s) / 1000) < 1.5) return a.km + (b.km - a.km) * (s - a.s) / (b.s - a.s);
     const q = b && b.s - s < Math.abs(s - a.s) ? b : a; return Math.max(0, q.km + (s - q.s) / 1000);
   }
-  label(s) { return `${this.roadName(s)} 南下 ${this.realKm(s).toFixed(1)}K`; }
-  region(s) { let r = REGIONS[0]; for (const q of REGIONS) if (s >= q[0] * 1000) r = q; return { id: r[1], name: r[2], s0: r[0] * 1000 }; }
-  shore(s) { let i = 0; while (i < SHORES.length - 1 && s >= SHORES[i + 1][0] * 1000) i++; const a = SHORES[i][0] * 1000, b = (SHORES[i + 1]?.[0] ?? 447.1) * 1000, prev = s - a < 600 && i, next = b - s < 600 && i < SHORES.length - 1; return { type: SHORES[i][1], other: prev ? SHORES[i - 1][1] : next ? SHORES[i + 1][1] : null, mix: prev ? .5 - (s - a) / 1200 : next ? .5 - (b - s) / 1200 : 0 }; }
-  coast(s) { const c = this.data.coast, f = clamp(s / 100, 0, c.length - 1.001), i = f | 0, t = f - i, a = c[i], b = c[i + 1], side = t < .5 ? a[1] : b[1]; return { side, sign: side === 'R' ? 1 : -1, dist: lerp(a[2], b[2], t) }; }
+  label(s) { return `${this.roadName(s)} ${C ? '東行' : '南下'} ${this.realKm(s).toFixed(1)}K`; }
+  region(s) { const list = C?.REGIONS ?? REGIONS; let r = list[0]; for (const q of list) if (s >= q[0] * 1000) r = q; return { id: r[1], name: r[2], s0: r[0] * 1000 }; }
+  gorge(s) { return !!C && C.inGorge(s); }
+  shore(s) { if (C) return { type: 'none', other: 'none', mix: 0 }; let i = 0; while (i < SHORES.length - 1 && s >= SHORES[i + 1][0] * 1000) i++; const a = SHORES[i][0] * 1000, b = (SHORES[i + 1]?.[0] ?? 447.1) * 1000, prev = s - a < 600 && i, next = b - s < 600 && i < SHORES.length - 1; return { type: SHORES[i][1], other: prev ? SHORES[i - 1][1] : next ? SHORES[i + 1][1] : null, mix: prev ? .5 - (s - a) / 1200 : next ? .5 - (b - s) / 1200 : 0 }; }
+  coast(s) { if (C) { const sign = this.valley?.(s) ?? 1; return { side: sign > 0 ? 'R' : 'L', sign, dist: 99999 }; } const c = this.data.coast, f = clamp(s / 100, 0, c.length - 1.001), i = f | 0, t = f - i, a = c[i], b = c[i + 1], side = t < .5 ? a[1] : b[1]; return { side, sign: side === 'R' ? 1 : -1, dist: lerp(a[2], b[2], t) }; }
   at(a, s) { const f = clamp(s / this.step, 0, this.n - 1.0001), i = f | 0; return a[i] + (a[i + 1] - a[i]) * (f - i); }
   width(s) { return this.at(this.w, s); }
   axis(s) { return this.at(this.wl, s); }
@@ -117,14 +126,14 @@ export class ETrack {
     for (let k = Math.max(0, at - 4); k < Math.min(this.n - 1, at + 4); k++) { const ax = this.x[k], az = this.z[k], dx = this.x[k + 1] - ax, dz = this.z[k + 1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1), e = Math.hypot(x - ax - dx * t, z - az - dz * t); if (e < dist) { dist = e; s = (k + t) * this.step; } }
     return { s, dist };
   }
-  day(s) { return lerp(.07, .86, s / this.length); }
+  day(s) { if (!C) return lerp(.07, .86, s / this.length); const k = s / 1000, q = C.DAY; let i = 0; while (i < q.length - 2 && k > q[i + 1][0]) i++; return lerp(q[i][1], q[i + 1][1], clamp((k - q[i][0]) / (q[i + 1][0] - q[i][0]), 0, 1)); }
   ramp() { return 0; }
   rampYaw() { return 0; }
   barrier(s, side) { const T = this, pad = Math.min(.18, 3 * Math.max(0, -this.curve(s) * side)); return { e: FACE + pad, pad, get kind() { return T.kindOf?.(s, side) ?? null; } }; }
   lo(s) { const b = this.barrier(s, -1); return HALF + .05 + b.pad - b.e; }
   hi(s) { const b = this.barrier(s, 1); return this.width(s) + b.e - b.pad - HALF - .05; }
   lit() { return false; }
-  zone(s) { const id = this.region(s).id, town = { xindian: 1, pinglin: .8, lanyang: .3, hualien: .45, dulan: .35, taimali: .2 }[id] ?? .05, farm = { lanyang: .9, hualien: .4, changbin: .4, sanxian: .3, dulan: .35 }[id] ?? .05; return { b: town, f: farm, t: 1 - town * .7 - farm * .5, p: s > 280000 ? .6 : .1 }; }
+  zone(s) { if (C) return { b: .1, f: .1, t: .9, p: 0 }; const id = this.region(s).id, town = { xindian: 1, pinglin: .8, lanyang: .3, hualien: .45, dulan: .35, taimali: .2 }[id] ?? .05, farm = { lanyang: .9, hualien: .4, changbin: .4, sanxian: .3, dulan: .35 }[id] ?? .05; return { b: town, f: farm, t: 1 - town * .7 - farm * .5, p: s > 280000 ? .6 : .1 }; }
 }
 const nine = T => {
   const [from, to] = [T.cuts[1], T.cuts[2]], clear = s => { for (let v = s - 40; v <= s + 90; v += 5) if (T.inTunnel(v) || T.onBridge(v) || Math.abs(T.curve(v)) > 1 / 70) return false; return true; };
@@ -135,9 +144,20 @@ const nine = T => {
   const seen = SIGHTS.filter(q => q.s >= from && q.s <= to); seen.push({ name: '石牌縣界', s: top, side: '右', note: '台北、宜蘭縣界，九彎十八拐起點' }); seen.sort((a, b) => a.s - b.s); SIGHTS.splice(0, SIGHTS.length, ...seen);
 };
 
+const suhua = T => {
+  const [from, to] = [T.cuts[3], T.cuts[7]], clear = s => { for (let v = s - 40; v <= s + 90; v += 5) if (T.inTunnel(v) || T.onBridge(v) || T.inShed(v) || Math.abs(T.curve(v)) > 1 / 70) return false; return true; }, spot = at => { for (let e = 0; e <= 1500; e += 5) { const q = [at + e, at - e].find(clear); if (q) return q; } return at; };
+  const list = STAGES.slice(3, 7), splits = [[106500, '東澳', '南方澳俯瞰與東澳灣', '翻過南澳嶺到南澳'], [132545, '觀音', '蘭陽到花蓮的山海之間', '舊蘇花的石牆與大濁水溪'], [159360, '清水', '和平到清水，斷崖前的隧道', '清水斷崖到太魯閣口'], [183965, '新城', '立霧溪出海口到新城', '新城到花蓮市區']];
+  STAGES.length = 0; list.forEach((q, i) => { const [at, name, first, second] = splits[i], mid = spot(at); STAGES.push([q[0], mid, q[2], name, first], [mid, q[1], name, q[3], second]); });
+  const km = `${Math.round((to - from) / 1000)}`;
+  Object.assign(T, { key: 'suhua.', title: 'F1 蘇花公路大賽', sub: `蘇澳到花蓮 ${km} 公里，蘇花公路、清水斷崖`, fullName: '全程 蘇澳 → 花蓮', fullKm: `${km} km`, endName: '花蓮', span: [from, to] });
+  T.ic = T.ic.filter(q => q[0] >= from - 100 && q[0] <= to + 100); for (const q of STAGES) if (!T.ic.some(c => Math.abs(c[0] - q[0]) < 250)) T.ic.push([q[0], q[2], '']); T.ic.sort((a, b) => a[0] - b[0]);
+  const seen = SIGHTS.filter(q => q.s >= from && q.s <= to); SIGHTS.splice(0, SIGHTS.length, ...seen);
+};
+
 export const loadTrack = async route => {
-  const j = await (await fetch('east/east.json')).json(), raw = await (await fetch('east/east.bin')).blob();
+  const j = await (await fetch(C?.DATA.json ?? 'east/east.json')).json(), raw = await (await fetch(C?.DATA.bin ?? 'east/east.bin')).blob();
   const T = new ETrack(j, await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   if (route === 'nine') nine(T);
+  if (route === 'suhua') suhua(T);
   return T;
 };
