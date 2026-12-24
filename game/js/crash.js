@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const LIMIT = { over: [150, 150, 125], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: 25, rival: 45, wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
+export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
 const MASS = { player: 800, rival: 800, sedan: 1400, suv: 2000, van: 2000, truck: 15000, trailer: 15000, bus: 15000 };
 const NAME = { sedan: '轎車', suv: '休旅車', van: '廂型車', truck: '大貨車', trailer: '聯結車', bus: '客運', rival: '賽車' };
 const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
@@ -56,7 +56,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       self.impacts.push({ kind: 'wall', dv, t: G.t });
       if (G.cliffFx?.start(dv, v, edge)) return;
       const cause = course.lo(G.s) > T.lo(G.s) + .3 ? '撞上路障' : '撞上護欄';
-      if (!self.over(cause, dv, G.v * 3.6) && dv >= (G.sim ? LIMIT.wallSim : LIMIT.wall)[-self.lean * Math.sign(G.vd) > LIMIT.push ? 0 : 1] && G.v > LIMIT.wallSpeed && self.loses()) G.accident.start(cause, dv, G.vd < 0 ? 1 : -1);
+      if (!self.over(cause, dv, G.v * 3.6) && dv >= (G.sim ? LIMIT.wallSim : LIMIT.wall)[-self.lean * Math.sign(G.vd) > LIMIT.push ? 0 : 1] * LIMIT.ease[G.level ?? 1] && G.v > LIMIT.wallSpeed && self.loses()) G.accident.start(cause, dv, G.vd < 0 ? 1 : -1);
     },
     hit(o, kind, dd, width, rel) {
       if (G.acc) return true;
@@ -68,7 +68,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       self.impacts.push({ kind, type, dv, off, t: G.t });
       const crashed = self.over(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, v * 3.6);
       if (!crashed && dv < LIMIT.medium) return false;
-      const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : LIMIT.accident) && self.loses();
+      const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : LIMIT.accident)[G.level ?? 1] && self.loses();
       const share = MASS.player / (MASS.player + (MASS[type] ?? 1400)), gain = closing * share * (1 - .6 * off) * 1.2, heavy = o.heavy, strong = dv >= LIMIT.heavy, small = TALL[type];
       if (kind === 'head') { G.v = Math.max(Math.min(v, 12), v - dv / 3.6); o.v = Math.max(0, ov - gain); }
       else { G.v = Math.max(Math.min(v, 9), v - dv / 3.6); o.v = ov + gain; }
@@ -76,8 +76,8 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       if (G.sim) G.real.rr += -side * off * Math.min(.9, dv / 90);
       burstBits(o, strong ? 16 : 8, v); emit(G.s + 2.5, G.d + side * .6, v, strong ? 30 : 12);
       if (out) G.accident.start(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, -side);
-      else if (!crashed && strong && off > .3 && kind !== 'side') self.slew = { t: 0, len: 1.3, dir: -side, amp: dv > 85 ? Math.PI * 2 : clamp((dv - 40) / 70, .35, 1.05) };
-      if (rival && dv >= LIMIT.rival) G.rivalAcc.start(o, dv, -side);
+      else if (!crashed && strong && off > .3 && kind !== 'side') self.slew = { t: 0, len: 1.3, dir: -side, amp: Math.min(LIMIT.twist[G.level ?? 1], dv > 85 ? Math.PI * 2 : clamp((dv - 40) / 70, .35, 1.05)) };
+      if (rival && dv >= 70) G.rivalAcc.start(o, dv, -side);
       else if (rival) {
         wreck(o, { yawTo: -side * off * .5, len: .7, cap: o.v, vd: side * off * 4, back: true });
       } else {

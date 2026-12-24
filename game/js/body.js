@@ -12,7 +12,7 @@ export const drive = (G, dt, o) => {
   let along = 0, ayb = 0, axb = 0, use = 0, ud = shoved ? Math.sign(G.vd) * .3 * G.v : G.vd, us = shoved ? G.v : Math.sqrt(Math.max(0, G.v * G.v - ud * ud));
   R.pedal = clamp(R.pedal + (o.brake ? 4 : -9) * dt, 0, 1);
   for (let i = 0; i < n; i++) {
-    const c = Math.cos(R.psi), s = Math.sin(R.psi), V = Math.hypot(us, ud), grip = latMax(V, false), fast = smooth(20, 85, V), near = smooth(.8, 1.05, G.use || 0);
+    const c = Math.cos(R.psi), s = Math.sin(R.psi), V = Math.hypot(us, ud), grip = latMax(V, false) * [1.18, 1.1, 1][G.level ?? 1], fast = smooth(20, 85, V), near = smooth(.8, 1.05, G.use || 0);
     const vx = us * c + ud * s, vy = -us * s + ud * c, av = Math.max(Math.abs(vx), 3), to = o.input;
     if (o.device === 'analog') R.s += clamp(to - R.s, -14 * h, 14 * h);
     else { const rate = (to ? R.s * to < 0 ? BODY.FLIP : (V < 44 ? lerp(BODY.ON, BODY.ON_MID, smooth(22, 44, V)) : lerp(BODY.ON_MID, BODY.ON_FAST, smooth(44, 69, V))) * (1 - .2 * near) : BODY.OFF) * (touch ? .6 : 1); R.s += clamp(to - R.s, -rate * h, rate * h); }

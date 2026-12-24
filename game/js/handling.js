@@ -55,8 +55,8 @@ export function rail(G, dt, lo, hi, k, inp = 0) {
   G.scrape = inp * side < 0 ? 0 : fresh ? 0 : (G.scrape || 0) + el;
   if (fresh) {
     const hard = imp > (G.phys ? 13.4 : 11);
-    G.v = hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - (G.phys ? clamp(imp * .004, .005, .04) : clamp(imp * .012, .03, .1)));
-    G.vd = -side * (hard ? 6 : Math.min(3, imp * .3)); G.knock = .8;
+    G.v = G.phys ? v * (1 - clamp(imp * [.013, .016, .02][G.level ?? 1], .008, .45)) : hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - clamp(imp * .012, .03, .1));
+    G.vd = -side * (G.phys ? Math.min(1.3, imp * .1) : hard ? 6 : Math.min(3, imp * .3)); G.knock = .8;
   } else G.vd *= -.25;
   G.v = Math.max(0, G.v - Math.min(.35 * G.v, G.phys ? 1 + .012 * G.v + Math.min(1, G.scrape * 1.5) * .3 * G.v : 2 + .04 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 14) * .5) * el);
   if (!G.phys && G.scrape > .2 && G.v > 19) G.v = Math.max(19, G.v - (10 + (G.v - 19) * .6) * dt);
@@ -69,7 +69,7 @@ export function ram(G, o, rel, dd, width, lo, hi, head) {
   o.ghost = .9; o.away = away; o.touch = G.t;
   if (!fresh) return null;
   G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return o.away = 0, kind;
-  G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 2 : 7);
+  G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 1.5 : 3);
   if (kind === 'side') G.v = v * .94;
   else if (kind === 'head') G.v = Math.max(v * .45, Math.min(v, 17));
   else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * .6, .08, .35)); o.v += imp * (o.heavy ? .15 : .3); }

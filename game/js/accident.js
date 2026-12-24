@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { state as realState } from './real.js';
 
-export const ACC = { turn: 1.6, immune: 2, clear: 4, stand: 4 };
+export const ACC = { turn: .55, immune: 4, clear: 5, stand: 0 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound, done }) {
@@ -18,7 +18,7 @@ export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound,
   const self = {
     log: [],
     start(cause, dv, dir) {
-      const a = G.acc = { t: 0, len: clamp(G.v / 28, 1, 2.3), vs: G.v, v0: G.v, vl: clamp(G.vd - dir * dv * .02, -8, 8), dir, end: dir * clamp(dv / 45, .8, 2.8), psi: 0, stopped: false, armed: false, done: 0, from: 0 };
+      const a = G.acc = { t: 0, len: clamp(G.v / 34, .9, 1.8), vs: G.v, v0: G.v, vl: clamp(G.vd - dir * dv * .02, -8, 8), dir, end: dir * clamp(dv / 160, .3, .9), psi: 0, stopped: false, armed: false, done: 0, from: 0 };
       G.ers = 0; G.boost = false; G.drift.on = false; G.drift.amt = 0; G.hits++; G.shake = Math.max(G.shake, 1.2); self.log.push({ cause, dv: Math.round(dv), t: G.t }); hurt(); return a;
     },
     arm() { if (G.acc?.stopped) G.acc.armed = true; },
@@ -28,10 +28,10 @@ export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound,
         const x = Math.min(1, a.t / a.len), brakeBy = a.v0 / a.len * dt;
         a.psi = a.end * (1 - (1 - x) ** 2); a.vs = Math.max(0, a.vs - brakeBy); a.vl = a.vl * Math.exp(-dt * 1.6) + inp * 4 * dt;
         if (x >= 1) a.vs = 0, a.vl = 0, a.stopped = true, a.ready = a.t + ACC.stand, a.from = a.psi = Math.atan2(Math.sin(a.psi), Math.cos(a.psi));
-        if (a.from && Math.abs(a.from) < .6) a.from = a.psi = a.dir * .6;
+        if (a.from && Math.abs(a.from) < .2) a.from = a.psi = a.dir * .2;
       } else {
-        const need = Math.sign(a.psi) || 1, forward = gas && !brake && inp * need > .2, back = brake && Math.abs(inp) > .2, ok = a.t >= a.ready && (forward || back);
-        if (ok) { const step = Math.min(1, Math.abs(inp) * 1.5) * dt; a.done += step; a.psi = a.from * Math.max(0, 1 - a.done / ACC.turn); }
+        const ok = gas || brake;
+        if (ok) { const step = dt; a.go = gas; a.done += step; a.psi = a.from * Math.max(0, 1 - a.done / ACC.turn); }
         G.gas = ok; G.throttle = ok ? .35 : 0;
       }
       const sin = Math.abs(Math.sin(a.psi)), cos = Math.abs(Math.cos(a.psi)), wide = 1.9 * cos + 5.4 * sin, long = 5.4 * cos + 1.9 * sin;
@@ -50,12 +50,12 @@ export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound,
     show() {
       const a = G.acc, on = !!a && G.mode === 'race'; box.hidden = !on;
       if (!on) return;
-      const need = Math.sign(a.psi) || 1, touch = phone();
-      head.textContent = '發生事故'; tip.textContent = !a.stopped ? '車子失控' : a.t < a.ready ? '檢查車損…' : `${touch ? pedal?.() ? '按住油門，方向打向' : '方向打向' : '按住油門和方向，轉向'}${need > 0 ? '右邊 ▶' : '左邊 ◀'}`; bar.hidden = !a.stopped; fill.style.width = `${Math.min(100, a.done / ACC.turn * 100)}%`;
+      const touch = phone();
+      head.textContent = '發生事故'; tip.textContent = a.stopped ? (touch && !pedal?.() ? '繼續開' : '按住油門繼續開') : '車子失控'; bar.hidden = !a.stopped; fill.style.width = `${Math.min(100, a.done / ACC.turn * 100)}%`;
     },
     update() {
       const a = G.acc;
-      if (a && a.stopped && a.done >= ACC.turn) { G.acc = null; G.v = 0; G.vd = 0; G.rail = 0; G.immune = G.t + ACC.immune; G.clear = G.t + ACC.clear; G.real = realState(); G.use = 0; G.Lp = 5.4; G.Wp = 1.9; done(); }
+      if (a && a.stopped && a.done >= ACC.turn) { G.v = a.go ? 6 : 0; G.acc = null; G.vd = 0; G.rail = 0; G.immune = G.t + ACC.immune; G.clear = G.t + ACC.clear; G.real = realState(); G.use = 0; G.Lp = 5.4; G.Wp = 1.9; done(); }
       else if (!a && G.t < G.clear) for (const c of cars) { const e = c.s - G.s, dd = c.d - G.d; if (c.on !== false && c.g.visible && e > -2 && e < ((c.L || 5) + 5.4) / 2 + .6 && Math.abs(dd) < ((c.W || 2) + 1.9) / 2 && (c.wreck || c.v < 3 || c.dir < 0)) c.d += (dd < 0 ? -5 : 5) / 60; }
       self.show();
     },

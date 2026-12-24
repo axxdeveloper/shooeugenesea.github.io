@@ -153,6 +153,7 @@ export function makeWildlife({ scene, T, east, phone }) {
   };
 
   function spawn(G) {
+    if (!east) return false;
     const v = Math.max(20, G.v || 0), s = G.s + Math.min(330, 90 + v * 2.2);
     if (s > T.length - 100 || curve(s) > 1 / 70 || T.inTunnel?.(s) || T.inShed?.(s) || T.inTunnel?.(G.s)) return false;
     groups.push(make(choose(s), s, v));
@@ -197,7 +198,7 @@ export function makeWildlife({ scene, T, east, phone }) {
             T.pos(Math.min(T.length - 1, s + 1), d, Q); const heading = Math.atan2(Q.x - P.x, -(Q.z - P.z));
             yaw = -heading - (g.wait ? b.ph : Math.atan2(vd, vs));
           }
-          X.position.set(x - o.x, y - o.y, z - o.z); X.rotation.set(0, yaw, roll, 'YXZ'); X.scale.setScalar(g.size * (.8 + Math.min(1.4, Math.max(0, Math.hypot(x - o.x, z - o.z)) / 80)) * (phone ? 1.15 : 1)); X.updateMatrix();
+          X.position.set(x - o.x, y - o.y, z - o.z); X.rotation.set(0, yaw, roll, 'YXZ'); X.scale.setScalar(g.size * .5 * (.9 + Math.min(.5, Math.max(0, Math.hypot(x - o.x, z - o.z)) / 80)) * (phone ? 1.15 : 1)); X.updateMatrix();
           flock.mesh.setMatrixAt(n, X.matrix); const pale = g.color === EGRET || g.color === TERN, sky = y - (g.boat ? 0 : P.y) > 6.5; flock.mesh.setColorAt(n, (pale ? sky ? C.set('#424a57') : C.set(g.color).multiplyScalar(2) : C.set(g.color)).multiplyScalar(lit)); fa[n * 3] = b.freq; fa[n * 3 + 1] = b.ph; fa[n * 3 + 2] = amp < 0 ? -1 : b.glide; n++;
         }
       }
