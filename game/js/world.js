@@ -5,6 +5,7 @@ import { Terrain, landMaterial, height, night, CELL } from './relief.js';
 import { Landmarks, hides, lid } from './landmarks.js';
 import { verge, greenness, leafMat, sight, lit, wind, PLANTS, CUTS, BELTS, PADDY, within } from './verge.js';
 import { facadeMaterial } from './facades.js';
+import { deck } from './wuyang.js';
 export const CH = 400;
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const fit = (x, s, X, Y, max, size, wt = 700) => { x.font = `${wt} ${size}px ${FONT}`; const w = x.measureText(s).width; if (w > max) x.font = `${wt} ${size * max / w}px ${FONT}`; x.fillText(s, X, Y); };
@@ -128,7 +129,7 @@ export class World {
   drop(c) { this.scene.remove(c.g); c.g.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map.dispose(); m.material.dispose(); } }); }
   build(i) { const g = this.parts(i); let r; do r = g.next(); while (!r.done); return r.value; }
   *parts(i) {
-    const T = this.T, s0 = i * CH, g = new THREE.Group(), o = T.pos(s0, 0), R = rng(i * 7919 + 13), z = zone(s0 + CH / 2), P = {}, up = T.at(T.up, s0 + CH / 2), elev = up > 5, wet = T.at(T.water, s0 + CH / 2) > .5;
+    const T = this.T, s0 = i * CH, g = new THREE.Group(), o = T.pos(s0, 0), R = rng(i * 7919 + 13), z = zone(s0 + CH / 2), P = {}, up = T.at(T.up, s0 + CH / 2), elev = up > 5 || T.via && s0 >= 8400 && s0 < 9600, wet = T.at(T.water, s0 + CH / 2) > .5;
     const wear = (s, d) => { const l = Math.abs(((d / LANE) % 1 + 1) % 1 - .5), t = .93 + .2 * (noise(s / 42, d / 3.7) - .5) + .14 * (noise(s / 9, d * 1.3) - .5) - .085 * Math.exp(-((l - .26) ** 2) / .009) - (noise(s / 70, Math.floor(d / LANE) * 7.3) > .72 ? .12 : 0); return new THREE.Color(t * 1.01, t, t * .98); };
     const strip = (step, prof, mat, uv, color = mat === M.road ? wear : null, a0 = s0, b0 = s0 + CH) => {
       a0 = Math.max(a0, s0); b0 = Math.min(b0, s0 + CH); if (b0 - a0 < .5) return; const n = Math.max(1, Math.round((b0 - a0) / step)); step = (b0 - a0) / n; const v = [], u = [], c = [], ix = []; let m = 0;
@@ -186,6 +187,7 @@ export class World {
       for (let s = s0 + 40; s < s0 + CH; s += 80) if (at(s)) { const q = at(s); lamps.push([s, q[1] - .1, q[2] + 1]); heads.push([s, q[1] - .1, q[2] + 1]); }
     };
     if (s0 < T.e1) { viaduct(s => T.deckL(s), true); if (!elev) viaduct(s => T.deckR(s), true); }
+    if (T.via) deck({ T, s0, len: CH, o, group: g, strip, inst, elev });
     yield;
     // Wugu: a second, higher viaduct on the left
     if (flank && s0 < 9200) viaduct(s => { const q = T.deckL(s), k = smooth(600, 1800, s) * (1 - smooth(7600, 9000, s)); return k < .03 || !q ? null : [q[0] - 14, q[0] - 3, q[2] + 7 * k - 1]; }, true);

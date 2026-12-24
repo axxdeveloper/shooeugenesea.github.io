@@ -35,6 +35,7 @@ export class RouteMap {
     const used = this.used = [];
     const [base, b] = layer(cv.width, cv.height, k), [trail, t] = layer(cv.width, cv.height, k), [top, x] = layer(cv.width, cv.height, k); this.base = base; this.trail = trail; this.top = top; this.t = t;
     stroke(b, P, small ? 7 : 9, '#04110b'); stroke(b, P, small ? 3.5 : 5, '#aeb9b3');
+    if (G.via) stroke(b, P.filter((_, i) => L.pts[i][2] > 9300 && L.pts[i][2] < 43600), small ? 4 : 6, '#ffd23a');
     const size = small ? 11 : 14, road = P.filter((_, i) => i % 3 === 0);
     x.font = `700 ${size}px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = 'center';
     const label = (p, text, col, must) => {
@@ -43,9 +44,10 @@ export class RouteMap {
       const q = at.find(q => free(q) && clear(q)) ?? (must ? at.find(free) : null); if (!q) return;
       used.push([q[0] - w, q[1] - h, q[0] + w, q[1] + h]); x.lineWidth = 3.5; x.strokeStyle = '#04110be0'; x.strokeText(text, ...q); x.fillStyle = col; x.fillText(text, ...q);
     };
+    const way = G.via && P[P.findIndex(q => q[2] > 17000)];
     const s0 = P[0], s1 = P.at(-1), n = small ? 4 : 6, areas = this.K.areas.filter(q => { const c = this.K.of(q.s0); return c > s0[2] && c < s1[2]; }).map(q => ({ q, p: m(...((o) => [o.x, o.z])(this.T.pos(q.s0 + (q.s1 - q.s0) / 2, this.T.width(q.s0) / 2, {}))) }));
     used.push([s0[0] - 6, s0[1] - 6, s0[0] + 6, s0[1] + 6], [s1[0] - 8, s1[1] - 8, s1[0] + 8, s1[1] + 8]); for (const { p } of areas) used.push([p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]);
-    const nameOf = i => STAGES[i]; label(s0, nameOf(G.full ? 0 : G.stage)[2], '#fff', true); label(s1, (G.full ? STAGES.at(-1) : nameOf(G.stage))[3], '#fff', true);
+    const nameOf = i => STAGES[i]; label(s0, nameOf(G.full ? 0 : G.stage)[2], '#fff', true); label(s1, (G.full ? STAGES.at(-1) : nameOf(G.stage))[3], '#fff', true); if (way) label(way, '五楊高架', '#ffd23a', true);
     for (const { q, p } of areas) label(p, short(q.name), '#9cc8ff', !G.full);
     const seen = (G.sights ?? []).map(q => ({ q, c: this.K.of(q.s) })).filter(q => q.c > s0[2] + 200 && q.c < s1[2] - 200).map(({ q }) => ({ q, p: m(...(o => [o.x, o.z])(this.T.pos(q.s, this.T.width(q.s), {}))) }));
     for (const { p } of seen) { b.beginPath(); b.arc(p[0], p[1], small ? 2.5 : 3, 0, 7); b.fillStyle = '#ffd23a'; b.fill(); b.lineWidth = 1.2; b.strokeStyle = '#04110b'; b.stroke(); }
