@@ -1,5 +1,5 @@
 import { clamp, lerp, smooth } from './track.js';
-import { cornerSpeed } from './grip.js';
+import { cornerSpeed, BW } from './grip.js';
 
 export const coast = v => lerp(3.6, .8, smooth(35, 75, v));
 
@@ -82,7 +82,7 @@ export function part(G, o, dt, lo, hi) {
   if (o.ghost > 0 && hi - lo > 1) { const a = lo + .4, b = hi - .4; if (o.away > 0 ? G.d < b : G.d > a) G.d = clamp(G.d + o.away * 4 * dt, lo, hi); G.vd = clamp(G.vd, Math.min(0, (a - G.d) * 5), Math.max(0, (b - G.d) * 5)); }
 }
 
-export const shove = (G, o, rel, dd, long, dt) => rel > 0 && rel < long - .3 && Math.abs(dd) < (o.W || 1.9) / 2 + .45 ? Math.min(long - .3 - rel, (G.v + 4) * dt) : 0;
+export const shove = (G, o, rel, dd, long, dt) => rel > 0 && rel < long - .3 && Math.abs(dd) < (o.W || BW) / 2 + .45 ? Math.min(long - .3 - rel, (G.v + 4) * dt) : 0;
 
 const PACE = [[9, 22, .07], [14, 34, .055], [28, 60, .03]];
 export function pace(G, r, dt) {

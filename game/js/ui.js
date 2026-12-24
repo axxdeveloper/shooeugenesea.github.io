@@ -1,4 +1,5 @@
 import { ROUTES } from './routes.js';
+import { CAR } from './cardata.js';
 
 const $ = s => document.querySelector(s), ROUTE = new URLSearchParams(location.search).get('route') ?? '';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, write = (k, v) => { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} };
@@ -17,7 +18,7 @@ const ROADS = { '': ['nat', '1'], east: ['prov', '9'], nine: ['prov', '9'], suhu
 
 const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
 function record(id) {
-  const key = ROUTES[id].key.replace(/\./g, '\\.'), mine = new RegExp(`^n2\\.(stars\\.)?${key}(race|best)\\.(ic|g)\\.(.+)$`);
+  const key = ROUTES[id].key.replace(/\./g, '\\.'), mine = new RegExp(`^n2\\.(stars\\.)?${CAR.prefix.replace('.', '\\.')}${key}(race|best)\\.(ic|g)\\.(.+)$`);
   let stars = 0, full = null;
   for (let i = 0; i < localStorage.length; i++) {
     const m = mine.exec(localStorage.key(i)); if (!m) continue;
@@ -88,9 +89,10 @@ stages.addEventListener('click', e => {
 start.onclick = () => picked?.onclick?.();
 
 const SETTINGS = [
+  ['車輛', [['car', '車種', ['方程式', '山路跑車'], '換車會重新載入畫面。成績與星星依車種分開保存。']]],
   ['操控', [['handle', '操控', ['一般', '擬真'], '一般：好上手。擬真：有抓地力、胎溫與打滑。'], ['aid', '煞車輔助', ['開', '關'], '彎前自動幫你減速。'], ['gas', '自動油門', ['開', '關'], '開著就不用按油門。'], ['steer', '手機轉向', ['滑動', '按鈕', '傾斜'], '左手滑、按按鈕，或傾斜手機。'], ['sens', '傾斜靈敏度', ['低', '中', '高'], '手機傾斜多少算打滿。'], ['rumble', '搖桿震動', ['開', '關'], '碰撞與擦牆時震動。']]],
   ['電腦與車流', [['level', '難度', ['輕鬆', '一般', '困難'], '對手車的速度與積極度。'], ['riv', '對手', ['5 台', '關'], '關掉就是自己跑計時。'], ['cars', '車流', ['無', '少', '一般', '多'], '路上一般車輛的多寡。'], ['pit', '休息站賽道', ['開', '關'], '經過休息站時可以開進去。']]],
-  ['畫面', [['viewpick', '視角', ['車載', '駕駛艙', '跟車', '車頭'], '比賽中按 C 或相機鍵也能換。'], ['q', '畫質', ['自動', '省電', '高'], '卡頓時選省電。'], ['lens', '鏡頭雨滴', ['開', '關'], '下雨時鏡頭上的水滴。'], ['cliffx', '墜崖畫面', ['開', '關'], '衝出懸崖時播放墜落畫面。']]],
+  ['畫面', [['viewpick', '視角', CAR.id === 'coupe' ? ['車內', '引擎蓋', '跟車', '車頭'] : ['車載', '駕駛艙', '跟車', '車頭'], '比賽中按 C 或相機鍵也能換。'], ['q', '畫質', ['自動', '省電', '高'], '卡頓時選省電。'], ['lens', '鏡頭雨滴', ['開', '關'], '下雨時鏡頭上的水滴。'], ['cliffx', '墜崖畫面', ['開', '關'], '衝出懸崖時播放墜落畫面。']]],
   ['聲音', [['mute', '音量', ['關', '小', '中', '大'], '引擎、風聲與提示音。']]],
 ];
 const sheet = node('section', { id: 'settings', hidden: true }), body = node('div', { className: 'sheet' }), rows = [];

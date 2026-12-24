@@ -1,3 +1,4 @@
+import { weather } from './weather.js';
 import * as THREE from 'three';
 
 const col = new THREE.Color(), WHITE = [.004, .996], PAINT = 0, GLASS = 1, MATTE = 2, CHROME = 3;
@@ -571,7 +572,7 @@ function riders(scene, T, G, route, cars) {
         c.g = new THREE.Group(); const body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true; c.g.add(body, new THREE.Mesh(q.tail, m.tail)); c.g.userData = { wheels: q.wheels, shadow: q.shadow }; scene.add(c.g);
         c.v = c.kind === 'bicycle' ? 3.5 + Math.random() * 2 : c.kind === 'scooter' ? 10 + Math.random() * 3 : 13 + Math.random() * 4; c.off = 0;
       }
-      c.s += c.v * dt * c.dir;
+      c.s += c.v * dt * c.dir * weather.pace * (Math.abs(T.curve?.(c.s) ?? 0) > 1 / 60 ? .8 : 1);
       c.g.visible = c.s > 5 && c.s < T.length - 5 && !T.inTunnel?.(c.s) && !(c.dir < 0 && T.oneway?.(c.s));
       if (!c.g.visible) continue;
       const W = T.width(c.s), edge = c.dir > 0 ? W - .34 : .34, gap = c.s - G.s;
@@ -613,28 +614,34 @@ export function fleet(scene, cars, T, G, route) {
       if (dt > .001) {
         const acc = clamp((c.v - last.v) / dt, -12, 12), lat = clamp((c.d - last.d) / dt, -4, 4);
         last.acc += (acc - last.acc) * Math.min(1, dt * 6);
-        const side = clamp((lat - last.lat) / dt, -6, 6) * (c.dir ?? 1);
-        last.roll += (clamp(side * .012, -.035, .035) - last.roll) * Math.min(1, dt * 5);
-        last.pitch += (clamp(last.acc * .004, -.022, .016) - last.pitch) * Math.min(1, dt * 5);
-        last.brake = acc < -1.4 ? .45 : last.brake - dt;
+        const side = clamp((lat - last.lat) / dt, -6, 6) * (c.dir ?? 1) + clamp(c.ay || 0, -6, 6);
+        last.roll += (clamp(side * .007, -.04, .04) - last.roll) * Math.min(1, dt * 5);
+        last.pitch += (clamp(last.acc * .006, -.03, .018) - last.pitch) * Math.min(1, dt * 5);
+        last.brake = c.braking > 0 || acc < -1.4 ? .45 : last.brake - dt;
+        const want = c.drv && c.v > 3 && !c.wreck ? clamp(Math.atan2(last.lat * (c.dir ?? 1), c.v), -.1, .1) : 0;
+        last.yaw = (last.yaw || 0) + (-want - (last.yaw || 0)) * Math.min(1, dt * 8);
+        last.t = (last.t || 0) + dt;
         last.lat += (lat - last.lat) * Math.min(1, dt * 8); last.v = c.v; last.d = c.d;
         u.spin = (u.spin ?? 0) - c.v * dt;
       }
       const soft = c.wreck ? 0 : c.heavy ? .6 : 1;
       body.material = fine ? m.fine : m.plain;
       const away = Math.abs(c.s - G.s) > 60 && !c.wreck;
+      const yaw = last.yaw || 0, far = Math.min(1, Math.max(0, (Math.abs(c.s - G.s) - 6) / 20)), t = last.t || 0;
+      const sway = c.drv && !c.wreck && c.v > 3 ? c.drv.wander * far * (Math.sin(t * .53 + c.drv.phase) * .7 + Math.sin(t * 1.31 + c.drv.phase * 2.7) * .3) : 0;
+      const turn = c.drv && !c.wreck ? Math.max(-.3, Math.min(.3, yaw * 1.5 - (c.ay || 0) / Math.max(c.v * c.v, 40) * 2.9)) : 0, cy = Math.cos(yaw), sy = Math.sin(yaw);
       if (u.lod && !body.userData.whole) body.geometry = u.lod[away ? 1 : 0];
       body.castShadow = !away;
       if (head) {
-        for (const q of [body, tail, head]) q.rotation.set(last.pitch * soft, 0, last.roll * soft);
+        for (const q of [body, tail, head]) q.rotation.set(last.pitch * soft, yaw, last.roll * soft, 'YXZ'), q.position.x = sway;
         if (!(c.lamp > 0)) tail.material = last.brake > 0 ? m.brake : m.tail;
         const flash = g.userData.flash > 0 ? (g.userData.flash -= dt) : c.dir < 0 ? c.lamp : 0;
-        head.material = flash > 0 ? (flash * 7 % 1 < .5 ? m.lit : m.head) : night > .25 || T.inTunnel?.(c.s) || T.inShed?.(c.s) ? m.lit : m.head;
+        head.material = flash > 0 ? (flash * 7 % 1 < .5 ? m.lit : m.head) : night > .25 || weather.rainAt?.(c.s) > .25 || T.inTunnel?.(c.s) || T.inShed?.(c.s) ? m.lit : m.head;
       }
       g.updateMatrix();
       for (const [x, r, z, w] of away && Math.abs(c.s - G.s) > 140 ? [] : u.wheels) {
         if (n >= MAX) break;
-        M.compose(V.set(x, r, z), Q.setFromEuler(E.set((u.spin ?? 0) / r, 0, 0)), S.set(w, r, r)); wheels.setMatrixAt(n++, L.multiplyMatrices(g.matrix, M));
+        M.compose(V.set(x * cy + z * sy + sway, r, z * cy - x * sy), Q.setFromEuler(E.set((u.spin ?? 0) / r, yaw + (z < 0 ? turn : 0), 0, 'YXZ')), S.set(w, r, r)); wheels.setMatrixAt(n++, L.multiplyMatrices(g.matrix, M));
       }
       if (k < 80 && Math.abs(g.rotation.z) < .4) { M.compose(V.set(0, .03, 0), Q.identity(), S.set(u.shadow[0], 1, u.shadow[1])); shadows.setMatrixAt(k++, L.multiplyMatrices(g.matrix, M)); }
     }

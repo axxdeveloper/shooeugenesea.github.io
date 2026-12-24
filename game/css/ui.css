@@ -362,3 +362,5 @@ body.phone:has(#cue.red:not([hidden])) #msg.hint.on{top:calc(var(--low) + var(--
 @media(orientation:landscape){body.phone{--low:112px}body.phone :is(#cue,#next,#msg,#sight,#sound,#streak){left:calc(50% + 100px);max-width:220px}body.phone #hud #time{top:calc(8px + var(--st));left:calc(112px + var(--sl))}body.phone #speed{top:calc(60px + var(--st))}body.phone #lights{top:calc(60px + var(--st))}body.phone.nose #near{top:auto;bottom:calc(8px + var(--sb));right:auto;left:50%;transform:translateX(-50%)}}
 @media(max-width:380px) and (orientation:portrait){body.phone :is(#cue,#next,#msg,#sight,#sound,#streak){left:calc(50% + 20px);max-width:148px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+body.coupe #ers,body.coupe #ers+span,body.coupe .bk,body.coupe #touch div[data-k=boost]{display:none!important}

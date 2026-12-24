@@ -1,4 +1,4 @@
-import { GRIP, cornerSpeed, wetPace } from './grip.js';
+import { GRIP, cornerSpeed, wetPace, brakeMax } from './grip.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from './track.js';
 export const HALF = 5.9;
@@ -14,7 +14,7 @@ export class Branch {
     [this.s, this.d, this.x, this.z] = [0, 1, 2, 3].map(m => soft(soft(P.map(q => q[m]), 3), 3)); this.y = soft(this.s.map(s => T.roadY(s)), 6); this.d0 = this.d[0]; this.d1 = this.d[n - 1];
     const h = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); let v = Math.atan2(this.x[b] - this.x[a], -(this.z[b] - this.z[a])); const w = i ? h[i - 1] : T.heading(this.s0); while (v - w > Math.PI) v -= 2 * Math.PI; while (v - w < -Math.PI) v += 2 * Math.PI; h.push(v); }
     this.h = soft(h, 3); this.k = soft(this.h.map((_, i) => (this.h[Math.min(n - 1, i + 1)] - this.h[Math.max(0, i - 1)]) / ((Math.min(n - 1, i + 1) - Math.max(0, i - 1)) * st)), 2);
-    const v = this.k.map(k => Math.min(95, cornerSpeed(1 / Math.max(Math.abs(k), 1e-5), false))); this.turn = v.slice(); for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * st * .62 * Math.min(16 + .0044 * v[i + 1] ** 2, 50))); this.v = v;
+    const v = this.k.map(k => Math.min(95, cornerSpeed(1 / Math.max(Math.abs(k), 1e-5), false))); this.turn = v.slice(); for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * st * .62 * brakeMax(v[i + 1]))); this.v = v;
     this.dMax = Math.max(...this.d); this.extra = this.L - (this.s1 - this.s0); this.sMin = Math.min(...this.s) - 14; this.sMax = Math.max(...this.s) + 14;
     const W = s => T.width(s), span = (a, b) => { const q = []; for (let i = a; i < b; i++) if (this.d[i] + 7.4 > W(this.s[i]) + 3 && this.d[i] - 8 < W(this.s[i]) + 4) q.push(this.s[i]); return [Math.min(...q) + 14, Math.max(...q) + 8]; }; this.mouth = [span(0, n >> 1), span(n >> 1, n)]; this.mouth[1][1] -= 22;
   }

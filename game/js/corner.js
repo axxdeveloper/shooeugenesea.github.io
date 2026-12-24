@@ -1,7 +1,8 @@
-import { GRIP, grade } from './grip.js';
-const A = .0044, B = 16, USE = .6, REACT = .7;
-const need = (v, to, g = 1) => Math.log((B + A * v * v) / (B + A * to * to)) / (2 * A * USE * g);
-const allowed = (x, to, g = 1) => x <= 0 ? to : Math.sqrt(((B + A * to * to) * Math.exp(2 * A * USE * g * x) - B) / A);
+import { GRIP, grade, COUPE } from './grip.js';
+const A = COUPE ? .0005 : .0044, B = COUPE ? COUPE.brake * .93 : 16, USE = .6, REACT = .7;
+const use = () => COUPE && !GRIP.sim ? .45 : USE, react = () => COUPE && !GRIP.sim ? 1 : REACT;
+const need = (v, to, g = 1) => Math.log((B + A * v * v) / (B + A * to * to)) / (2 * A * use() * g);
+const allowed = (x, to, g = 1) => x <= 0 ? to : Math.sqrt(((B + A * to * to) * Math.exp(2 * A * use() * g * x) - B) / A);
 export const corner = (G, T, course, gripAt = () => 1) => {
   const v = G.v, out = { lim: Infinity, turn: null, state: 0 };
   let b = G.br, lead = 0, from = 0, to = 0, step = 0, turn, curl, hair = Infinity;
@@ -15,8 +16,8 @@ export const corner = (G, T, course, gripAt = () => 1) => {
     if (seen && !seen.done) { if (vs < seen.v) seen.v = vs, seen.k = curl?.[i] ?? seen.k; else if (vs > seen.v * 1.2) seen.done = true; }
     if (vs >= v - 1 && (turn[i] > hair || turn[i] >= 55)) continue;
     seen ??= { v: vs, x: Math.max(0, x), k: curl?.[i] ?? T.curve(i * step), done: false };
-    out.lim = Math.min(out.lim, allowed((x - v * REACT) / long, vs, grip));
-    if (vs < v - 1) slack = Math.min(slack, x - need(v, vs, grip) * long - v * REACT);
+    out.lim = Math.min(out.lim, allowed((x - v * react()) / long, vs, grip));
+    if (vs < v - 1) slack = Math.min(slack, x - need(v, vs, grip) * long - v * react());
   }
   out.turn = seen; out.state = slack < v * .2 ? 2 : slack < v * 1.5 ? 1 : 0;
   return out;

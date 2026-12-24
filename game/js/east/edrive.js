@@ -1,13 +1,14 @@
 import { weather } from '../weather.js';
 import { clamp, lerp, STAGES } from '../track.js';
 import { makeVehicle } from '../cars.js';
-import { latMax, grade, pull } from '../grip.js';
+import { driver, cruising, bendSpeed, pedal, steerTo, wobble } from '../drivers.js';
+import { latMax, grade, pull, brakeMax, powerAt, DRAGK, COUPE, BL, BW, TOPV } from '../grip.js';
 import { ram, part, shove, pace } from '../handling.js';
 
-const brake = v => Math.min(16 + .0044 * v * v, 50), drive = (v, boost) => Math.min(10.8 + .0024 * v * v, 938 * (boost ? 1.4 : 1) / Math.max(v, 8)), DRAG = .00113;
+const brake = brakeMax, drive = powerAt, DRAG = DRAGK;
 const MIX = [['sedan', .48], ['suv', .24], ['van', .18], ['truck', .1]];
 const pick = () => { let r = Math.random(); for (const [t, w] of MIX) if ((r -= w) < 0) return t; return 'sedan'; };
-const long = o => ((o.L || 5.4) + 5.4) / 2, wide = o => ((o.W || 1.9) + 1.9) / 2;
+const long = o => ((o.L || BL) + BL) / 2, wide = o => ((o.W || BW) + BW) / 2;
 export const DRIFT = .16, AUTH = .5;
 
 export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
@@ -28,14 +29,14 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const k = clamp(spread(), .7, 2);
       const s = G.s + (c.dir > 0 ? (first ? 220 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = 12 + Math.random() * 7;
       if (!fits(s, v, c.dir, c)) continue;
-      Object.assign(c, { s, v, cruise: v, on: true, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
+      Object.assign(c, { s, v, cruise: v * c.drv.pace, on: true, lv: 0, ax: 0, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
     }
     c.on = false; c.g.visible = false; c.wait = 1 + Math.random() * 3;
   };
   const reset = () => {
     for (const c of cars) scene.remove(c.g); cars.length = 0;
     const n = Math.round(9 * dens()), along = Math.round(n * 4 / 9);
-    for (let i = 0; i < n; i++) { const c = Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 }); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
+    for (let i = 0; i < n; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
   };
   const obstacles = self => {
     const out = [];
@@ -48,7 +49,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     const s = r.s, v = r.v, W = T.width(s), lo = .9, hi = W - .9, L = T.axis(s);
     let min = lo;
     if (!T.oneway(s)) for (const o of near) if (o.dir < 0) { const e = o.s - s; if (e > -8 && e < (v + o.v) * (6 - 4 * (r.bold || 0))) { min = Math.max(min, L + 1.15); break; } }
-    const ahead = s + clamp(v * .22, 3, 20), line = clamp(T.lineD(ahead), min, hi);
+    const ahead = s + clamp(v * .22, 3, 20), rival = r !== G, slip = rival && r.fault < 0 ? -Math.sign(T.curve(Math.min(T.length - 1, s + 15))) * .8 : 0, line = clamp(T.lineD(ahead) + (rival ? wobble(r.seed || 0, s) * .35 + slip : 0), min, hi);
     let d = line, cap = 200, block = null, gap = 1e9;
     for (const o of near) {
       const e = o.s - s; if (o.dir < 0) { if (e > 0 && e < 160 && Math.abs(o.d - r.d) < wide(o) + .3) cap = Math.min(cap, Math.max(8, (e - long(o) - 8) * .5)); continue; }
@@ -57,18 +58,21 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       if (e < gap) gap = e, block = o;
     }
     if (block) {
-      const o = block, w = wide(o) + (o.dir ? .55 : .35), slow = o.v < 14;
+      const o = block, w = wide(o) + (o.dir ? .55 : .45), slow = o.v < 14;
+      if (rival && r.foe !== o) r.foe = o, r.since = G.t, r.way = 0;
+      const looking = rival && G.t - r.since < .3 && gap - long(o) > 6;
       let straight = true; for (let e = 0; e <= 70; e += 10) if (Math.abs(T.curve(Math.min(T.length, s + e))) > 1 / 70) straight = false;
       const wideRoad = T.width(s) >= 11 && T.width(s + 40) >= 11;
       const opt = [o.d - w, o.d + w].filter(x => x >= Math.max(min, lo) - .01 && x <= hi + .01).sort((a, b) => Math.abs(a - r.d) - Math.abs(b - r.d));
       if (r.bold && opt.length > 1) { const room = x => Math.min(gap + 80, near.reduce((m, q) => q !== o && !(q.dir < 0) && Math.abs(q.d - x) < wide(q) && q.s - s > -long(q) ? Math.min(m, q.s - s) : m, 999)); opt.sort((a, b) => room(b) - room(a)); }
-      if (opt.length && (straight || slow || wideRoad || r.bold > .2 || Math.abs(r.d - o.d) > w - .5)) d = opt[0];
+      if (rival && r.way && opt.length > 1 && Math.sign(opt[0] - o.d) !== r.way && Math.abs(opt[0] - r.d) > Math.abs(opt[1] - r.d) - 1) opt.reverse();
+      if (!looking && opt.length && (straight || slow || wideRoad || r.bold > .2 || Math.abs(r.d - o.d) > w - .5)) d = opt[0], r.way = Math.sign(d - o.d);
       if (Math.abs(r.d - o.d) < w - .1) { const g = gap - long(o) - 2, was = cap; cap = Math.min(cap, g > 0 ? Math.min(Math.sqrt(o.v * o.v + (.65 + (r.bold || 0)) * brake((v + o.v) / 2) * g), o.v + g * (2 + 2 * (r.bold || 0)) + (d === line ? 0 : 3)) : Math.max(o.v - 3, 4)); if (r.bold && Math.abs(d - o.d) >= w - .05 && g > 0) cap = Math.max(cap, Math.min(was, o.v + g / (Math.max(0, w - .1 - Math.abs(r.d - o.d)) / 5 + .1 / r.bold))); }
     }
     let side = 0;
     for (const o of near) {
       const e = o.s - s; if (o.dir < 0 || Math.abs(e) > long(o) + 2.5 || e > long(o) - .5 && Math.abs(o.d - r.d) < wide(o) - .1) continue;
-      const w = wide(o) + (o.dir ? .5 : .2), k = r.d >= o.d ? 1 : -1;
+      const w = wide(o) + (o.dir ? .5 : !rival ? .2 : o === G ? .6 : .45), k = r.d >= o.d ? 1 : -1;
       if (k > 0) d = Math.max(d, Math.min(hi, o.d + w)); else d = Math.min(d, Math.max(lo, o.d - w));
       side = 1;
     }
@@ -77,8 +81,8 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     return { d: clamp(d, lo, hi), cap, turn, ff: want ? (T.lineD(s + v * .16 + 3) - T.lineD(s + 3)) / Math.max(v * .16 / Math.max(v, 1), .16) : 0 };
   };
   const corners = (r, p) => {
-    const tight = Math.min(1, p.turn / T.vline(r.s + r.v * .09 + 1)); let v = 200; const late = r.late * weather.gripAt(r.s) * (1 + Math.max(-.2, Math.min(0, 3 * grade(course, r))));
-    for (let x = 0; x <= r.v * r.v / (2 * late) + 10; x += 5) v = Math.min(v, Math.sqrt((T.vturn(Math.min(T.length - 1, r.s + x + r.v * .05)) * Math.min(1, r.corner)) ** 2 + 2 * late * x));
+    const tight = Math.min(1, p.turn / T.vline(r.s + r.v * .09 + 1)); let v = 200; const late = r.late * (1 + wobble((r.seed || 0) + 4, r.s * 1.7) * .09) * (COUPE ? COUPE.brake / 45 : 1) * weather.gripAt(r.s) * (1 + Math.max(-.2, Math.min(0, 3 * grade(course, r))));
+    for (let x = 0; x <= r.v * r.v / (2 * late) + 10; x += 5) v = Math.min(v, Math.sqrt((T.vturn(Math.min(T.length - 1, r.s + x + r.v * .05)) * Math.min(1, r.corner) * (COUPE ? .99 : 1)) ** 2 + 2 * late * x));
     return v * tight;
   };
   const lateral = (r, p, max) => clamp((p.d - r.d) * 2.6, -max, max) + clamp(p.ff, -max, max) * .5;
@@ -91,7 +95,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   const grid = (style, aim) => {
     rivals.forEach((r, i) => {
       const s = G.s + 8 * (i + 1), line = i % 2 ? 2.1 : -2.1;
-      Object.assign(r, { br: null, s, d: T.axis(s) + line, v: 0, vd: 0, ft: 0, age: 0, stuck: 0, hold: .25 + Math.random() * .3, aim: aim[i] * .9 - 190 + (Math.random() - .5) * 80, ers: .6, boost: false, corner: .975 + style[(i + 1) % 5] * .0135, launch: .93 + style[(i + 3) % 5] * .0175 });
+      Object.assign(r, { seed: Math.random() * 100, foe: null, br: null, s, d: T.axis(s) + line, v: 0, vd: 0, ft: 0, age: 0, stuck: 0, hold: .25 + Math.random() * .3, aim: aim[i] * .9 - 190 + (Math.random() - .5) * 80, ers: .6, boost: false, corner: .975 + style[(i + 1) % 5] * .0135, launch: .93 + style[(i + 3) % 5] * .0175 });
       r.c = course.c(r);
     });
   };
@@ -103,7 +107,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         r.age += dt;
         if (r.acc) G.rivalAcc.step(r, dt); else {
         const near = obstacles(r), p = plan(r, near);
-        const form = pace(G, r, dt), turn = corners(r, p); let want = Math.min(200, turn * form, p.cap);
+        const form = pace(G, r, dt), turn = corners(r, p); let want = Math.min(COUPE ? TOPV : 200, turn * form, p.cap);
         const tow = [G, ...rivals].some(o => o !== r && o.on !== false && o.s - r.s > 6 && o.s - r.s < 45 && Math.abs(o.d - r.d) < 1.2) && r.v > 45;
         r.ers = Math.min(1, r.ers + r.regen * dt);
         if (r.ft && r.s > T.length - 500) want = Math.min(want, Math.sqrt(Math.max(0, T.length - 40 - r.s) * 30));
@@ -112,13 +116,13 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         const braking = want < r.v - .5;
         r.boost = !braking && !r.ft && r.hold <= 0 && r.ers > (r.boost ? 0 : .25) && r.v > 15 && want > r.v + (r.boost ? .5 : r.bold ? 1.5 : 4);
         r.ers = r.boost ? Math.max(0, r.ers - dt / 7) : Math.min(1, r.ers + dt / 90 + (braking ? dt / 14 : 0));
-        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * r.launch - DRAG * (tow ? .88 : 1) * r.v * r.v - pull(grade(course, r), r.v, 1.5) - bend * .05 * (1 - (r.bold || 0));
+        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * (COUPE ? 1.01 : 1) * r.launch - DRAG * (tow ? .88 : 1) * r.v * r.v - pull(grade(course, r), r.v, 1.5) - bend * .05 * (1 - (r.bold || 0));
         r.v = Math.max(0, r.v + Math.max(-brake(r.v) * weather.gripAt(r.s) * dt, Math.min(want - r.v, acc * dt)));
         const max = Math.max(Math.min(6.4 + 2 * (r.bold || 0), .3 + r.v * .28), r.stuck > 2 && r.v < 6 ? 2.5 : 0), vt = r.hold > 0 ? 0 : lateral(r, p, max);
         r.vd += clamp((vt - r.vd) * 8, -18, 18) * dt;
         let d = r.d + r.vd * dt, m = r.v * dt;
         for (const o of near) {
-          const w = wide(o) + .1, e = o.s - r.s;
+          const w = wide(o) + (o.dir ? .1 : .28), e = o.s - r.s;
           if (Math.abs(e) < long(o) - .15 && Math.abs(o.d - d) < w && Math.abs(o.d - d) < Math.abs(o.d - r.d)) { d = Math.abs(o.d - r.d) < w ? r.d : o.d + Math.sign(r.d - o.d) * w; r.vd = 0; }
           if (o.dir < 0) continue;
           if (e > 0 && Math.abs(o.d - d) < w - .1) { const room = e - long(o) - .1; if (room < m) { m = Math.max(0, room); r.v = Math.max(0, Math.min(r.v, o.v), r.v - 60 * dt); } }
@@ -127,14 +131,14 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         r.d = clamp(d, T.lo(r.s) + .7, T.hi(r.s) - .7); course.move(r, m); r.d = clamp(r.d, T.lo(r.s) + .7, T.hi(r.s) - .7); r.s = Math.min(r.s, T.length - 10); course.sync(r);
         if (!r.ft && r.c >= G.end) r.ft = G.t + G.over;
         }
-        const ds = r.c - G.c, dd = r.d - G.d, [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_); const push = G.mode === 'race' ? shove(G, r.car, ds, dd, 5.4, dt) : 0; if (push) course.move(r, push), course.sync(r);
-        if (G.mode === 'race' && !G.acc && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) {
+        const ds = r.c - G.c, dd = r.d - G.d, [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_); const push = G.mode === 'race' ? shove(G, r.car, ds, dd, BL, dt) : 0; if (push) course.move(r, push), course.sync(r);
+        if (G.mode === 'race' && !G.acc && Math.abs(ds) < BL - .1 && Math.abs(dd) < BW + .05 && !(r.ghost > 0)) {
           const kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 4 : 3); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .35, .3, 'car'); if (ds < 0) r.v *= .94; }
         }
       }
       const o = r.car; course.pose(r, 0, r.d, P); const rel = r.c - G.c; if (Math.abs(rel) > 1500) continue;
       o.root.visible = true; o.root.position.set(P.x - O.x, P.y - O.y + .02, P.z - O.z); o.root.rotation.set(Math.atan(course.slope(r)), -P.h - (r.acc ? 0 : Math.atan2(r.vd, Math.max(r.v, 14))), 0, 'YXZ'); G.rivalAcc.show(r);
-      r.spin += r.v * dt / .36; o.wheels.forEach(w => { w.m.rotation.x = -r.spin; if (w.front) w.piv.rotation.y = -course.curve(r) * 3.4; }); o.flame.visible = false; o.rain.visible = sky.night > .25;
+      r.spin += r.v * dt / .36; o.wheels.forEach(w => { w.m.rotation.x = -r.spin; if (w.front) w.piv.rotation.y = -course.curve(r) * 3.4; }); o.flame.visible = false; o.rain.visible = sky.night > .25; if (o.lod) o.lod(Math.hypot(o.root.position.x - G.cam3.position.x, o.root.position.z - G.cam3.position.z)), o.lights(sky.night > .35, r.ax < -6);
       const acc = dt > 0 ? clamp((r.v - (r.pv ?? r.v)) / dt, -45, 15) : 0; r.pv = r.v; r.ax = (r.ax || 0) + (acc - (r.ax || 0)) * Math.min(1, dt * 8); o.animate({ dt, v: r.v, ax: r.ax, ay: clamp(course.curve(r) * r.v * r.v, -45, 45), brake: r.ax < -8, sky });
     }
   }
@@ -142,13 +146,14 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     const go = G.mode === 'race';
     for (const c of cars) {
       if (!c.on) { c.g.visible = false; if ((c.wait -= dt) < 0 && !(c.dir < 0 && T.oneway(G.s))) place(c, false); continue; }
-      const rel = c.s - G.s, far = Math.abs(rel) > 170;
-      if (rel < -140 || rel > 2400 || bannedAt(c.s + c.dir * 6) || far && c.dir < 0 && T.oneway(c.s)) { c.on = false; c.g.visible = false; c.wait = .5 + Math.random() * 3; continue; }
+      const rel = c.s - G.s, unseen = rel < -30 || rel > 450;
+      if (rel < -160 || rel > 2400 || unseen && (bannedAt(c.s + c.dir * 6) || c.dir < 0 && T.oneway(c.s))) { c.on = false; c.g.visible = false; c.wait = .5 + Math.random() * 3; continue; }
       if (!c.wreck) {
-        let want = Math.min(c.cruise * weather.pace, Math.sqrt(7 / Math.max(Math.abs(T.curve(clamp(c.s + 25 * c.dir, 0, T.length))), 1e-4)));
-        for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 90 && Math.abs(o.d - c.d) < wide(o) + .8) want = Math.min(want, 7), c.give = 2; continue; } const e = (o.s - c.s) * c.dir; if (e > 0 && e < 8 + c.v * 1.2 + (o.dir ? 0 : 6) && Math.abs(o.d - c.d) < wide(o)) want = Math.min(want, o.v * .9, (e - long(o)) * 1.2); }
-        c.v += clamp(want - c.v, -9 * dt, 3 * dt); c.v = Math.max(0, c.v); c.s += c.v * dt * c.dir / Math.max(.5, 1 - (c.d - T.axis(c.s)) * T.curve(c.s));
-        const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.give -= dt; const give = c.dir < 0 && c.give > 0; c.d += clamp((give ? c.W / 2 - .4 : pull ? (c.dir > 0 ? T.width(c.s) - .5 : .5) : T.laneD(c.s, lane, c.dir)) - c.d, (give ? -3 : -1.2) * dt, (give ? 3 : 1.2) * dt);
+        const road = e => T.curve(clamp(e, 0, T.length));
+        let want = Math.min(cruising(c, course.slope({ s: c.s, d: c.d })), bendSpeed(c, road)), gap = 1e3, lead = c.v;
+        for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 90 && Math.abs(o.d - c.d) < wide(o) + .8) want = Math.min(want, 7), c.give = 2; continue; } const e = (o.s - c.s) * c.dir, g = e - long(o) - (o.dir ? 0 : 3); if (e > 0 && g < gap && Math.abs(o.d - c.d) < wide(o)) gap = g, lead = o.dir ? o.v : o.v * .9; }
+        c.ay = road(c.s) * c.v * c.v * c.dir; pedal(c, want, gap, lead, dt); if (gap < .15 && c.v > lead) c.v = lead; c.s += c.v * dt * c.dir / Math.max(.5, 1 - (c.d - T.axis(c.s)) * T.curve(c.s));
+        const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.give -= dt; const give = c.dir < 0 && c.give > 0, home = T.laneD(c.s, lane, c.dir), edge = c.dir > 0 ? T.width(c.s) - .5 : .5; c.d = steerTo(c, give ? c.W / 2 - .4 : pull ? c.drv.polite > .3 ? edge : (edge + home) / 2 : home, dt, give);
       }
       c.g.visible = c.s > 0 && c.s < T.length - 5 && !(G.mode === 'menu' && c.dir > 0 && Math.abs(c.s - G.s) < 40); if (!c.g.visible) continue;
       T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z); c.g.rotation.set(Math.atan((T.roadY(Math.min(T.length, c.s + 4)) - T.roadY(Math.max(0, c.s - 4))) / 8) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0), 0, 'YXZ');
@@ -158,7 +163,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       if (go && !G.acc && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
         const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
         if (c.dir < 0) c.give = 4;
-      } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', `電池 +${add * 100 | 0}%`, .7); } }
+      } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', COUPE ? '' : `電池 +${add * 100 | 0}%`, .7); } }
     }
   }
   return {

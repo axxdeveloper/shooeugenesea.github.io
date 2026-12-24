@@ -1,3 +1,4 @@
+import { BW } from './grip.js';
 import * as THREE from 'three';
 
 export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
@@ -95,7 +96,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
         if (!w || !o.car && !g.parent) { mend(w); wrecks.delete(o); continue; }
         w.t += dt; const k = out3(Math.min(1, w.t / w.len));
         w.yaw = w.yaw0 + (w.yawTo - w.yaw0) * k; w.roll = w.roll0 + (w.rollTo - w.roll0) * k;
-        w.lift = w.rollTo ? Math.sin(Math.PI * Math.min(1, w.t / w.len)) * .6 + Math.abs(Math.sin(w.roll)) * (o.W || 1.9) / 2 + Math.max(0, -Math.cos(w.roll)) * w.H : 0;
+        w.lift = w.rollTo ? Math.sin(Math.PI * Math.min(1, w.t / w.len)) * .6 + Math.abs(Math.sin(w.roll)) * (o.W || BW) / 2 + Math.max(0, -Math.cos(w.roll)) * w.H : 0;
         if (w.sway) w.roll = w.sway * .09 * Math.sin(w.t * 9) * Math.exp(-w.t * 2.2);
         if (w.hurt) w.hurt.lamps.visible = w.t * 1.6 % 1 < .6;
         if (w.t < w.len + .5 && (Math.abs(w.yawTo - w.yaw0) > .3 || w.rollTo) && Math.random() < dt * 30) puff(o, -1.5);

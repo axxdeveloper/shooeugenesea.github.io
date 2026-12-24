@@ -1,3 +1,4 @@
+import { BL, BW } from './grip.js';
 import * as THREE from 'three';
 
 export const RIVAL = { retire: 95, turn: 1.2, chance: [.8, .55, .4] };
@@ -31,8 +32,8 @@ export function makeRivalAccidents({ G, course, rivals, cars, emit, toast, nameO
       let m = a.vs * dt;
       for (const c of cars) {
         if (c.on === false || !c.g.visible || c.dir < 0 || !same(c, r)) continue;
-        const e = c.s - r.s, L = ((c.L || 5) + 5.4) / 2;
-        if (e > 0 && e < L + m && Math.abs(c.d - r.d) < ((c.W || 2) + 1.9) / 2) { if (a.vs > 8) emit(r.s + 2, r.d, a.vs, 20), c.haz = 5; m = Math.max(0, e - L); a.vs = 0; }
+        const e = c.s - r.s, L = ((c.L || 5) + BL) / 2;
+        if (e > 0 && e < L + m && Math.abs(c.d - r.d) < ((c.W || 2) + BW) / 2) { if (a.vs > 8) emit(r.s + 2, r.d, a.vs, 20), c.haz = 5; m = Math.max(0, e - L); a.vs = 0; }
       }
       r.v = a.vs; r.av = a.vs; r.vd = a.vl; r.d += a.vl * dt; course.move(r, m); if (cross) { const via = r.via; cross(r); if (via !== r.via) r.lane = 0; }
       const [l, h] = course.bounds(r); r.d = clamp(r.d, l + .9, Math.max(l + .9, h - .9)); r.tx = r.d; r.want = 0; course.sync(r);
@@ -48,7 +49,7 @@ export function makeRivalAccidents({ G, course, rivals, cars, emit, toast, nameO
       for (const c of cars) {
         if (c.on === false || !c.g.visible || c.dir < 0 || !same(c, r)) continue;
         const e = c.s - r.s, close = r.v - c.v;
-        if (close > 7 && e > ((c.L || 5) + 5.4) / 2 && e < close * 1.3 + 14 && Math.abs(c.d - r.d) < 2.2) { plan = null; self.start(r, Math.random() < .15 ? RIVAL.retire : clamp(close * 2.2, 45, 90), c.d > r.d ? -1 : 1, 'own'); return; }
+        if (close > 7 && e > ((c.L || 5) + BL) / 2 && e < close * 1.3 + 14 && Math.abs(c.d - r.d) < 2.2) { plan = null; self.start(r, Math.random() < .15 ? RIVAL.retire : clamp(close * 2.2, 45, 90), c.d > r.d ? -1 : 1, 'own'); return; }
       }
     },
     show(r) { const a = r.acc; if (a || r.lamps) { const g = lamps(r), size = Math.max(.6, Math.min(4, Math.abs(r.c - G.c) * .018)); g.visible = !!a && G.t * 1.6 % 1 < .6; for (const s of g.children) if (s.isSprite) s.scale.setScalar(size); } if (a) r.car.root.rotation.y -= a.psi; },

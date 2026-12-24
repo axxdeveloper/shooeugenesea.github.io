@@ -1,11 +1,11 @@
 import { clamp, lerp, smooth, STAGES } from '../track.js';
-import { cornerSpeed, wetPace } from '../grip.js';
+import { cornerSpeed, wetPace, brakeMax } from '../grip.js';
 import { SIGHTS } from './sights.js';
 import { C } from './cfg.js';
 
 export const HALF = 1, FACE = 1.08;
 export const F = { tunnel: 1, bridge: 2, oneway: 4, shed: 8, old: 16 };
-const brake = v => Math.min(16 + .0044 * v * v, 50);
+const brake = brakeMax;
 const BLURB = ['老街出發，鑽進北宜的樹蔭', '九彎十八拐下蘭陽', '蘭陽平原全油門', '南方澳俯瞰與東澳灣', '舊蘇花的石牆與海', '清水斷崖', '立霧溪到花蓮市區', '海岸公路的樹隧道', '芭崎髮夾彎看磯崎灣', '石梯坪到北回歸線', '八仙洞與長濱浪線', '三仙台八拱橋', '東河橋到都蘭', '椰子與檳榔進台東', '太麻里的海', '多良與大武海岸', '南迴高橋直下楓港'];
 export const REGIONS = [[0, 'xindian', '新店'], [2, 'beiyi', '北宜山路'], [26, 'pinglin', '坪林'], [28, 'beiyi', '北宜山路'], [45, 'nineturns', '九彎十八拐'], [57, 'lanyang', '蘭陽平原'], [93, 'suao', '蘇澳-東澳'], [112, 'nanao', '南澳-和平'], [150, 'qingshui', '清水斷崖'], [166, 'hualien', '新城-花蓮'], [193, 'baqi', '鹽寮-水璉-芭崎'], [226, 'shiti', '磯崎-石梯坪'], [262, 'changbin', '北回歸線-八仙洞-長濱'], [282, 'sanxian', '三仙台-東河'], [326, 'dulan', '都蘭-加路蘭-台東'], [358, 'taimali', '太麻里-金崙-多良'], [396, 'dawu', '大武'], [420, 'nanhui', '南迴']];
 export const SHORES = [[0, 'none'], [93, 'bay'], [101, 'cliff'], [145, 'sandspit'], [150, 'cliff'], [166, 'sandspit'], [175, 'pebble'], [193, 'cliff'], [226, 'bay'], [238, 'platform'], [262, 'reef'], [270, 'seawall'], [290, 'terrace'], [296, 'reef'], [305, 'terrace'], [340, 'reef'], [352, 'sandspit'], [370, 'seawall'], [382, 'cliff'], [396, 'pebble'], [420, 'none'], [437, 'sandspit']];

@@ -1,3 +1,4 @@
+import { BL, BW } from './grip.js';
 import * as THREE from 'three';
 import { state as realState } from './real.js';
 
@@ -34,9 +35,9 @@ export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound,
         if (ok) { const step = dt; a.go = gas; a.done += step; a.psi = a.from * Math.max(0, 1 - a.done / ACC.turn); }
         G.gas = ok; G.throttle = ok ? .35 : 0;
       }
-      const sin = Math.abs(Math.sin(a.psi)), cos = Math.abs(Math.cos(a.psi)), wide = 1.9 * cos + 5.4 * sin, long = 5.4 * cos + 1.9 * sin;
+      const sin = Math.abs(Math.sin(a.psi)), cos = Math.abs(Math.cos(a.psi)), wide = BW * cos + BL * sin, long = BL * cos + BW * sin;
       G.v = Math.hypot(a.vs, a.vl); G.vd = a.vl; G.d += a.vl * dt; if (a.vs > 0) course.move(G, a.vs * dt);
-      const [lo0, hi0] = course.bounds(G), pad = Math.max(0, wide - 1.9) / 2 * Math.min(1, a.t * 3), lo = lo0 + pad, hi = Math.max(lo, hi0 - pad);
+      const [lo0, hi0] = course.bounds(G), pad = Math.max(0, wide - BW) / 2 * Math.min(1, a.t * 3), lo = lo0 + pad, hi = Math.max(lo, hi0 - pad);
       if (G.d < lo || G.d > hi) { const side = G.d < lo ? -1 : 1; G.d = a.stopped ? G.d + clamp((side < 0 ? lo : hi) - G.d, -2 * dt, 2 * dt) : clamp(G.d, lo, hi); if (a.vl * side > 1) a.vl *= -.3, a.vs *= .85, emit(G.s + 2, G.d + side, G.v, 12); }
       for (const c of cars) {
         if (c.on === false || !c.g.visible) continue;
@@ -55,8 +56,8 @@ export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound,
     },
     update() {
       const a = G.acc;
-      if (a && a.stopped && a.done >= ACC.turn) { G.v = a.go ? 6 : 0; G.acc = null; G.vd = 0; G.rail = 0; G.immune = G.t + ACC.immune; G.clear = G.t + ACC.clear; G.real = realState(); G.use = 0; G.Lp = 5.4; G.Wp = 1.9; done(); }
-      else if (!a && G.t < G.clear) for (const c of cars) { const e = c.s - G.s, dd = c.d - G.d; if (c.on !== false && c.g.visible && e > -2 && e < ((c.L || 5) + 5.4) / 2 + .6 && Math.abs(dd) < ((c.W || 2) + 1.9) / 2 && (c.wreck || c.v < 3 || c.dir < 0)) c.d += (dd < 0 ? -5 : 5) / 60; }
+      if (a && a.stopped && a.done >= ACC.turn) { G.v = a.go ? 6 : 0; G.acc = null; G.vd = 0; G.rail = 0; G.immune = G.t + ACC.immune; G.clear = G.t + ACC.clear; G.real = realState(); G.use = 0; G.Lp = BL; G.Wp = BW; done(); }
+      else if (!a && G.t < G.clear) for (const c of cars) { const e = c.s - G.s, dd = c.d - G.d; if (c.on !== false && c.g.visible && e > -2 && e < ((c.L || 5) + BL) / 2 + .6 && Math.abs(dd) < ((c.W || 2) + BW) / 2 && (c.wreck || c.v < 3 || c.dir < 0)) c.d += (dd < 0 ? -5 : 5) / 60; }
       self.show();
     },
     reset() { G.acc = null; G.immune = G.clear = 0; self.log.length = 0; box.hidden = true; if (wing) wing.removeFromParent(), wing.children.forEach(m => m.geometry.dispose()), wing = null; },
