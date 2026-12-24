@@ -128,7 +128,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         r.d = clamp(d, T.lo(r.s) + .7, T.hi(r.s) - .7); course.move(r, m); r.d = clamp(r.d, T.lo(r.s) + .7, T.hi(r.s) - .7); r.s = Math.min(r.s, T.length - 10); course.sync(r);
         if (!r.ft && r.c >= G.end) r.ft = G.t + G.over;
         const ds = r.c - G.c, dd = r.d - G.d, [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_); const push = G.mode === 'race' ? shove(G, r.car, ds, dd, 5.4, dt) : 0; if (push) course.move(r, push), course.sync(r);
-        if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) {
+        if (G.mode === 'race' && !G.acc && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) {
           const kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 4 : 3); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .35, .3, 'car'); if (ds < 0) r.v *= .94; }
         }
       }
@@ -144,16 +144,18 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       if (!c.on) { c.g.visible = false; if ((c.wait -= dt) < 0 && !(c.dir < 0 && T.oneway(G.s))) place(c, false); continue; }
       const rel = c.s - G.s, far = Math.abs(rel) > 170;
       if (rel < -140 || rel > 2400 || bannedAt(c.s + c.dir * 6) || far && c.dir < 0 && T.oneway(c.s)) { c.on = false; c.g.visible = false; c.wait = .5 + Math.random() * 3; continue; }
-      let want = Math.min(c.cruise, Math.sqrt(7 / Math.max(Math.abs(T.curve(clamp(c.s + 25 * c.dir, 0, T.length))), 1e-4)));
-      for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 90 && Math.abs(o.d - c.d) < wide(o) + .8) want = Math.min(want, 7), c.give = 2; continue; } const e = (o.s - c.s) * c.dir; if (e > 0 && e < 8 + c.v * 1.2 + (o.dir ? 0 : 6) && Math.abs(o.d - c.d) < wide(o)) want = Math.min(want, o.v * .9, (e - long(o)) * 1.2); }
-      c.v += clamp(want - c.v, -9 * dt, 3 * dt); c.v = Math.max(0, c.v); c.s += c.v * dt * c.dir / Math.max(.5, 1 - (c.d - T.axis(c.s)) * T.curve(c.s));
-      const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.give -= dt; const give = c.dir < 0 && c.give > 0; c.d += clamp((give ? c.W / 2 - .4 : pull ? (c.dir > 0 ? T.width(c.s) - .5 : .5) : T.laneD(c.s, lane, c.dir)) - c.d, (give ? -3 : -1.2) * dt, (give ? 3 : 1.2) * dt);
+      if (!c.wreck) {
+        let want = Math.min(c.cruise, Math.sqrt(7 / Math.max(Math.abs(T.curve(clamp(c.s + 25 * c.dir, 0, T.length))), 1e-4)));
+        for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 90 && Math.abs(o.d - c.d) < wide(o) + .8) want = Math.min(want, 7), c.give = 2; continue; } const e = (o.s - c.s) * c.dir; if (e > 0 && e < 8 + c.v * 1.2 + (o.dir ? 0 : 6) && Math.abs(o.d - c.d) < wide(o)) want = Math.min(want, o.v * .9, (e - long(o)) * 1.2); }
+        c.v += clamp(want - c.v, -9 * dt, 3 * dt); c.v = Math.max(0, c.v); c.s += c.v * dt * c.dir / Math.max(.5, 1 - (c.d - T.axis(c.s)) * T.curve(c.s));
+        const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.give -= dt; const give = c.dir < 0 && c.give > 0; c.d += clamp((give ? c.W / 2 - .4 : pull ? (c.dir > 0 ? T.width(c.s) - .5 : .5) : T.laneD(c.s, lane, c.dir)) - c.d, (give ? -3 : -1.2) * dt, (give ? 3 : 1.2) * dt);
+      }
       c.g.visible = c.s > 0 && c.s < T.length - 5 && !(G.mode === 'menu' && c.dir > 0 && Math.abs(c.s - G.s) < 40); if (!c.g.visible) continue;
       T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z); c.g.rotation.set(Math.atan((T.roadY(Math.min(T.length, c.s + 4)) - T.roadY(Math.max(0, c.s - 4))) / 8) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0), 0, 'YXZ');
       const now = c.s - G.s, L = long(c), wd = wide(c), dd = c.d - G.d; c.hit -= dt;
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
       const push = go && c.dir > 0 ? shove(G, c, now, dd, L, dt) : 0; if (push) c.s += push, c.d += (dd < 0 ? -3 : 3) * dt;
-      if (go && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
+      if (go && !G.acc && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
         const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
         if (c.dir < 0) c.give = 4;
       } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', `電池 +${add * 100 | 0}%`, .7); } }

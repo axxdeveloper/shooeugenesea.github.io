@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const LIMIT = { over: [150, 150, 125], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4 };
+export const LIMIT = { over: [150, 150, 125], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: 25, rival: 45, wall: 45 };
 const MASS = { player: 800, rival: 800, sedan: 1400, suv: 2000, van: 2000, truck: 15000, trailer: 15000, bus: 15000 };
 const NAME = { sedan: '轎車', suv: '休旅車', van: '廂型車', truck: '大貨車', trailer: '聯結車', bus: '客運', rival: '賽車' };
 const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
@@ -45,17 +45,20 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
   };
   const self = {
     impacts: [], info: null, slew: null,
-    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; self.info = self.slew = null; G.fling = null; },
+    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); self.info = self.slew = null; G.fling = null; },
     over(cause, dv, kmh) {
-      if (G.mode !== 'race' || G.auto || G.t < LIMIT.grace || dv < LIMIT.over[G.level ?? 1]) return false;
+      if (G.mode !== 'race' || G.auto || G.acc || G.t < LIMIT.grace || dv < LIMIT.over[G.level ?? 1]) return false;
       G.mode = 'crash'; self.slew = null; self.info = { cause, dv: Math.round(dv), kmh: Math.round(kmh), t: 0, shown: false, dir: G.vd > 0 ? -1 : 1 };
       G.shake = 1.8; fx().crash(); burstBits(G, 24, G.v); emit(G.s + 2, G.d, G.v, 40); return true;
     },
+    loses: () => G.mode === 'race' && !G.auto && !G.acc && G.t >= LIMIT.grace && !(G.t < G.immune),
     wall(dv) {
       self.impacts.push({ kind: 'wall', dv, t: G.t });
-      self.over(course.lo(G.s) > T.lo(G.s) + .3 ? '撞上路障' : '撞上護欄', dv, G.v * 3.6);
+      const cause = course.lo(G.s) > T.lo(G.s) + .3 ? '撞上路障' : '撞上護欄';
+      if (!self.over(cause, dv, G.v * 3.6) && dv >= LIMIT.wall && self.loses()) G.accident.start(cause, dv, G.vd < 0 ? 1 : -1);
     },
     hit(o, kind, dd, width, rel) {
+      if (G.acc) return true;
       if (kind === 'side' && rel > 2 && G.v - o.v * (o.dir ?? 1) > 10) kind = o.dir < 0 ? 'head' : 'rear';
       const rival = !!o.car, type = rival ? 'rival' : o.type, v = G.v, ov = o.v, dir = o.dir ?? 1, side = dd >= 0 ? 1 : -1, off = Math.min(1, Math.abs(dd) / width);
       const closing = kind === 'head' ? v + ov : kind === 'rear' ? v - ov : 0;
@@ -64,13 +67,15 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       self.impacts.push({ kind, type, dv, off, t: G.t });
       const crashed = self.over(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, v * 3.6);
       if (!crashed && dv < LIMIT.medium) return false;
+      const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : LIMIT.accident) && self.loses();
       const share = MASS.player / (MASS.player + (MASS[type] ?? 1400)), gain = closing * share * (1 - .6 * off) * 1.2, heavy = o.heavy, strong = dv >= LIMIT.heavy, small = TALL[type];
       if (kind === 'head') { G.v = Math.max(Math.min(v, 12), v - dv / 3.6); o.v = Math.max(0, ov - gain); }
       else { G.v = Math.max(Math.min(v, 9), v - dv / 3.6); o.v = ov + gain; }
       G.vd = -side * Math.min(7, dv * .07 * off * 2); G.knock = .8; G.shake = Math.max(G.shake, strong ? 1.3 : .8); G.dive = 1;
       if (G.sim) G.real.rr += -side * off * Math.min(.9, dv / 90);
       burstBits(o, strong ? 16 : 8, v); emit(G.s + 2.5, G.d + side * .6, v, strong ? 30 : 12);
-      if (!crashed && strong && off > .3 && kind !== 'side') self.slew = { t: 0, len: 1.3, dir: -side, amp: dv > 85 ? Math.PI * 2 : clamp((dv - 40) / 70, .35, 1.05) };
+      if (out) G.accident.start(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, -side);
+      else if (!crashed && strong && off > .3 && kind !== 'side') self.slew = { t: 0, len: 1.3, dir: -side, amp: dv > 85 ? Math.PI * 2 : clamp((dv - 40) / 70, .35, 1.05) };
       if (rival) {
         const dead = dv >= LIMIT.retire;
         wreck(o, { yawTo: strong ? -side * Math.PI * 2 : -side * off * .5, len: strong ? 1.6 : .7, cap: o.v, vd: side * off * 4, dead, back: !strong });
@@ -78,8 +83,8 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       } else {
         const roll = !heavy && strong && off > .2 ? dv >= LIMIT.roll ? Math.PI : Math.PI / 2 : 0;
         wreck(o, heavy ? { sway: clamp(dv / 90, .2, 1), len: 1, vd: side * off * .8 } : { yawTo: -side * off * clamp(dv / 60, .35, strong ? Math.PI : 1.2), rollTo: side * roll, len: roll ? 1.1 : .9, vd: side * Math.min(5, dv * .06 * (off + .15)) });
-        o.wreck.H = small ?? 3; o.wreck.hold = 1.2;
-        if (!strong) toast('追撞', '繞過前車再加速', 1.4);
+        o.wreck.H = small ?? 3; o.wreck.hold = 1.2; o.wreck.brake = out ? 13 : null;
+        if (!strong && !out) toast('追撞', '繞過前車再加速', 1.4);
       }
       return true;
     },
@@ -100,7 +105,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
           else { wrecks.delete(o); o.wreck = null; }
           continue;
         }
-        o.v = Math.max(0, o.v - (w.t < w.hold ? 3 : w.rollTo ? 14 : o.heavy ? 2 : 7) * dt);
+        o.v = Math.max(0, o.v - (w.brake ?? (w.t < w.hold ? 3 : w.rollTo ? 14 : o.heavy ? 2 : 7)) * dt);
         o.s += o.v * dt * (o.dir ?? 1); o.d += w.vd * dt; w.vd *= Math.exp(-dt * 1.6);
         const [lo_, hi_] = course.bounds(o), lo = lo_ + .9, hi = hi_ - .2; o.d = clamp(o.d, lo, Math.max(lo, hi));
       }
