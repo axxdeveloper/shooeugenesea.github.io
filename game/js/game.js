@@ -9,7 +9,7 @@ export const skill = (r, level, east, i) => {
     Object.assign(r, { corner: Math.min(1, (corner - span * (1 - f) + (r.corner - 1) * .2) * ROUTE_PACE), launch: Math.min(1, (launch - spread * (1 - f)) * ROUTE_PACE), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
   } else {
     const [pow, span, corner, nerve, when, gain, hold, regen, tows] = [[.915, .03, .93, .75, .8, 3, .6, 0, .15], [.975, .028, .985, .95, .15, 1, .12, .002, .45], [1, .006, 1.006, 1.1, 0, -1, 0, .014, 1]][level];
-    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: Math.min(1, corner + (r.corner - 1.0075) * .5), nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[77, 75.5, 74, 72.5, 71], [89, 85.5, 81, 74, 70], [92.5, 90, 87, 83, 78]][level][i] });
+    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: Math.min(1, corner + (r.corner - 1.0075) * .5), nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[77, 75.5, 74, 72.5, 71], [89, 85.5, 81, 74, 70], [89.5, 87, 84.5, 81.5, 77]][level][i] });
   }
 };
 export const WINDOW = 4;
