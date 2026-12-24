@@ -181,7 +181,7 @@ const pick = (R, a) => a[R() * a.length | 0];
 const DULL = ['#e8e4da', '#d9c9a4', '#c8c4bb', '#b59a86', '#d6b79a', '#a9c0b4', '#e3d3ae', '#9fb0ba'], BRICK = ['#b97d66', '#a96e5a', '#c48e74'], TILEC = ['#cfa590', '#b58a76', '#9fb2ab', '#d9d5cc', '#c9b597'], ROOF = ['#a9513c', '#8f4636', '#b6603f'], TIN = ['#8fa8b4', '#a8554a', '#7c8d80', '#b7babc', '#5f7f9a'];
 export const STYLES = {
   xindian: { fl: [3, 5], wid: [4.2, 7.5], set: [3.2, 4.2], gap: .06, wall: ['#d6d2c8', '#bdbab0', '#a9a59c', '#cdbba4', '#8d7268'], up: [1, 1, 3, 2, 0], low: [4, 5, 6, 7], sign: .75, vsign: .55, shops: ['順風機車', '輪胎行', '阿珠便當', '金順五金', '冷氣水電', '大吉藥局', '福來早餐', '牛肉麵'], L: 'row', R: 'river', walk: 1 },
-  pinglin: { fl: [2, 4], wid: [5, 9], set: [3.6, 7], gap: .2, wall: ['#c9c4b8', '#a98a7a', '#b9c2bd', '#8f8377', '#d5cfc0', '#9c4a3c'], up: [1, 0, 8, 1, 11], low: [4, 4, 7, 5], sign: .85, vsign: .5, warm: 1, shops: ['茗香茶行', '老街茶鋪', '溪畔茶莊', '包種茶', '春田麵店', '手工剉冰', '阿嬤豆花'], vshops: [0, 0, 0, 13, 2], L: 'row', R: 'row', walk: 1, tiled: .25 },
+  pinglin: { yard: 1, fl: [1, 3], wid: [5, 9], set: [3.6, 8], gap: .34, wall: ['#c9c4b8', '#a98a7a', '#b9c2bd', '#8f8377', '#d5cfc0', '#9c4a3c'], up: [1, 0, 8, 1, 11], low: [4, 4, 7, 5], sign: .85, vsign: .5, warm: 1, shops: ['茗香茶行', '老街茶鋪', '溪畔茶莊', '包種茶', '春田麵店', '手工剉冰', '阿嬤豆花'], vshops: [0, 0, 0, 13, 2], L: 'row', R: 'row', walk: 1, tiled: .25 },
   jiaoxi: { fl: [5, 10], wid: [10, 18], set: [7, 14], gap: .35, wall: ['#f0e6cc', '#c99f72', '#a8bcc4', '#e0b9a4', '#8c6a5a'], up: [9, 9, 9, 3], low: [6, 6, 4], sign: .6, vsign: .7, shops: ['暖泉會館', '湯悅飯店', '海味小吃', '滿家百貨'], vshops: [1, 1, 1, 7, 2], L: 'row', R: 'row', walk: 1, back: .5 },
   farm: { fl: [2, 3], wid: [6, 11], set: [16, 70], gap: .82, wall: ['#e2ddd0', '#cbb8a4', '#d8d4cb', '#b98570', '#c6cdc8'], up: [0, 2, 3, 1], low: [7, 7, 5], sign: .04, vsign: 0, L: 'spread', R: 'spread', tiled: .55, shops: ['阿發雜貨'] },
   yilan: { fl: [3, 7], wid: [7, 13], set: [7, 26], gap: .5, wall: DULL, up: [3, 2, 0, 9, 1], low: [6, 4, 5], sign: .5, vsign: .3, L: 'row', R: 'row', walk: 1, back: .4 },
@@ -199,6 +199,7 @@ export const STYLES = {
   fenggang: { fl: [1, 3], wid: [4.5, 8], set: [3.6, 5.5], gap: .1, wall: ['#d8d3c6', '#c9a593', '#b9b6ae', '#a96e5a'], up: [1, 0, 8], low: [4, 4, 5, 4], sign: .95, vsign: .6, warm: 1, shops: ['烤小鳥', '烤小鳥', '洋蔥特產', '旗魚丸湯', '阿珠便當'], vshops: [15, 15, 3, 4], L: 'row', R: 'row', walk: 1, stall: 1 },
 };
 export const ZONES = C?.ZONES ?? [[120, 2150, 'xindian'], [26100, 28100, 'pinglin'], [60300, 62900, 'jiaoxi'], [62900, 78000, 'farm'], [78000, 81500, 'yilan'], [81500, 91600, 'farm'], [91600, 94100, 'suao'], [107900, 109100, 'low'], [117700, 119900, 'low'], [145400, 146700, 'heping'], [167300, 169000, 'chongde'], [183400, 186400, 'chongde'], [189800, 194700, 'hualien'], [207450, 207850, 'village'], [218000, 218900, 'village'], [230800, 231600, 'village'], [244200, 245100, 'village'], [262900, 263500, 'village'], [267900, 268500, 'village'], [279900, 281200, 'chenggong'], [289300, 289900, 'village'], [294100, 294600, 'village'], [306200, 308300, 'chenggong'], [311900, 312400, 'village'], [317500, 318000, 'village'], [324700, 325500, 'village'], [338300, 339800, 'dulan'], [354800, 358600, 'taitung'], [363200, 364000, 'village'], [380300, 382000, 'taimali'], [390300, 391100, 'jinlun'], [414300, 415500, 'dawu'], [418300, 418800, 'village'], [422000, 422500, 'village'], [446300, 447100, 'fenggang']];
+STYLES.puli = { ...STYLES.pinglin, fl: [1, 3], set: [3.4, 8], gap: .34, sign: .6, vsign: .3 };
 STYLES.dawu = { ...STYLES.village, fl: [1, 3], set: [4, 8], gap: .2, sign: .5, shops: ['米苔目', '阿珠便當', '現撈海產', '阿發雜貨'] };
 export const zoneAt = s => { let lo = 0, hi = ZONES.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; if (ZONES[m][0] <= s) lo = m; else hi = m - 1; } const z = ZONES[lo]; return s >= z[0] && s < z[1] ? z : null; };
 
@@ -380,6 +381,19 @@ export default function (world) {
           const w = st.wid[0] + R() * (st.wid[1] - st.wid[0]), set = st.set[0] + (R() < .65 ? 0 : R() * (st.set[1] - st.set[0])), k = T.curve(s) * side, span = w / clamp(1 - k * (set + T.width(s) / 2), .55, 1);
           const m = s + span / 2, d = edge(m, side, set), depth = 8 + R() * 5; s += span + .08;
           if (R() < st.gap) {
+            if (st.yard && R() < .7 && free(m, edge(m, side, set + 1), 1.5) && free(m, edge(m, side, set + 7), 2) && !taken(m - span / 2, m + span / 2, side)) {
+              place(K, m, edge(m, side, set), side); const h = w / 2;
+              if (R() < .5) {
+                K.box(-h, h, -1.2, .04, -7, 0, '#6f5b43'); for (let x = -h + .5; x < h - .5; x += .9) K.box(x, x + .42, .04, .24 + R() * .3, -6.6, -.6, R() < .5 ? '#4c7334' : '#628c3b');
+                for (let x = -h; x < h; x += 1.5) K.box(x, x + .07, 0, .85, -.04, .03, '#8d877a'); K.box(-h, h, .72, .78, -.03, .02, '#8d877a');
+              } else {
+                const tin = pick(R, ['#8d9aa0', '#5d8a72', '#9c5a48', '#b9bcb6']);
+                K.box(-h, h, -1.2, .03, -6, 0, '#8f8b80'); K.box(-h, h, 0, 2.5, -6, -5.85, tin); for (const x of [-h + .1, h - .1]) { K.box(x - .07, x + .07, 0, 2.6, -.4, -.26, '#6f7376'); K.box(x - .07, x + .07, 0, 2.6, -5.9, -.4, tin); }
+                K.quad([-h - .3, 2.55, .3], [h + .3, 2.55, .3], [h + .3, 3.1, -6.2], [-h - .3, 3.1, -6.2], tin, TILE(14)); K.quad([h + .3, 2.5, .3], [-h - .3, 2.5, .3], [-h - .3, 3.05, -6.2], [h + .3, 3.05, -6.2], '#77797a');
+                for (let n = 0; n < 4; n++) { const x = -h + .5 + R() * (w - 1.8); K.box(x, x + .5 + R() * .7, 0, .4 + R() * .8, -4.6 + R(), -3.6, pick(R, ['#b06a2c', '#3f6d8c', '#7b6a4c', '#c9c5b8'])); }
+              }
+              continue;
+            }
             if (R() < .55 && free(m, edge(m, side, set + 1), 1.5)) { place(K, m, edge(m, side, set + 1), side); K.box(-w / 2, w / 2, -1.2, -.02, -5.2, 1, '#99968d'); place(D, m, edge(m, side, set + 1), side); if (R() < .6) { for (let e = -w / 2 + 1.2; e < w / 2 - 1; e += 2.3) auto(e, 0, -2.2, pick(R, ['#d8d8d4', '#5a6068', '#2d4a74', '#8a2f2a', '#23252a', '#b9bcc0'])); } else if (st.fence) { place(K, m, edge(m, side, set), side); K.box(-w / 2, w / 2, -.4, 1.7, -.2, 0, '#bdb9ac'); K.box(-w / 2, w / 2, 1.7, 1.85, -.25, .05, '#8e5a46'); } }
             continue;
           }
@@ -399,6 +413,14 @@ export default function (world) {
           if (++n % 2 === 0) yield;
         }
       }
+      for (const side of [-1, 1]) for (let s = Math.ceil(a / 9) * 9; s < b - 1; s += 9) {
+        const r = rng(Math.round(s) * 31 + side + 7); if (r() < .45) continue;
+        for (let k = 0, m = 2 + r() * 3 | 0; k < m; k++) {
+          const v = s + k * 1.05; if (v >= b || T.kindOf(v, side) !== 'town') break;
+          const d = edge(v, side, T.barrier(v, side).e + .68); if (taken(v - 2, v + 2, side) || !free(v, d, .2)) continue;
+          const p = at(v, d); D.at(p.x, p.y + .08, p.z, -p.h + side * (.55 + r() * .15)); bike(0, 0, 0, pick(r, ['#1e1f22', '#8a2f2a', '#e3e1da', '#54585e', '#2d4a74']));
+        }
+      }
       yield;
       const pole = (s, d, h, arm) => { if (!free(s, d, .25)) return null; const p = at(s, d); K.at(p.x, p.y - .2, p.z, -p.h); K.cyl(0, 0, -1, h, .17, .12, '#8b877c', 6); arm?.(); return p; };
       if (z[2] !== 'farm') for (const side of z[2] === 'xindian' ? [-1] : [side0(z)]) {
@@ -406,6 +428,7 @@ export default function (world) {
         for (let s = Math.ceil(a / 32) * 32; s < b; s += 32) {
           const p = pole(s, edge(s, side, 2.35), 10.5, () => { K.box(-.7, .7, 9.9, 10.05, -.06, .06, '#6b675e'); K.box(-.55, .55, 9.1, 9.22, -.06, .06, '#6b675e'); if (R() < .3) K.cyl(0, .3, 7.6, 8.6, .3, .3, '#9a9c98', 7); });
           if (p && last) for (const [e, y] of [[-.6, 10.1], [.6, 10.1], [0, 9.25], [.1, 7.2]]) { D.at(0, 0, 0, 0); const o = q => [q.x + Math.cos(q.h) * e, q.y + y - .2, q.z + Math.sin(q.h) * e], A = o(last), B = o(p), M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - .35, (A[2] + B[2]) / 2]; D.bar(A, M, .018, '#22221f'); D.bar(M, B, .018, '#22221f'); }
+          if (p && s % 64 === 0) { const q = pole(s + 9, edge(s + 9, -side, 2.35), 7.4); if (q) { D.at(0, 0, 0, 0); for (const [u, v] of [[9.6, 7], [8.7, 6.4]]) { const A = [p.x, p.y + u - .2, p.z], B = [q.x, q.y + v - .2, q.z], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - .4, (A[2] + B[2]) / 2]; D.bar(A, M, .02, '#22221f'); D.bar(M, B, .02, '#22221f'); } } }
           last = p;
         }
       }

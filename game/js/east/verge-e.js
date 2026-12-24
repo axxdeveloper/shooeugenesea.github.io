@@ -240,7 +240,7 @@ export default function (world) {
       const own = world.ownWall?.(clamp(s, 0, T.length - 1), side); if (own) return own;
       if (!solid(s) || T.onBridge(s)) return 0; const r = id(s), town = /xindian|pinglin/.test(r) && T.zone(s).b > .7;
       const faced = /suao|nanao|baqi|shiti|sanxian|dulan|dawu/.test(r) && side !== T.coast(s).sign && noise(s / 150, 12.5) > .48;
-      if (town || rise(s, side, 4.6) <= (faced ? .5 : 1.3)) return 0; const p = T.pos(s, edge(s, side, 1.9), P); return world.roadDist(p.x, p.z, s) < 1 ? .4 : faced ? clamp(rise(s, side, 4.6) + .5, 1.4, 3.6) : clamp(rise(s, side, 4.6) - .2, .4, 3.6);
+      const known = s > 158800 && s < 160200; if (town || rise(s, side, 4.6) <= (known ? .5 : faced ? 1.4 : 2.2) || !known && (rise(s, side, 9) <= 4 || noise(s / 140, side * 4.1 + 2) < (faced ? .52 : .46))) return 0; const p = T.pos(s, edge(s, side, 1.9), P); return world.roadDist(p.x, p.z, s) < 1 ? .4 : faced ? clamp(rise(s, side, 4.6) + .5, 1.4, 3.6) : clamp(rise(s, side, 4.6) - .2, .4, 3.6);
     };
     const cliffy = (s, side) => {
       if (!solid(s) || T.onBridge(s) || side === T.coast(s).sign) return 0; const r = id(s);
@@ -367,7 +367,11 @@ export default function (world) {
         const kind = /beiyi|pinglin|hualien/.test(r) || /suao|nanao/.test(r) && noise(a / 300, 7) > .35 ? 0 : /taimali/.test(r) ? 2 : /nineturns|nanhui/.test(r) ? (noise(a / 300, 2) > .5 ? 0 : 2) : /baqi|shiti|sanxian/.test(r) && noise(a / 300, 2) > .45 ? 2 : 1;
         const vb = [.75, .5, .25][kind] + .004, vt = vb + .242;
         const h = s => wallAt(clamp(s, 0, T.length - 1), side) || .4, taper = s => h(s) * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
-        band(a, b, s => { const y = Y(s), v = taper(s); return [[edge(s, side, 1.47), y - .15], [edge(s, side, 1.77), y + v + .02], [edge(s, side, 2.05), y + v + .04], [edge(s, side, 3.3), Math.min(y + v, q.ground(s, edge(s, side, 3.3))) - .3]]; }, [vb, vt - .03, vb], [vt - .03, vt, vt - .03], r === 'dawu' ? [.5, .5, .54] : [1, 1, 1], kind === 2 ? 8 : 12, 3);
+        const sprayed = kind !== 0 && r !== 'qingshui' && noise(a / 260, side * 5 + 9) > .66, netted = !sprayed && noise(a / 210, side * 3 + 4) > .6;
+        if (netted) for (let s = a; s < b; s += 1.4) { const y = Y(s), v = taper(s), foot = at(s, edge(s, side, 1.44), y - .1), head = at(s, edge(s, side, 1.73), y + v), foot2 = at(s + .05, edge(s, side, 1.44), y - .1), head2 = at(s + .05, edge(s, side, 1.73), y + v), n = [-side * Math.cos(foot.h), .2, -side * Math.sin(foot.h)]; const q = [[foot.x, foot.y, foot.z], [foot2.x, foot2.y, foot2.z], [head2.x, head2.y, head2.z], [head.x, head.y, head.z]]; stuff.quad(...(side > 0 ? q : [q[1], q[0], q[3], q[2]]), WHITE, n, wire); }
+        if (netted) for (const f of [.25, .5, .75]) band(a, b, s => { const y = Y(s), v = taper(s), o = edge(s, side, 1.45 + .3 * f); return [[o, y - .15 + (v + .17) * f], [o, y - .12 + (v + .17) * f]]; }, [cv0], [cv1], wire, 1e6, 2.5);
+        const face = s => { const y = Y(s), v = taper(s); return [[edge(s, side, 1.47), y - .15], [edge(s, side, 1.77), y + v + .02], [edge(s, side, 2.05), y + v + .04], [edge(s, side, 3.3), Math.min(y + v, q.ground(s, edge(s, side, 3.3))) - .3]]; };
+        if (sprayed) band(a, b, face, [cv0, cv0, cv0], [cv1, cv1, cv1], conc.map(v => v * .72), 1e6, 3); else band(a, b, face, [vb, vt - .03, vb], [vt - .03, vt, vt - .03], r === 'dawu' ? [.5, .5, .54] : [1, 1, 1], kind === 2 ? 8 : 12, 3);
         for (let s = a + R() * 3; s < b; s += 2.6 + R() * 2) { if (R() > (kind === 0 ? .8 : .5) || id(s) === 'qingshui') continue; const l = at(s, edge(s, side, 1.73), Y(s) + taper(s) + .25), hd = l.h; near.add(tpl.vine[R() * 3 | 0], l.x, l.y, l.z, -side * Math.cos(hd), -side * Math.sin(hd), .7 + R() * .4, Math.min(1, taper(s) * .5) * (.6 + R() * .5), ...tintAt(s)); }
       };
       for (let a = s0; a < s1 - .5; a += 10) { const m = (a + Math.min(s1, a + 10)) / 2; if (side > 0 && m > 348600 && m < 349900) { flush(a); band(a, Math.min(s1, a + 10), s => { const y = Y(s); return [[edge(s, 1, 1.6), y - .3], [edge(s, 1, 2.3), y + .9], [edge(s, 1, 6.2), y + 4.2], [edge(s, 1, 9), y + 4.3]]; }, [.504, .6, .06], [.6, .74, .2], [1.08, 1.05, 1], 5.5, 5); } else if (wallAt(m, side) && !world.ownWall?.(m, side)) run ??= a; else flush(a); }
@@ -377,6 +381,11 @@ export default function (world) {
         const b = Math.min(s1, a + 10), m = (a + b) / 2, r = id(m);
         const cm = -T.coast(m).sign;
         if (side === cm && cliffy(m, side) > 0 && r === 'qingshui') band(a, b, s => { const y = Y(s), v = .85 + noise(s / 9, 3) * .5; return [[edge(s, side, 1.6), y - .3], [edge(s, side, 1.95), y + v], [edge(s, side, 2.7), y + v + .05]]; }, [.504, .7], [.7, .74], [.95, .95, .92], 8, 2.5);
+        if (r === 'qingshui' && m > 158800 && m < 160200 && wallAt(m, side) > .6) {
+          const top = s => Y(s) + Math.max(1, wallAt(clamp(s, 0, T.length - 1), side));
+          for (let s = a; s < b; s += 2.5) box(s, edge(s, side, 2.05), top(s), .09, 2.3, .09, green0);
+          for (const h of [.35, .8, 1.25, 1.7, 2.2]) band(a, b, s => [[edge(s, side, 2.02), top(s) + h], [edge(s, side, 2.02), top(s) + h + .035]], [cv0], [cv1], green0, 1e6, 2.5);
+        }
         const nanhui = r === 'nanhui', donghe = r === 'sanxian' && m > 312000;
         if ((nanhui || donghe) && T.onBridge(m)) {
           const col = nanhui ? green0 : pink, e = 1.22;

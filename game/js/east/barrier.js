@@ -7,7 +7,7 @@ import { MATS } from './eworld.js';
 import { verge } from './real.js';
 
 const col = h => new THREE.Color(h).toArray();
-const STONE = [col('#a5a49a'), col('#8f8e86'), col('#b2afa3')], DARK = col('#66645a'), RAILW = col('#dedfd9'), DIRT = col('#8a8270');
+const STONE = [col('#a5a49a'), col('#8f8e86'), col('#b2afa3')], DARK = col('#66645a'), PAVE = col('#9d9a92'), KERB = col('#b4463a'), DIRT = col('#8a8270');
 const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 let postM = null, boardM = null;
 export const CLOSED = C?.CLOSED ?? [[159370, 159450, -1], [169470, 169560, 1], [226240, 226310, -1], [258000, 258080, -1], [258062, 258110, 1], [263960, 264110, 1], [270100, 270740, 1], [339180, 339320, 1], [339870, 339950, 1], [394270, 394500, 1], [445225, 445290, 1]];
@@ -35,6 +35,7 @@ export function barrierKind(world, s, side, ground) {
   const own = C?.rail?.(world, s, side); if (own) return own;
   if (C?.inGorge(s)) return T.valley?.(s) !== side ? 'shoulder' : s > 171300 && s < 172900 ? 'open' : 'rail';
   const lift = o => { const e = T.barrier(s, side).e, at = v => { const d = side > 0 ? T.width(v) + e + o : -e - o; return (ground ? ground(v, d) : world.groundY(T.pos(v, d, {}))) - T.roadY(v); }; return [at(clamp(s - 12, 0, T.length - 1)), at(s), at(clamp(s + 12, 0, T.length - 1))].sort((a, b) => a - b)[1]; };
+  if (((townAt(s) ?? 'farm') !== 'farm' || C?.BUILT?.some(([a, b]) => s >= a && s < b)) && !world.seaWall?.(s, side)) { const fall = lift(3.5); return fall < -1.5 && !C?.BUILT?.some(([a, b]) => s >= a && s < b) ? 'rail' : fall > 1.3 ? 'ditch' : 'town'; }
   const need = C && (townAt(s) ?? 'farm') === 'farm' && !world.seaWall?.(s, side) ? verge(T, s, side, lift(3.5), lift(8), noise) : null;
   if (need === 'none' || need === 'ditch') return need;
   if (CENTRAL && s > 45000 && s < 95800 && T.valley?.(s) === side && (townAt(s) ?? 'farm') === 'farm') return 'moss';
@@ -44,13 +45,12 @@ export function barrierKind(world, s, side, ground) {
   if (zone === 'c-lin37' && T.coast(s).sign === side) return 'curb';
   if (CENTRAL && T.valley?.(s) === side && [20380, 34780, 44915].some(b => s > b - 240 && s < b + 90)) return 'rail';
   if (world.seaWall?.(s, side)) return s > 150000 && s < 166000 ? 'parapet' : 'seawall';
-  if ((townAt(s) ?? 'farm') !== 'farm') return C ? 'ditch' : 'town';
   const e = T.barrier(s, side).e, d = side > 0 ? T.width(s) + e + 3.5 : -e - 3.5;
   const rise = (ground ? ground(s, d) : world.groundY(T.pos(s, d, {}))) - T.roadY(s);
   if (need) return need;
-  if (rise > 1.3) return 'cut';
+  if (rise > 2.6) return 'cut';
   if (rise < -.8 || T.curve(s) * side < -1 / 90 || T.coast(s).sign === side && T.coast(s).dist < 120) return 'rail';
-  return 'post';
+  return rise > .3 ? 'ditch' : 'posts';
 }
 
 export function barriers(world, q) {
@@ -131,19 +131,20 @@ export function barriers(world, q) {
         solid([[0, .26], [0, .75], [.18, .75], [.47, -1.2]], M.conc);
         each(5, .025, .4, .06, .16, '#e0a21c');
       } else if (kind === 'town') {
-        solid([[0, -.15], [0, .22], [.2, .22], [.2, -.15]], M.conc);
-        for (const y of [.31, .57]) line([[.02, y], [.02, y + .09]], MATS.verge, RAILW);
-        each(2, .07, .2, .07, .5, '#dedfd9');
+        solid([[0, -.15], [0, .2], [.24, .2], [.24, -.15]], M.conc);
+        line([[.24, .17], [1.15, .17]], MATS.verge, PAVE);
+        line([[-.004, .03], [-.004, .15]], MATS.verge, KERB);
+        for (let s = Math.ceil(a / 2.2) * 2.2; s < b; s += 2.2) {
+          const r = Math.abs(Math.sin(Math.round(s / 2.2) * 12.9898) * 43758.5453) % 1;
+          if (r < .2) posts.push([s, d(s, .55), Y(s) + .16, .62, .42, .62, 0, '#8a5a42'], [s, d(s, .55), Y(s) + .56, .48, .4, .48, .6, '#3f5c36']);
+          else if (r < .32) posts.push([s, d(s, .12), Y(s) + .2, .11, .55, .11, 0, '#8d9092']);
+        }
       } else if (kind === 'cut') {
         solid([[0, -.2], [0, .5], [.06, .56], [.3, .56], [.34, -.2]], MATS.verge, STONE[Math.floor(a / 190) % 3]);
       } else if (kind === 'rail') {
         line([[.06, .45], [0, .54], [.06, .62], [0, .7], [.06, .8]], M.steel);
         line([[.02, .28], [.02, .36]], M.steel);
         each(4, .1, -.1, .09, .9, '#a9b0b3');
-      } else {
-        for (const y of [.31, .57]) line([[.015, y], [.015, y + .08]], M.steel);
-        each(2, .06, -.15, .1, .9, '#e6e4da');
-        each(8, .06, .75, .11, .08, '#e0781c');
       }
     }
   }

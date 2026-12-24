@@ -85,8 +85,8 @@ const buddha = (g, o) => {
   for (const q of [mesh(g, p), mesh(g, hill)]) { q.rotation.y = o.v ? Math.atan2(-o.v[1], o.v[0]) : Math.PI; q.scale.setScalar(1.6); q.position.y = -y * .6; q.userData.main = q === g.children[0]; }
 };
 const xiluo = function* (g, o, T) {
-  const [s1, d] = o.by, ends = [s1 - 600, s1 + 600].map(q => T.pos(q, d, {})), a = [o.x + (ends[0].x - o.x) / o.k, o.z + (ends[0].z - o.z) / o.k], b = [o.x + (ends[1].x - o.x) / o.k, o.z + (ends[1].z - o.z) / o.k];
-  let p = []; const piers = [], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), n = Math.round(L / 62), span = L / n, red = '#c8321f', deck = (T.pos(s1, d, {}).y + 3 - o.y) / o.k, at = (u, w, h) => [a[0] - o.x + dx * u / L - dz / L * w, deck + h, a[1] - o.z + dz * u / L + dx / L * w];
+  const [a, b] = o.span;
+  let p = []; const piers = [], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), n = Math.round(L / 62), span = L / n, red = '#c8321f', deck = 9, at = (u, w, h) => [a[0] - o.x + dx * u / L - dz / L * w, deck + h, a[1] - o.z + dz * u / L + dx / L * w];
   for (let i = 0; i < n; i++) { const u = i * span; if (i && i % 6 === 0) { mesh(g, p); p = []; yield; }
     for (const w of [-4.5, 4.5]) { const top = [0, 1, 2, 3, 4, 5, 6].map(k => [u + k * span / 6, k === 0 || k === 6 ? 0 : 11 + 3 * Math.sin(k / 6 * Math.PI)]); p.push(tube(at(u, w, 0), at(u + span, w, 0), .6, red, 4));
       for (let k = 0; k < 6; k++) { const [u0, h0] = top[k], [u1, h1] = top[k + 1]; p.push(tube(at(u0, w, h0), at(u1, w, h1), .55, red, 4), tube(at(u0, w, h0), at(u1, w, 0), .3, red, 3)); if (k) p.push(tube(at(u0, w, 0), at(u0, w, h0), .3, red, 3), tube(at(u0, w, 0), at(u1, w, h1), .22, red, 3)); } }
@@ -146,7 +146,7 @@ const MARKS = [
   ['台中七期', 24.1625, 120.6405, towers(11, 46, 900, 1300, 70, 190, ['#d9d2c4', '#c7bba8', '#aab4bd', '#e8e4da', '#8d9aa6'], true), { k: 1.2, n: 1.3, up: 130, r: 450 }],
   ['台中市區', 24.1500, 120.6620, towers(12, 70, 1800, 2400, 35, 120, ['#d8d0c0', '#c0b4a4', '#b9bdc0', '#e2ddd0']), { k: 1.3, n: 1.5, up: 110, r: 900 }],
   ['八卦山大佛', 24.0786, 120.5489, buddha, { k: 2, up: 60, r: 70, at: [-96726, 108537, 166550] }],
-  ['西螺大橋', 23.8126, 120.4609, xiluo, { k: 2, up: 20, r: 200, by: [200700, -55, 2] }],
+  ['西螺大橋', 23.81380, 120.46115, xiluo, { up: 20, r: 60, span: [[23.822389, 120.462875], [23.805215, 120.459381]] }],
   ['北回歸線標', 23.4366, null, tropic, { k: 2, up: 38, r: 30, by: [245700, 42, 4] }],
   ['奇美博物館', 22.9345, 120.2262, chimei, { k: 1.8, up: 57, r: 75, at: [-127240, 236468, 304500] }],
   ['岡山之眼', 22.8163, 120.3348, eye, { k: 2, up: 34, r: 60, by: [320600, -72, 4] }],
@@ -157,7 +157,7 @@ const MARKS = [
 const nearest = (T, x, z) => { let e = 1e18, k = 0; for (let i = 0; i < T.n; i += 8) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < e) { e = d; k = i; } } return k * T.step; };
 const turn = (T, s, x, z) => { const p = T.pos(s, 0, {}), a = Math.atan2(x - p.x, p.z - z) - T.heading(s); return Math.atan2(Math.sin(a), Math.cos(a)); };
 let placed;
-const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1, up = 40, r = 80, at, by } = {}]) => {
+const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1, up = 40, r = 80, at, by, span } = {}]) => {
   if (by) { const [s1, d, ahead = 4.3] = by, p = T.pos(s1, d, {}), end = Math.round(s1 - Math.abs(d) * ahead), v = T.pos(end - 250, 0, {}); return { name, x: p.x, z: p.z, build, k, up, r: r * k, from: end - 500, end, s: s1, v: [v.x - p.x, v.z - p.z], by }; }
   if (at) { const [x, z, end] = at; const v = T.pos(end - 250, 0, {}); return { name, x, z, build, k, up, r: r * k, from: end - 500, end, s: nearest(T, x, z), v: [v.x - x, v.z - z] }; }
   let x, z;
@@ -167,7 +167,7 @@ const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1,
   let end = s0; for (let s = s0 + 600; s > s0 - 6000; s -= 50) { const p = T.pos(s, 0, {}); if (s > 700 && Math.abs(turn(T, s, x, z)) < .68 && Math.hypot(x - p.x, z - p.z) > up * k * 4.5) { end = s; break; } }
   const from = Math.max(100, end - 750);
   if (n > 1) { const v = T.pos(end - 350, 0, {}); x = v.x + (x - v.x) / n; z = v.z + (z - v.z) / n; }
-  return { name, x, z, build, k, up, r, from, end, s: nearest(T, x, z) };
+  return { name, x, z, build, k, up, r, from, end, s: nearest(T, x, z), span: span?.map(([a, o]) => geo(a, o)) };
 });
 const CELL = 8;
 let caps;
@@ -184,6 +184,7 @@ export const lid = (T, x, z) => {
   if (!caps) {
     caps = new Map();
     for (const m of place(T)) {
+      if (m.span) continue;
       const ty = height(m.x, m.z) + m.up * m.k * .06;
       for (let s = m.from - (m.v ? 500 : 0); s <= m.end; s += 30) {
         const p = T.pos(s, T.width(s) - 5.5, {}), dx = m.x - p.x, dz = m.z - p.z, L = Math.hypot(dx, dz);
@@ -203,7 +204,7 @@ export class Landmarks {
     glow.emissiveIntensity = lamp.value = night; let built = false;
     for (const m of this.marks) {
       const near = s > m.s - 7500 && s < m.s + 2500;
-      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z, v: m.v, k: m.k, by: m.by }; m.job = m.build(m.g, m.o, this.T, this.tools); m.g.scale.setScalar(m.k); this.scene.add(m.g); }
+      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z, v: m.v, k: m.k, by: m.by, span: m.span }; m.job = m.build(m.g, m.o, this.T, this.tools); m.g.scale.setScalar(m.k); this.scene.add(m.g); }
       else if (!near && m.g) { this.scene.remove(m.g); m.g.traverse(q => { if (q.isInstancedMesh) q.dispose(); else if (q.isMesh) q.geometry.dispose(); }); m.g = m.job = null; }
       if (m.job && (sync || !built)) { built = true; if (sync) { while (!m.job.next().done); m.job = null; } else if (m.job.next().done) m.job = null; }
       m.g?.position.set(m.o.x - o.x, m.o.y - o.y, m.o.z - o.z);

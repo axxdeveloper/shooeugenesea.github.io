@@ -90,7 +90,7 @@ export default function (world) {
     if (s > 66000 && s < 95800 || s > 147900 && s < 156000) return noise(s / 170, side * 2.2) > .6 ? [ivyM, 3.2] : null;
     return null;
   };
-  const wallHeight = (s, side) => { const w = walls(s, side); if (!w) return 0; const rise = ground(s, at_(s, side, 7)); if (within(WALLS, s)) return w[1]; return rise < 1.2 ? 0 : Math.min(w[1] * (.75 + noise(s / 45, 1.1) * .5), rise + 1.2); };
+  const wallHeight = (s, side) => { const w = walls(s, side); if (!w) return 0; const rise = ground(s, at_(s, side, 7)); if (within(WALLS, s)) return w[1]; return rise < 2.6 ? 0 : Math.min(w[1] * (.75 + noise(s / 45, 1.1) * .5), rise + 1.2); };
   world.ownWall = wallHeight;
 
   const places = [], put = (s, build) => places.push([s, build]);
@@ -149,7 +149,7 @@ export default function (world) {
     const side = sideOf(s); local(K, at, s, at_(s, side, 1.9), 0);
     K.box(-.7, .7, -3, 2.6, -.7, .7, '#d9d5ca'); const ink = '#14161a', y = 2;
     K.quad([0, y + 3, 2.6], [1, y + 4.2, 0], [0, y + 5, -.8], [-1, y + 4.2, 0], ink); K.quad([-1, y + 4.2, 0], [0, y + 5, -.8], [1, y + 4.2, 0], [0, y + 3, 2.6], ink);
-    for (const u of [-1, 1]) { const w = [[u * .7, y + 4.2, .4], [u * 6, y + 7.4, -1.4], [u * 4.2, y + 6, -2.6], [u * .6, y + 3.8, -1.4]]; K.quad(...w, ink); K.quad(...w.slice().reverse(), ink); }
+    for (const u of [-1, 1]) { const w = [[u * .5, y + 4.2, .3], [u * 2.3, y + 5.2, -.5], [u * 1.6, y + 4.7, -1], [u * .45, y + 4, -.6]]; K.quad(...w, ink); K.quad(...w.slice().reverse(), ink); }
     const tail = [[0, y + 4, -.8], [2.6, y + 3.8, -4.8], [0, y + 4.4, -2.8], [-2.6, y + 3.8, -4.8]]; K.quad(...tail, ink); K.quad(...tail.slice().reverse(), ink); K.cyl(0, .2, y + .6, y + 3.4, .4, .26, ink, 6);
   });
   put(171950, (K, at) => { const s = 171950, side = sideOf(s); K.at(0, 0, 0, 0); const Pt = (v, e, y) => { const p = at(v, at_(v, side, e), T.roadY(s) + y); return [p.x, p.y, p.z]; }; for (let i = 0; i < 8; i++) { const a = 172000 + i * 14, b = a + 14, e = 12 + i * 3.6; K.bar(Pt(a, e, 12), Pt(b, e + 3.6, 12), 1.4, '#8b887c'); K.bar(Pt(a, e, 13.3), Pt(b, e + 3.6, 13.3), .2, '#b5b2a6'); } for (const i of [2, 5]) { const v = 172000 + i * 14, e = 12 + i * 3.6; K.bar(Pt(v, e, -24), Pt(v, e, 11.4), 1.3, '#aaa79c'); } });

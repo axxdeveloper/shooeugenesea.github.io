@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CROWD } from './crowd.js';
 
 export const CLIFF = { limit: [66, 62, 62], speed: 60, drop: 12, slow: .6, onboard: .7, air: 9.81, first: 2.4, heavy: 40, min: 4.5, max: 5.4, after: .6, wide: 1.05, near: 4, crowd: 60, short: .9 };
-const NO = new Set(['tunnel', 'shed', 'closed', 'cut']);
+const NO = new Set(['tunnel', 'shed', 'closed', 'cut', 'town']);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k), P = {}, HZ = 60;
 
 export const groundAt = (world, x, z) => world.land.meshY(x, z) ?? world.land.surface(x, z).h;

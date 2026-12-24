@@ -132,7 +132,7 @@ export class EWorld {
     strip(s => T.inTunnel(s) && !T.gorge(s) ? arch(s) : null, MATS.lining, { uv: (s, d, y) => [s / 6, (d + y) / 4], shadow: true });
     for (const t of T.tunnels) if (!t.shed) for (const [a, b] of [[t.s0, Math.min(t.s1, t.s0 + 18)], [Math.max(t.s0, t.s1 - 18), t.s1]]) strip(s => { if (!T.inTunnel(s)) return null; const w = W(s), y = Y(s); return [[-11, y - 1.5, COVER], [-9, y + 7.4, COVER], [-2, y + 9.2, COVER], [w + 2, y + 9.2, COVER], [w + 9, y + 7.4, COVER], [w + 11, y - 1.5, COVER]]; }, MATS.verge, { a, b, uv: (s, d, y) => [s / 4, d / 3] });
     const lamps = [], exits = [];
-    for (let s = Math.ceil(s0 / 8) * 8; s < s1; s += 8) if (T.inTunnel(s)) for (const d of [.6, W(s) - .6]) lamps.push([s, d, Y(s) + 4.75, .35, .1, 1.6]);
+    for (let s = Math.ceil(s0 / 8) * 8; s < s1; s += 8) if (T.inTunnel(s) && (!T.gorge(s) || T.gorgeTunnels.some(t => s >= t.s0 && s <= t.s1 && /天祥隧道|布洛灣隧道/.test(t.name)))) for (const d of [.6, W(s) - .6]) lamps.push([s, d, Y(s) + 4.75, .35, .1, 1.6]);
     for (let s = Math.ceil(s0 / 60) * 60; s < s1; s += 60) if (T.inTunnel(s)) exits.push([s, -1.15, Y(s) + 1.5, .08, .35, .9]);
     inst(unitC, MATS.lamp, lamps); inst(unitC, MATS.exit, exits);
     for (const t of T.tunnels) {
