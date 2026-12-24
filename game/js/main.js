@@ -1,5 +1,5 @@
 import { REVERSE, Smoke, demand } from './feel.js';
-import { coast, makeDrift, driftState, driftSpeed, driftSteer, makeSlopeCam, slopePitch, slopeLift, rail, ram, part, shove, makeEngine, engine } from './handling.js';
+import { coast, makeDrift, driftState, driftSpeed, driftSteer, makeSlopeCam, slopePitch, slopeLift, rail, ram, part, shove, chase, makeEngine, engine } from './handling.js';
 import { LEVELS, QUICK, skill, combo, tally, earned, stars, terms } from './game.js';
 import { listSights } from './landmarks.js';
 import { placeAt } from './place.js';
@@ -159,9 +159,9 @@ function race(dt) {
     r.car.root.visible = false; if (!r.on || G.mode === 'menu') continue;
     if (G.mode === 'race' || G.mode === 'done') {
       const gp = r.c - G.c, others = [...rivals.filter(o => o !== r && o.on), G], near = [...flow.filter(c => c.g.visible && !(r.br?.kind === 'on' && r.u < r.br.L - 320)), ...others].filter(o => o.c > r.c - 120 && o.c < r.c + 500 && !(o.br && course.gone(o)));
-      const tow = drafts(r, [G, ...rivals.filter(o => o.on)]), acc_ = drive_(r.v, r.boost) * r.pow - DRAG * (tow ? DRAFT : 1) * r.v * r.v - 9.8 * course.slope(r) - Math.abs(course.curve(r)) * r.v * r.v * .05, was_v = r.v;
+      const tow = drafts(r, [G, ...rivals.filter(o => o.on)]), acc_ = drive_(r.v, r.boost) * r.pow * (1 + .15 * (r.push || 0)) - DRAG * (tow ? DRAFT : 1) * r.v * r.v - 9.8 * course.slope(r) - Math.abs(course.curve(r)) * r.v * r.v * .05, was_v = r.v;
       const open = r.want > r.v + 1.5 && r.v < 103;
-      r.boost = open && G.t > 3 && r.ers > (r.boost || G.end - r.c < 1500 ? 0 : r.v < 85 ? .05 : r.when);
+      const c = chase(G, r, rivals.indexOf(r), gp); r.push = c.push; r.ers = Math.min(1, r.ers + c.push * dt / 6); r.boost = open && G.t > 3 && r.ers > (r.boost || G.end - r.c < 1500 ? 0 : c.push > .4 || r.v < 85 ? .05 : r.when);
       r.stuck = r.v < 30 && G.mode === 'race' && G.t > 8 ? r.stuck + dt : Math.max(0, r.stuck - dt * 2); r.age += dt; let x, side; let gap = 500, lead = 0;
       const ahead = tx => { for (const o of near) { const q = o.c - r.c - long(o); if (q > -5 && q < gap && (Math.abs(o.d - r.d) < wide(o) + .25 || off(tx, o) < wide(o) + .25 && q > 1)) { gap = q; lead = o.v; } } };
       if (r.br) {
@@ -181,7 +181,7 @@ function race(dt) {
           let best = r.lane, top = score(r.lane) + (jam ? 1 : r.gain); for (let l = lo_; l < hi_; l++) if (l !== r.lane && !((l - r.lane) * r.dir < 0 && r.age - r.tc < 1.55)) { const step = Math.sign(l - r.lane); let free = true; for (let k = r.lane + step; free && k !== l + step; k += step) free = room(k) >= 0; if (!free) continue; const q = score(l); if (q > top) { top = q; best = l; } }
           if (best !== r.lane) { r.dir = Math.sign(best - r.lane); r.tc = r.age; r.lane = best; r.wait = r.hold = .18 + Math.random() * .12; r.changes++; } else r.hold = .1;
         }
-        r.tx = at(r.lane); const next = course.next(r.s), ease = gp > 450 ? clamp(95 - (gp - 450) / 30, 81, 95) : TOP, manners = gp < 6 && gp > -110 && G.v > 65 && G.ax > -8 && !G.br ? G.v + 9 : TOP, want = Math.min(ease, manners, limit(r, near, r.tx), next ? next.speed(r.s - next.s0) * r.corner : TOP);
+        r.tx = at(r.lane); const next = course.next(r.s), ease = gp > 450 ? clamp(95 - (gp - 450) / 30, 81, 95) : TOP, top = Math.min(ease, limit(r, near, r.tx), next ? next.speed(r.s - next.s0) * r.corner : TOP), want = top * (1 - .25 * c.ease);
         r.v = Math.max(0, r.v + clamp((r.ft && r.s > T.length - 400 ? Math.min(want, Math.sqrt(Math.max(0, T.length - 20 - r.s) * 60)) : want) - r.v, -brake_(r.v) * dt, acc_ * dt)); r.want = want; x = r.tx - r.d; side = Math.min(11, r.v * AUTH);
       }
       let vt = Math.sign(x) * Math.min(Math.sqrt(2 * 16 * Math.abs(x)), Math.abs(x) * 3.5, side), m = r.v * dt; for (const o of near) if (Math.abs(o.c - r.c) < long(o) + 1 && (o.d - r.d) * vt > 0) vt = Math.sign(vt) * Math.min(Math.abs(vt), Math.sqrt(14 * Math.max(0, Math.abs(o.d - r.d) - wide(o) - .15)));
