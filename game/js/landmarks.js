@@ -88,9 +88,9 @@ const xiluo = function* (g, o, T) {
   const [s1, d] = o.by, ends = [s1 - 600, s1 + 600].map(q => T.pos(q, d, {})), a = [o.x + (ends[0].x - o.x) / o.k, o.z + (ends[0].z - o.z) / o.k], b = [o.x + (ends[1].x - o.x) / o.k, o.z + (ends[1].z - o.z) / o.k];
   let p = []; const piers = [], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), n = Math.round(L / 62), span = L / n, red = '#c8321f', deck = (T.pos(s1, d, {}).y + 3 - o.y) / o.k, at = (u, w, h) => [a[0] - o.x + dx * u / L - dz / L * w, deck + h, a[1] - o.z + dz * u / L + dx / L * w];
   for (let i = 0; i < n; i++) { const u = i * span; if (i && i % 6 === 0) { mesh(g, p); p = []; yield; }
-    for (const w of [-4.5, 4.5]) { const top = [0, 1, 2, 3, 4, 5, 6].map(k => [u + k * span / 6, k === 0 || k === 6 ? 0 : 11 + 3 * Math.sin(k / 6 * Math.PI)]); p.push(tube(at(u, w, 0), at(u + span, w, 0), 1.1, red, 4));
-      for (let k = 0; k < 6; k++) { const [u0, h0] = top[k], [u1, h1] = top[k + 1]; p.push(tube(at(u0, w, h0), at(u1, w, h1), 1.15, red, 4), tube(at(u0, w, h0), at(u1, w, 0), .8, red, 3)); if (k) p.push(tube(at(u0, w, 0), at(u0, w, h0), .8, red, 3), tube(at(u0, w, 0), at(u1, w, h1), .6, red, 3)); } }
-    for (let k = 1; k < 6; k++) p.push(tube(at(u + k * span / 6, -4.5, 11), at(u + k * span / 6, 4.5, 11), .22, red, 3));
+    for (const w of [-4.5, 4.5]) { const top = [0, 1, 2, 3, 4, 5, 6].map(k => [u + k * span / 6, k === 0 || k === 6 ? 0 : 11 + 3 * Math.sin(k / 6 * Math.PI)]); p.push(tube(at(u, w, 0), at(u + span, w, 0), .6, red, 4));
+      for (let k = 0; k < 6; k++) { const [u0, h0] = top[k], [u1, h1] = top[k + 1]; p.push(tube(at(u0, w, h0), at(u1, w, h1), .55, red, 4), tube(at(u0, w, h0), at(u1, w, 0), .3, red, 3)); if (k) p.push(tube(at(u0, w, 0), at(u0, w, h0), .3, red, 3), tube(at(u0, w, 0), at(u1, w, h1), .22, red, 3)); } }
+    for (let k = 1; k < 6; k++) p.push(tube(at(u + k * span / 6, -4.5, 11), at(u + k * span / 6, 4.5, 11), .16, red, 3));
     p.push(tube(at(u, 0, -.6), at(u + span, 0, -.6), 1, '#77736a', 4)); piers.push(tube(at(u, 0, -18), at(u, 0, -.8), 2.6, '#a9a59a', 8));
   }
   mesh(g, p); mesh(g, piers).userData.main = false; for (const q of g.children) if (q.userData.main !== false) q.userData.main = true;
