@@ -16,7 +16,7 @@ export class ETrack {
     let o = 0; const dv = new DataView(bin), i16 = () => { const a = new Float64Array(n); for (let i = 0; i < n; i++) a[i] = dv.getInt16(o + 2 * i, true); o += 2 * n; return a; }, u8 = () => { const a = new Uint8Array(bin, o, n).slice(); o += n; return a; };
     const acc = (d, v0) => { let v = v0; for (let i = 0; i < n; i++) { v += d[i]; d[i] = v / 100; } return d; };
     this.x = acc(i16(), j.x0); this.z = acc(i16(), j.z0); this.ry = acc(i16(), j.y0); const wd = u8(); this.lanesAll = u8(); this.flags = u8(); if (n & 1) o++; this.k = i16().map(v => v / 1e4);
-    this.gy = this.ry.map(v => v - .6); this.areas = []; this.key = 'east.'; this.title = 'F1 東部公路大賽'; this.sub = '新店到楓港 447 公里，北宜、蘇花、台11、南迴'; this.fullName = '全程 新店 → 楓港'; this.fullKm = '447 km'; this.endName = '楓港';
+    this.gy = this.ry.map(v => v - .6); this.areas = []; this.key = 'east.'; this.title = '東部公路'; this.sub = '新店到楓港 447 公里，北宜、蘇花、台11、南迴'; this.fullName = '全程 新店 → 楓港'; this.fullKm = '447 km'; this.endName = '楓港';
     if (C) Object.assign(this, C.META);
     this.tunnels = j.tunnels.filter(t => !(t.len < 45 && t.maxCover < 6)); this.bridges = j.bridges; this.places = j.places; this.gorgeTunnels = [];
     for (const t of j.tunnels) if (!this.tunnels.includes(t)) for (let i = t.s0 / 5 | 0; i <= t.s1 / 5 && i < n; i++) this.flags[i] &= ~(F.tunnel | F.shed);
@@ -140,7 +140,7 @@ const nine = T => {
   const [from, to] = [T.cuts[1], T.cuts[2]], clear = s => { for (let v = s - 40; v <= s + 90; v += 5) if (T.inTunnel(v) || T.onBridge(v) || Math.abs(T.curve(v)) > 1 / 70) return false; return true; };
   let top = 45400; for (let e = 0; e <= 1500; e += 5) { const q = [45400 + e, 45400 - e].find(clear); if (q) { top = q; break; } }
   STAGES.length = 0; STAGES.push([from, top, '坪林', '石牌縣界', '北宜公路爬升，翻越雪山山脈到北宜縣界'], [top, to, '石牌縣界', '礁溪', '九彎十八拐下山，蘭陽平原與龜山島']);
-  Object.assign(T, { key: 'nine.', title: 'F1 九彎十八拐大賽', sub: `坪林到礁溪 ${Math.round((to - from) / 1000)} 公里，北宜公路、九彎十八拐`, fullName: '全程 坪林 → 礁溪', fullKm: `${Math.round((to - from) / 1000)} km`, endName: '礁溪', span: [from, to] });
+  Object.assign(T, { key: 'nine.', title: '九彎十八拐', sub: `坪林到礁溪 ${Math.round((to - from) / 1000)} 公里，北宜公路、九彎十八拐`, fullName: '全程 坪林 → 礁溪', fullKm: `${Math.round((to - from) / 1000)} km`, endName: '礁溪', span: [from, to] });
   T.ic = T.ic.filter(q => q[0] >= from - 100 && q[0] <= to + 100); if (!T.ic.some(q => q[0] === top)) T.ic.push([top, '石牌縣界', '']); T.ic.sort((a, b) => a[0] - b[0]);
   const seen = SIGHTS.filter(q => q.s >= from && q.s <= to); seen.push({ name: '石牌縣界', s: top, side: '右', note: '台北、宜蘭縣界，九彎十八拐起點' }); seen.sort((a, b) => a.s - b.s); SIGHTS.splice(0, SIGHTS.length, ...seen);
 };
@@ -150,7 +150,7 @@ const suhua = T => {
   const list = STAGES.slice(3, 7), splits = [[106500, '東澳', '南方澳俯瞰與東澳灣', '翻過南澳嶺到南澳'], [132545, '觀音', '蘭陽到花蓮的山海之間', '舊蘇花的石牆與大濁水溪'], [159360, '清水', '和平到清水，斷崖前的隧道', '清水斷崖到太魯閣口'], [183965, '新城', '立霧溪出海口到新城', '新城到花蓮市區']];
   STAGES.length = 0; list.forEach((q, i) => { const [at, name, first, second] = splits[i], mid = spot(at); STAGES.push([q[0], mid, q[2], name, first], [mid, q[1], name, q[3], second]); });
   const km = `${Math.round((to - from) / 1000)}`;
-  Object.assign(T, { key: 'suhua.', title: 'F1 蘇花公路大賽', sub: `蘇澳到花蓮 ${km} 公里，蘇花公路、清水斷崖`, fullName: '全程 蘇澳 → 花蓮', fullKm: `${km} km`, endName: '花蓮', span: [from, to] });
+  Object.assign(T, { key: 'suhua.', title: '蘇花公路', sub: `蘇澳到花蓮 ${km} 公里，蘇花公路、清水斷崖`, fullName: '全程 蘇澳 → 花蓮', fullKm: `${km} km`, endName: '花蓮', span: [from, to] });
   T.ic = T.ic.filter(q => q[0] >= from - 100 && q[0] <= to + 100); for (const q of STAGES) if (!T.ic.some(c => Math.abs(c[0] - q[0]) < 250)) T.ic.push([q[0], q[2], '']); T.ic.sort((a, b) => a[0] - b[0]);
   const seen = SIGHTS.filter(q => q.s >= from && q.s <= to); SIGHTS.splice(0, SIGHTS.length, ...seen);
 };

@@ -1,5 +1,5 @@
 export const DATA = { json: 'ali/ali.json', bin: 'ali/ali.bin', relief: 'ali/relief_ali.bin' };
-export const META = { key: 'ali.', title: 'F1 阿里山公路大賽', sub: '番路到塔塔加 76 公里；遊戲路線，不是行車導航', fullName: '全程 番路 → 塔塔加', fullKm: '76 km', endName: '塔塔加', counties: [[0, '嘉義縣'], [63200, '南投縣']] };
+export const META = { key: 'ali.', title: '阿里山公路', sub: '番路到塔塔加 76 公里；遊戲路線，不是行車導航', fullName: '全程 番路 → 塔塔加', fullKm: '76 km', endName: '塔塔加', counties: [[0, '嘉義縣'], [63200, '南投縣']] };
 export const FILL = true;
 export const SLOPE = s => s > 71900;
 export const GORGE = [-2,-1];

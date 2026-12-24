@@ -1,5 +1,5 @@
 export const DATA = { json: 'wuling/wuling.json', bin: 'wuling/wuling.bin', relief: 'wuling/relief_wuling.bin' };
-export const META = { key: 'wuling.', title: 'F1 武嶺爬山大賽', sub: '埔里到武嶺再下大禹嶺 62 公里；遊戲路線，不是行車導航', fullName: '全程 埔里 → 大禹嶺', fullKm: '62 km', endName: '大禹嶺', counties: [[0, '南投縣'], [57800, '花蓮縣']] };
+export const META = { key: 'wuling.', title: '武嶺公路', sub: '埔里到武嶺再下大禹嶺 62 公里；遊戲路線，不是行車導航', fullName: '全程 埔里 → 大禹嶺', fullKm: '62 km', endName: '大禹嶺', counties: [[0, '南投縣'], [57800, '花蓮縣']] };
 export const FILL = true;
 export const GORGE = [-2, -1];
 export const inGorge = () => false;

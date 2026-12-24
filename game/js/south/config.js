@@ -2,7 +2,7 @@ export const FILL = true;
 export const GORGE = [1e9, 1e9];
 export const inGorge = () => false;
 export const DATA = { json: 'south/south.json', bin: 'south/south.bin', relief: 'south/relief_south.bin' };
-export const META = { key: 'south.', title: 'F1 南橫公路大賽', sub: '玉井到池上 167 公里；遊戲路線，不是行車導航；梅山口到向陽實際有管制時段與封閉日', fullName: '全程 玉井 → 池上', fullKm: '167 km', endName: '池上' };
+export const META = { key: 'south.', title: '南橫公路', sub: '玉井到池上 167 公里；遊戲路線，不是行車導航；梅山口到向陽實際有管制時段與封閉日', fullName: '全程 玉井 → 池上', fullKm: '167 km', endName: '池上' };
 export const BLURB = ['芒果之鄉出發，丘陵果園', '楠梓仙溪山路，紫色甲仙大橋在前', '翻嶺到荖濃', '荖濃溪寬河床與寶來溫泉', '高橋連發，進入布農族山村', '明隧道與窄路爬升', '穿過中之關到天池', '雲霧針葉林，直上全台最高公路隧道', '灰白崩壁下的急降', '松林髮夾彎長下坡', '利稻台地與霧鹿長隧道', '天龍吊橋與新武呂溪峽谷', '出峽谷，跨初來橋進縱谷'];
 export const REGIONS = [[0, 'c-mango', '玉井丘陵'], [5, 'c-badland', '南化惡地'], [12.3, 'c-bamboo', '楠梓仙溪'], [21.2, 'c-jiaxian', '甲仙'], [22.8, 'c-ridge', '甲仙-荖濃'], [36, 'c-laonong', '荖濃溪'], [53, 'c-taoyuan', '桃源-梅山'], [68, 'c-meishan', '梅山口-禮觀'], [86, 'c-conifer', '中之關-天池'], [100, 'c-yakou', '埡口'], [110.6, 'c-shade', '向陽'], [116, 'c-pine', '向陽-摩天'], [129, 'c-wulu', '利稻-霧鹿'], [143, 'c-xinwu', '新武呂溪'], [161, 'c-rift', '池上縱谷']];
 export const DAY = [[0, .08], [60, .18], [104, .26], [140, .42], [167.4, .6]];
