@@ -4,8 +4,10 @@
 <meta name="claude:search" content="A 3D F1-style race in open-wheel single-seaters on Taiwan's National Freeway 1, from Sanchong to Kaohsiung along real map geometry. The player races five computer rivals or drives alone, picks one of 13 stages or the full 348 km run, dodges traffic, and charges a boost battery with close passes. Low chase camera, green freeway signs, light that moves from dawn to night.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,800&family=Noto+Sans+TC:wght@500;700;900&display=swap" media="print" onload="this.media='all'">
 <style>
+#boot{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px;background:#0a2a1c;color:#f4f6f1;text-align:center}#boot[hidden]{display:none}#boot>div{width:min(420px,100%);padding:22px 24px 20px;background:#00693e;border:2px solid #f4f6f1;border-radius:8px;box-shadow:0 0 0 3px #00693e}#bootname{margin:0 0 14px;font-size:30px;font-weight:900;line-height:1.2}#boottrack{height:16px;border-radius:8px;background:#07150f;overflow:hidden}#bootfill{height:100%;background:#ffd23a;transform:scaleX(0);transform-origin:0 50%;transition:transform .2s linear;position:relative;overflow:hidden}#boottrack{position:relative}#boottrack::after{content:"";position:absolute;top:0;bottom:0;left:0;width:30%;background:linear-gradient(90deg,#fff0,#fff6,#fff0);animation:bootrun 1.2s linear infinite}@keyframes bootrun{from{transform:translateX(-100%)}to{transform:translateX(340%)}}#bootline{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-weight:700;text-align:left}#bootpct{color:#ffd23a;font-variant-numeric:tabular-nums}#bootretry{display:none;margin-top:14px;min-height:44px;padding:0 24px;border:0;border-radius:5px;background:#f4f6f1;color:#0b3a25;font:900 17px sans-serif}#boot.bad #bootretry{display:inline-block}#boot.bad #boottrack::after{display:none}
+@media(prefers-reduced-motion:reduce){#boottrack::after{display:none}}
 :root{color-scheme:dark;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--g:#00693e;--w:#f4f6f1;--r:#e4312b;--y:#ffd23a;--n:"Barlow Condensed","Noto Sans TC","PingFang TC",sans-serif}
 *{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;overflow:hidden;background:#24453a;color:var(--w);font:500 16px/1.45 "Noto Sans TC","PingFang TC",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
@@ -129,6 +131,8 @@ body:not(.phone) #radar{transform:scale(.62);transform-origin:100% 0}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head><body>
+<div id="boot"><div><h2 id="bootname">國道一號</h2><div id="boottrack"><div id="bootfill"></div></div><div id="bootline"><span id="bootword" role="status">載入路線</span><span id="bootpct">0%</span></div><button id="bootretry">重新整理</button></div></div>
+<script>{const n={east:'東部公路',nine:'九彎十八拐',suhua:'蘇花公路',central:'中橫公路',south:'南橫公路',ali:'阿里山公路',wuling:'武嶺公路'}[new URLSearchParams(location.search).get('route')];if(n)document.getElementById('bootname').textContent=n}</script>
 <canvas id="c"></canvas><div id="rush"></div><div id="wind"></div>
 <div id="hud" hidden>
   <div id="time"><b>0:00.00</b><span></span><div id="rank"></div><em id="gap"></em><ol id="board"></ol></div><div id="next" class="sign"><span></span><i></i></div><div id="sight" hidden></div>
@@ -154,5 +158,6 @@ body:not(.phone) #radar{transform:scale(.62);transform-origin:100% 0}
 </section>
 <section id="sights" hidden><div class="sign"><header><h2>沿途景點</h2><button id="sightback">返回</button></header><ul id="sightlist"></ul></div></section>
 <div id="mid" hidden><div class="sign"><h2></h2><p></p><ol id="final"></ol><button id="b1"></button><button id="b2"></button><button id="level0" hidden>傾斜回正</button><button id="b3">回選單</button><button id="fb1" hidden>給意見</button></div></div>
+<script defer src="js/load.js" onerror="document.getElementById('boot').classList.add('bad');document.getElementById('bootword').textContent='載入失敗，重新整理再試一次';document.getElementById('bootretry').onclick=()=>location.reload()"></script>
 <script type="module" src="js/main.js"></script>
 </body></html>

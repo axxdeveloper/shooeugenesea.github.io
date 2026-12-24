@@ -334,19 +334,22 @@ function begin(stage, full = false, res, tour, quick) {
   audio(); release(); startTilt(); if (X) STAGES.length && (stage = Math.min(stage, STAGES.length - 1)); G.tour = tour; G.quick = quick; Object.assign(G, { drift: makeDrift(), eng: makeEngine(), knock: 0, rev: false, rv: 0, still: 0, slip: 0, stage, full, start: tour ?? (res ? res.s : STAGES[stage][0]), t: res ? res.t : 0, v: 0, vd: 0, ax: 0, ay: 0, d: LANE * 1.5, ers: .6, shake: 0, near: 0, hits: 0, ft: 0, over: 0, rail: 0, held: 0, boost: false, mode: 'count', stun: 0 }); if (fresh) fresh = false, names(res?.n); beeped = 0; G.spent = false; wake(); G.began = performance.now(); document.activeElement?.blur(); document.body.classList.remove('board', 'bigmap'); toastT = 0; hudT = 0; lastAt = -1; passAt = -9; before.o = null; sparks.forEach(p => p.l = 0); rivals.forEach(r => Object.assign(r, { pv: 0, ax: 0, spin: 0 })); meter.start(); gov.rest(2); if (X) course.race(), X.start(stage), G.end = STAGES[full ? STAGES.length - 1 : stage][1]; else { course.set(tour ? false : store.get('rest', true)); course.race(ramps.on[stage], ramps.off[full ? 12 : stage]); T.closed = full ? ramps.off.slice(0, 12).map(r => r.s0) : null; Object.assign(G, tour ? { end: course.goal, br: null, u: 0, s: tour, d: LANE * 1.5 } : { end: course.goal, br: ramps.on[stage], u: START_U, d: ramps.on[stage].d0 + GRID_E }); course.sync(G); }
   if (tour && X) G.s = tour, G.d = T.axis(tour) + 2.1, course.sync(G); steer = 0; gear = 1; cam.fov = 58; G.c0 = tour ? G.c : full ? course.of(STAGES[0][0]) : X ? course.of(STAGES[stage][0]) : G.c; lampLights(!X && (full || STAGES[stage][1] > T.length * .9));
   if (quick) G.end = course.of(tour + quick);
-  X ? X.reset() : reset(); grid(); if (rivalsOn) for (const r of rivals) skill(r, level, !!X); Object.assign(combo_, combo()); world.reset(); course.pose(G, 0, G.d, O); const later = X && !G.manual; if (!later) world.update(G.s, O, true); $('#menu').hidden = $('#mid').hidden = true; $('#hud').hidden = false; $('#touch').classList.add('go'); cd = 4.6; $('#msg').classList.remove('on'); $('#lights small').textContent = `${STAGES[stage][2]} → ${STAGES[stage][3]}`; document.activeElement?.blur();
-  G.seaUp = 0; G.warm = 0; if (later) warmUp();
+  X ? X.reset() : reset(); grid(); if (rivalsOn) for (const r of rivals) skill(r, level, !!X); Object.assign(combo_, combo()); world.reset(); course.pose(G, 0, G.d, O); const later = !G.manual; if (!later) world.update(G.s, O, true); $('#menu').hidden = $('#mid').hidden = true; $('#hud').hidden = false; $('#touch').classList.add('go'); cd = 4.6; $('#msg').classList.remove('on'); $('#lights small').textContent = `${STAGES[stage][2]} → ${STAGES[stage][3]}`; document.activeElement?.blur();
+  G.seaUp = 0; G.warm = 0; if (later) warmUp(), window.__boot?.stage(G);
 }
 let warmJob = 0, primed = false; const pinned = new Set();
 const prime = () => { const off = [], set = (o, k, v) => { if (o[k] !== v) off.push([o, k, o[k]]), o[k] = v; }; scene.traverse(o => { if (!o.isLight) set(o, 'visible', true), set(o, 'frustumCulled', false); }); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); for (const [o, k, v] of off) o[k] = v; scene.traverse(o => { if (!o.userData.own) return; const p = renderer.properties.get(o.material).currentProgram; if (p && !pinned.has(p)) pinned.add(p), o.userData.own = false; }); };
 async function warmUp() {
   const job = G.warm = ++warmJob, paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r))), dead = () => job !== G.warm || G.mode === 'menu';
   lights(); await paint();
-  if (world.warmAt && !primed) { for (const s of world.warmAt) { if (dead()) return; world.update(s, O, true); view(0, clock); prime(); await paint(); } if (dead()) return; world.reset(); primed = true; }
-  while (!dead()) { world.update(G.s, O, false); if (world.built(G.s)) break; await paint(); }
+  if (world.warmAt && !primed) { for (const [i, s] of world.warmAt.entries()) { if (dead()) return; world.update(s, O, true); view(0, clock); prime(); window.__boot?.at(10 + 35 * (i + 1) / world.warmAt.length); await paint(); } if (dead()) return; world.reset(); primed = true; }
+  if (!world.built) world.update(G.s, O, true);
+  else while (!dead()) { world.update(G.s, O, false); if (world.built(G.s)) break; window.__boot?.creep(60); await paint(); }
+  window.__boot?.at(60); await paint();
   if (dead()) return; view(0, clock); const seen = new Set();
   scene.traverse(o => { for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap, m.normalMap, m.alphaMap]) if (t?.image && !t.isRenderTargetTexture) seen.add(t); });
-  let t0 = performance.now(); for (const t of seen) { renderer.initTexture(t); if (performance.now() - t0 > 12) { await paint(); t0 = performance.now(); } }
+  let t0 = performance.now(); for (const t of seen) { renderer.initTexture(t); if (performance.now() - t0 > 12) { window.__boot?.creep(85); await paint(); t0 = performance.now(); } }
+  window.__boot?.at(88); await paint();
   await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 3000))]);
   if (job === G.warm) G.warm = 0;
 }

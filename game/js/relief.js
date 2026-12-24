@@ -1,10 +1,12 @@
 import { hides, lid } from './landmarks.js';
 import * as THREE from 'three';
-const raw = await (await fetch('relief.bin')).blob(), buf = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
-const len = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
+// The other routes bring their own relief and never ask this one for a height, so they skip the download.
+const flat = /[?&]route=(east|nine|suhua|central|south|ali|wuling)\b/.test(location.search);
+const buf = flat ? null : await new Response((await (await fetch('relief.bin')).blob()).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+const len = flat ? 0 : new DataView(buf).getUint32(0, true), head = flat ? { c: [-165000, -24000, 450, 446, 725], f: [72, 32], t: [] } : JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
 const [CX, CZ, CC, CNX, CNZ] = head.c, [FC, N] = head.f, TS = FC * N;
 const undelta = (off, count, row) => { const a = new Int16Array(buf.slice(off, off + count * 2)); for (let i = 0; i < count; i += row) for (let j = 1; j < row; j++) a[i + j] += a[i + j - 1]; return a; };
-const coarse = undelta(4 + len, CNX * CNZ, CNX), fine = undelta(4 + len + CNX * CNZ * 2, head.t.length * N * N, N);
+const coarse = flat ? new Int16Array(CNX * CNZ) : undelta(4 + len, CNX * CNZ, CNX), fine = flat ? new Int16Array(0) : undelta(4 + len + CNX * CNZ * 2, head.t.length * N * N, N);
 export const tiles = new Map(head.t.map(([i, j], k) => [i * 4096 + j, k * N * N]));
 export const TILE = TS, CELL = FC;
 const cAt = (i, j) => coarse[Math.max(0, Math.min(CNZ - 1, j)) * CNX + Math.max(0, Math.min(CNX - 1, i))];
