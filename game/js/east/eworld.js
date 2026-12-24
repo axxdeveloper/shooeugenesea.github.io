@@ -90,7 +90,7 @@ export class EWorld {
       const wall = [];
       for (let a = s0; a < s1 - .5; a += 10) {
         const b = Math.min(s1, a + 10), m = (a + b) / 2; if (T.inTunnel(m) || T.inShed(m) || T.onBridge(m) || T.gorge(m) || C?.OWNWALL || this.seaWall?.(m, side)) continue;
-        if (ground(m, at(m, 4.6)) - Y(m) > 1.3 && (this.townAt?.(m) ?? 'farm') === 'farm') wall.push([a, b]);
+        if (!C?.SLOPE?.(m) && ground(m, at(m, 4.6)) - Y(m) > 1.3 && (this.townAt?.(m) ?? 'farm') === 'farm') wall.push([a, b]);
       }
       const runs = l => l.reduce((o, [a, b]) => { const p = o.at(-1); p && a - p[1] < .1 ? p[1] = b : o.push([a, b]); return o; }, []);
       for (const [a, b] of runs(wall)) {

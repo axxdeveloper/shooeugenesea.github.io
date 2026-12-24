@@ -1,3 +1,4 @@
+export const FILL = true;
 export const GORGE = [1e9, 1e9];
 export const inGorge = () => false;
 export const DATA = { json: 'south/south.json', bin: 'south/south.bin', relief: 'south/relief_south.bin' };

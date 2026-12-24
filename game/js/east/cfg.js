@@ -1,4 +1,5 @@
 import * as central from '../central/config.js';
 import * as south from '../south/config.js';
+import * as ali from '../ali/config.js';
 
-export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = CENTRAL ? central : SOUTH ? south : null, SUHUA = ROUTE === 'suhua';
+export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';

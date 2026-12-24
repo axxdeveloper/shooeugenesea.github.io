@@ -3,7 +3,7 @@ import { clamp, lerp, smooth, noise } from '../track.js';
 import { landMaterial } from '../relief.js';
 import { height, cAt, coarseH, tiles, CX, CZ, CC, CNX, CNZ, FC, N } from './erelief.js';
 import { F } from './etrack.js';
-import { C, CENTRAL, SOUTH, SUHUA } from './cfg.js';
+import { C, AIRED, SUHUA } from './cfg.js';
 
 export const CELL = FC, MID = FC * N, SUB = 24, COARSE = 6;
 export const key = (i, j) => (i + 8192) * 16384 + j + 8192;
@@ -126,8 +126,8 @@ export class ETerrain {
     }
     const base = h;
     h = Math.max(h, lo, tl); if (h > up) h = up;
-    if (SOUTH && am < 30 && am <= amin) h = Math.max(h, ay - .7 - Math.max(0, am - .5) * 1.35);
-    if (SOUTH && h > lid - .55) h = lid - .55;
+    if (C?.FILL && am < 30 && am <= amin) h = Math.max(h, ay - .7 - Math.max(0, am - .5) * 1.35);
+    if (C?.FILL && h > lid - .55) h = lid - .55;
     if (sink < 1e8) h = lerp(Math.min(h, sy - 90), h, smooth(45, 70, sink));
     if (amin > 40 && amin < 1e8 && sink > 45) h = lerp(h, Math.max(base, tl), smooth(40, 58, amin));
     if (near > 7 && near < 58) h += (noise(x / 9, z / 9) - .5) * Math.min(2.2, (near - 7) * .07) * (1 - smooth(40, 58, near));
@@ -197,7 +197,7 @@ export class ETerrain {
     return out.sort((a, b) => a.d - b.d);
   }
   farMesh() {
-    const central = CENTRAL || SOUTH, B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
+    const central = AIRED, B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
     const roadAt = new Map(); for (let i = 0; i < T.n; i += 20) { const k = key(Math.floor(T.x[i] / (B * CC)), Math.floor(T.z[i] / (B * CC))); (roadAt.get(k) ?? roadAt.set(k, []).get(k)).push(i); }
     const H = (i, j) => { const x = CX + i * CC, z = CZ + j * CC; let h = cAt(i, j); const a = Math.floor(x / (B * CC)), b = Math.floor(z / (B * CC)); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const k of roadAt.get(key(a + u, b + v)) ?? []) if (Math.abs(T.x[k] - x) < 700 && Math.abs(T.z[k] - z) < 700) h = Math.min(h, T.ry[k] - 30); return h; };
     for (let J = 0; J < bz; J++) for (let I = 0; I < bx; I++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) { const h = cAt(I * B + i, J * B + j); lo = Math.min(lo, h); hi = Math.max(hi, h); } let d = 9; const x = Math.floor((CX + (I + .5) * B * CC) / (B * CC)), z = Math.floor((CZ + (J + .5) * B * CC) / (B * CC)); for (let u = -12; u <= 12 && d > 1; u++) for (let v = -12; v <= 12; v++) if (roadAt.has(key(x + u, z + v))) d = Math.min(d, Math.max(Math.abs(u), Math.abs(v)) < 7 ? 1 : 2); step[J * bx + I] = hi - lo < 7 ? 4 : d === 9 ? 4 : d; }
