@@ -207,9 +207,6 @@ const bodyGeo = own => {
       for (let i = 0; i < 4; i++) car.push(cf(box(.07, .007, .1, k * (inner - .05), .2 + i * .045, z + .17, -.25)));
       car.push(cf(tube([[k * (inner - .01), .44, z], [k * (inner + .03), .34, z - .24], [k * (inner - .02), .16, z - .2]], .007, 12, 5)));
     }
-    // wheel wake deflector over the front tyre: two skins with a painted lip
-    for (const [r, flip] of [[.392, 1], [.383, -1]]) car.push(cf(new THREE.CylinderGeometry(r, r, .085, ts / 2, 1, true, Math.PI / 2 - .575, 1.15).scale(flip, flip, flip).rotateZ(Math.PI / 2 * flip).translate(k * .7, .36, FA)));
-    paint.push(solid(new THREE.TorusGeometry(.3875, .006, 5, ts / 2, 1.15).rotateZ(Math.PI / 2 - .575).rotateY(Math.PI / 2).translate(k * .743, .36, FA), SW.accent));
   }
   // cockpit: padded coaming, head rest, dash, driver
   const collar = [[-.218, .652, -.5], [-.222, .668, -.2], [-.23, .675, .1], [-.218, .685, .27], [-.145, .697, .4], [0, .702, .44], [.145, .697, .4], [.218, .685, .27], [.23, .675, .1], [.222, .668, -.2], [.218, .652, -.5]];

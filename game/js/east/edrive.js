@@ -160,10 +160,10 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     },
     aim(side) { const s = Math.min(T.length - 1, G.s + 13); return T.pos(s, lerp(side + T.axis(s) - T.axis(G.s), T.lineD(s), .45), {}); },
     slide(dt) {
-      const k = T.curve(G.s), vc = T.vturn(G.s) * 1.08, over = G.v - vc, wall = G.d <= T.lo(G.s) + .05 || G.d >= T.hi(G.s) - .05;
+      const k = T.curve(G.s), vc = T.vturn(G.s) * 1.08, over = G.v - vc, wall = G.d < T.lo(G.s) || G.d > T.hi(G.s);
       if (over > 0 && Math.abs(k) >= 1 / 160) {
-        G.v -= Math.min(over * .8, 9) * dt; G.vd -= Math.sign(k) * Math.min(over, 30) * 1.4 * dt; G.shake = Math.max(G.shake, .12);
-        if (wall && over > 4 && !(G.stun > 0 || G.weak > 0)) { G.v = Math.min(G.v * .15, 3); G.vd = (G.d < T.axis(G.s) ? 1 : -1) * 4; G.shake = 1.2; G.stun = 1.5; G.weak = 2; burst('hit', .9, .5); }
+        G.v -= Math.min(over * .15, 2) * dt; G.vd -= Math.sign(k) * Math.min(over, 20) * .6 * dt;
+        if (wall && over > 15 && Math.abs(G.vd) > 7 && !(G.stun > 0 || G.weak > 0)) { G.v = Math.min(G.v * .15, 3); G.vd = (G.d < T.axis(G.s) ? 1 : -1) * 4; G.shake = 1.2; G.stun = 1.5; G.weak = 2; burst('hit', .9, .5); }
       }
       if (G.stun > 0) { G.stun -= dt; G.v = Math.min(G.v, 9, G.pv + 5 * dt); G.vd += Math.sin(G.stun * 14) * G.stun * 7 * dt; G.shake = Math.max(G.shake, .3 * G.stun); }
       else if (G.weak > 0) { G.weak -= dt; const f = Math.max(0, G.weak) / 2; if (G.v > G.pv) G.v -= (G.v - G.pv) * .9 * f; G.vd -= (G.vd - G.pvd) * .7 * f; }
