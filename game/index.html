@@ -83,9 +83,9 @@ body.phone #touch.manual{height:164px}body.phone #touch.manual div[data-k="gas"]
 #rush::before{content:"";position:absolute;inset:-12%;background:repeating-conic-gradient(from 0deg at 50% 47%,#fff0 0 3deg,#fffa 3.35deg,#fff0 3.8deg 8.6deg);animation:rush .21s steps(3) infinite}
 #rush.on{opacity:.72;visibility:visible}#rush.lite::before{animation:none}#rush.lite.on{opacity:.45}
 @keyframes rush{to{transform:rotate(8.6deg)}}
-#nickrow{display:inline-flex;align-self:flex-start;margin-bottom:6px;text-shadow:0 1px 6px #000a;align-items:center;gap:8px;font-weight:700}#nick{font:500 16px "Noto Sans TC","PingFang TC",sans-serif;color:var(--w);background:#07150fd0;border:1px solid #fff9;border-radius:6px;padding:5px 10px;width:11.5em;min-height:36px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+#nickrow{display:inline-flex;align-self:flex-start;margin-bottom:6px;text-shadow:0 1px 6px #000a;align-items:center;gap:8px;font-weight:700}#nick{color:var(--y)}#reroll{background:#07150fd0;border:1px solid #fff9;border-radius:6px;padding:5px 12px;min-height:36px;touch-action:manipulation}
 #board span,#final span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#board li{grid-template-columns:22px 13px minmax(0,1fr) auto}#final li{grid-template-columns:24px 14px minmax(0,1fr) auto}
-body.phone #nickrow{display:flex;flex:none;font-size:14px;margin:0 3px 9px}body.phone #nick{flex:1;width:auto;max-width:16em}
+body.phone #nickrow{display:flex;flex:none;font-size:14px;margin:0 3px 9px}
 body.phone.board #board{width:206px}body.phone #board li{grid-template-columns:14px 9px minmax(0,1fr) auto}
 @media(max-height:640px){#board li{grid-template-columns:14px 10px minmax(0,1fr) auto}}
 #routes a{display:flex;flex-direction:column;line-height:1.25;min-width:0}#routes b{font-size:19px;font-weight:900}#routes small{font-size:12px;font-weight:500;opacity:.9}
@@ -144,7 +144,7 @@ body:not(.phone) #radar{transform:scale(.62);transform-origin:100% 0}
 <section id="padmap" hidden><div class="sign"><h2>搖桿設定</h2><p id="padstep"></p><button id="padcancel">取消</button></div></section>
 <section id="menu" class="panel">
   <header><nav id="routes"><a class="sign" data-r="" href="./"><b>國道一號</b><small>三重到高雄，高速車流</small></a><a class="sign" data-r="east" href="?route=east"><b>東部公路</b><small>新店到楓港，山海斷崖</small></a><a class="sign" data-r="nine" href="?route=nine"><b>九彎十八拐</b><small>坪林到礁溪，連續彎道</small></a><a class="sign" data-r="suhua" href="?route=suhua"><b>蘇花公路</b><small>蘇澳到花蓮，清水斷崖</small></a><a class="sign" data-r="central" href="?route=central"><b>中橫公路</b><small>東勢到太魯閣，峽谷高山</small></a><a class="sign" data-r="south" href="?route=south"><b>南橫公路</b><small>玉井到池上，埡口雲海</small></a></nav><h1>F1 國道一號大賽</h1><p id="sub">載入路線中</p></header>
-  <label id="nickrow">你的暱稱 <input id="nick" type="text" placeholder="你" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
+  <div id="nickrow">你的暱稱 <b id="nick"></b><button id="reroll">換一個</button></div>
   <button id="quick" class="sign"></button>
   <p id="padhint" hidden></p>
   <p id="hint" hidden>試試傾斜手機來轉彎</p>

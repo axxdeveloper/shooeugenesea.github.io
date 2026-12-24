@@ -121,7 +121,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         if (!r.ft && r.c >= G.end) r.ft = G.t + G.over;
         const ds = r.c - G.c, dd = r.d - G.d, [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_);
         if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) {
-          const kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 4 : 3); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .35, .3); if (ds < 0) r.v *= .94; }
+          const kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 4 : 3); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .35, .3, 'car'); if (ds < 0) r.v *= .94; }
         }
       }
       const o = r.car; course.pose(r, 0, r.d, P); const rel = r.c - G.c; if (Math.abs(rel) > 1500) continue;
@@ -145,7 +145,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const now = c.s - G.s, L = long(c), wd = wide(c), dd = c.d - G.d; c.hit -= dt;
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
       if (go && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
-        const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5); G.shake = kind === 'head' ? 1.2 : .5; }
+        const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
         if (c.dir < 0) c.give = 4;
       } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', `電池 +${add * 100 | 0}%`, .7); } }
     }
