@@ -164,6 +164,9 @@ const material = () => {
 const lists = new Map();
 let dirty = true;
 export const CROWD = {
+  each(f) { for (const { list } of lists.values()) f(list); },
+  touch() { dirty = true; },
+  time() { return uT.value; },
   add(key, list, owner = null) { lists.set(key, { list, owner, seen: false }); dirty = true; },
   drop(key) { if (lists.delete(key)) dirty = true; },
   get(key) { return lists.get(key)?.list ?? []; },

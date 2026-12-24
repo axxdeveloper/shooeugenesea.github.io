@@ -456,7 +456,7 @@ const bus = coach => (c, cell) => {
   return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: 1.0, y: floor + .84, zf: -6.03, zr: rz + .05 }, shadow: [3.1, 12.8] };
 };
 
-export const two = (kind, shirt, helmet, paintC) => {
+export const two = (kind, shirt, helmet, paintC, empty) => {
   const b = new Body(), bike = kind === 'bicycle', r = bike ? .34 : kind === 'motor' ? .31 : .24, z = bike ? .53 : .66, skin = '#c9956f', pants = bike ? '#17191d' : '#343b4a';
   const ball = (rx, ry, rz, x, y, zz, color, surf = MATTE) => b.geo(new THREE.SphereGeometry(1, 9, 7).scale(rx, ry, rz).translate(x, y, zz), color, surf);
   const limb = (p, q, w, color) => b.bar(p, q, w, color, MATTE);
@@ -480,6 +480,7 @@ export const two = (kind, shirt, helmet, paintC) => {
     if (kind === 'scooter') { b.box(.34, .28, .3, 0, .96, .72, '#2b2e31', MATTE); }
     hip = [0, moto ? 1.0 : .95, .22]; sh = [0, 1.44, moto ? -.04 : .1]; hand = [.27, 1.08, -.38]; foot = [.15, .38, moto ? .02 : -.18];
   }
+  if (empty) return { body: b.done(), wheels: bike ? [] : [[0, r, -z, .13], [0, r, z, .15]] };
   const mid = [0, (hip[1] + sh[1]) / 2, (hip[2] + sh[2]) / 2], lean = Math.atan2(sh[2] - hip[2], sh[1] - hip[1]);
   b.geo(new THREE.CylinderGeometry(.19, .14, Math.hypot(sh[1] - hip[1], sh[2] - hip[2]), 9).scale(1, 1, .68).rotateX(lean).translate(...mid), shirt, MATTE);
   ball(.2, .1, .12, sh[0], sh[1] - .03, sh[2], shirt); ball(.15, .1, .13, hip[0], hip[1], hip[2], pants);
@@ -569,7 +570,7 @@ function riders(scene, T, G, route, cars) {
         const key = c.kind + (c.i + (Math.random() * 3 | 0)) % 6;
         let q = made.get(key); if (!q) made.set(key, q = two(c.kind, SHIRTS[+key.slice(-1)], HELMETS[(+key.slice(-1) * 2 + c.i) % 5], BODIES[+key.slice(-1) % 5]));
         if (c.g) scene.remove(c.g);
-        c.g = new THREE.Group(); const body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true; c.g.add(body, new THREE.Mesh(q.tail, m.tail)); c.g.userData = { wheels: q.wheels, shadow: q.shadow }; scene.add(c.g);
+        c.g = new THREE.Group(); const body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true; c.g.add(body, new THREE.Mesh(q.tail, m.tail)); c.g.userData = { wheels: q.wheels, shadow: q.shadow }; scene.add(c.g); c.look = [SHIRTS[+key.slice(-1)], HELMETS[(+key.slice(-1) * 2 + c.i) % 5], BODIES[+key.slice(-1) % 5]];
         c.v = c.kind === 'bicycle' ? 3.5 + Math.random() * 2 : c.kind === 'scooter' ? 10 + Math.random() * 3 : 13 + Math.random() * 4; c.off = 0;
       }
       c.s += c.v * dt * c.dir * weather.pace * (Math.abs(T.curve?.(c.s) ?? 0) > 1 / 60 ? .8 : 1);

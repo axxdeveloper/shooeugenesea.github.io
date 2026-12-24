@@ -8,13 +8,13 @@ export const coupeDrag = car => (car.power * 1000 * .9 / car.mass / (car.top / 3
 
 export const chassis = (G, dt, o) => {
   const C = G.car, R = G.real, n = Math.max(1, Math.ceil(dt * 200)), h = dt / n, sim = o.sim, easy = (G.level ?? 1) < 2;
-  const m = C.mass, L = C.wheelbase, a = L * (1 - FRONT), b = L - a, T = C.track, high = C.size.H * .36, Iz = m * a * b * (o.sim ? .9 : .75), mu = C.mu * (sim ? 1 : 1.08) * (o.wet ?? 1) * [1.18, 1.1, 1][G.level ?? 1], Fz0 = m * GR / 4;
+  const m = C.mass, L = C.wheelbase, a = L * (1 - FRONT), b = L - a, T = C.track, high = C.size.H * .36, Iz = m * a * b * (o.sim ? .9 : .75), mu = C.mu * (sim ? 1 : 1.16) * (o.wet ?? 1) * [1.18, 1.1, 1][G.level ?? 1], Fz0 = m * GR / 4;
   if (R.gear === undefined) Object.assign(R, { gear: 1, thr: 0, shift: 0, s: 0, delta: 0, qx: 0, qy: 0, vx_: 0, vy_: 0, al: [0, 0, 0, 0], ffb: 0, odo: 0, sig: [0, 0], load: [Fz0, Fz0, Fz0, Fz0] });
   const shoved = G.v > 5 && Math.abs(G.vd) > .6 * G.v && Math.abs(Math.asin(clamp(G.vd / Math.max(G.v, 1), -1, 1)) - R.psi) > .5;
   let ud = shoved ? Math.sign(G.vd) * .3 * G.v : G.vd, us = shoved ? G.v : Math.sqrt(Math.max(0, G.v * G.v - ud * ud)), along = 0, axs = 0, ays = 0, sigF = 0, sigR = 0, use = 0, ffb = 0;
   R.pedal = clamp(R.pedal + (o.brake ? 5 : -9) * dt, 0, 1);
   const want_thr = o.gas && !o.brake ? o.thr ?? 1 : 0;
-  R.push = (R.push ?? 0) + ((sim || !o.input ? 0 : smooth(1.05, 1.45, R.sig[0]) * smooth(.2, .5, R.sig[0] - R.sig[1]) * smooth(12, 18, G.v)) - (R.push ?? 0)) * Math.min(1, dt * 7);
+  R.push = (R.push ?? 0) + ((sim || !o.input ? 0 : smooth(1.05, 1.45, R.sig[0]) * smooth(.2, .5, R.sig[0] - R.sig[1]) * smooth(6, 9, G.v)) - (R.push ?? 0)) * Math.min(1, dt * 7);
   const push = R.push;
   R.thr += clamp(want_thr * (1 - .6 * push) - R.thr, -9 * dt, (sim ? 6 : 4.5) * dt);
   R.shift = Math.max(0, R.shift - dt);
