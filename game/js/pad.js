@@ -64,7 +64,7 @@ export class Pad {
     }
     if (!at) return; document.querySelector('.pf')?.classList.remove('pf'); at.classList.add('pf'); at.focus(); at.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return at;
   }
-  back() { if ($('#fb:not([hidden])')) return $('#fbx').click(); if (this.setup) return this.close(); if (!$('#sights').hidden) return $('#sightback').click(); if (this.o.mode() === 'pause') return this.o.resume(); if (this.o.mode() === 'done') $('#b3').click(); }
+  back() { if ($('#fb:not([hidden])')) return $('#fbx').click(); if (this.setup) return this.close(); if (!$('#sights').hidden) return $('#sightback').click(); if (this.o.mode() === 'pause') return this.o.resume(); if (this.o.mode() === 'done' || this.o.mode() === 'crash') $('#b3').click(); }
   poll() {
     const now = performance.now(); if (this.noteT && now > this.noteT) $('#padnote').hidden = true, this.noteT = 0;
     let p = this.pad; if (this.index !== null && (!p || p.id !== this.id)) { this.disconnect(); p = null; }

@@ -59,15 +59,17 @@ export function slopeLift(s, dt, ahead, behind, v) {
   s.lift += (clamp((ahead - behind) / 16 * v * v, -12, 12) - s.lift) * (1 - Math.exp(-dt * 7));
   return s.lift * .009;
 }
-export function rail(G, dt, lo, hi, k) {
+export function rail(G, dt, lo, hi, k, inp = 0) {
   const side = G.d < lo ? -1 : 1, imp = Math.abs(G.vd), fresh = !G.rail, v = G.v;
   G.rail = .35; G.d = clamp(G.d, lo, hi);
+  G.scrape = inp * side < 0 ? 0 : fresh ? 0 : (G.scrape || 0) + dt;
   if (fresh) {
     const hard = imp > 11;
     G.v = hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - clamp(imp * .012, .03, .1));
     G.vd = -side * (hard ? 6 : Math.min(3, imp * .3)); G.knock = .8;
   } else G.vd *= -.25;
   G.v = Math.max(0, G.v - Math.min(.35 * G.v, 2 + .04 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 14) * .5) * dt);
+  if (G.scrape > .2 && G.v > 19) G.v = Math.max(19, G.v - (10 + (G.v - 19) * .6) * dt);
   return fresh ? imp : -1;
 }
 
@@ -76,7 +78,8 @@ export function ram(G, o, rel, dd, width, lo, hi, head) {
   const kind = Math.abs(dd) > width * .6 ? 'side' : head ? 'head' : rel > 0 ? 'rear' : 'tail';
   o.ghost = .9; o.away = away; o.touch = G.t;
   if (!fresh) return null;
-  G.knock = .8; G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 2 : 7);
+  G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return o.away = 0, kind;
+  G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 2 : 7);
   if (kind === 'side') G.v = v * .94;
   else if (kind === 'head') G.v = Math.max(v * .45, Math.min(v, 17));
   else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * .6, .08, .35)); o.v += imp * (o.heavy ? .15 : .3); }

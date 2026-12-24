@@ -21,6 +21,10 @@ export function sfx(get, G, T, course, cars) {
   const shown = c => c.on !== false && c.g.visible, heavy = c => /truck|trailer|bus/.test(c.type);
   const api = {
     log: [],
+    crash() {
+      const s = get(); if (!s) return; const now = s.ac.currentTime; quiet = now + 1.5; last = 9; lastAt = now; api.log.push('crash');
+      note(s.ac, s.bus, now, 'sine', 95, 32, .2, .008, .7); hush(s.ac, s.bus, now, 'lowpass', 900, .6, .16, .006, .45); hush(s.ac, s.bus, now + .09, 'bandpass', 2200, 1, .045, .01, .5); note(s.ac, s.bus, now + .02, 'triangle', 410, 370, .028, .004, .3); hush(s.ac, s.bus, now + .3, 'bandpass', 1300, 1.4, .06, .08, .9);
+    },
     hit(v, k = 'car') {
       const s = get(); if (!s) return; const now = s.ac.currentTime, held = now < quiet; quiet = now + .9; if (held && !(v > last * 1.5 && now - lastAt >= .3)) return;
       last = v; lastAt = now; CRASH[k](s.ac, s.bus, now, k === 'rail' || k === 'cone' ? 1 : Math.min(1, v / .9)); api.log.push(k);

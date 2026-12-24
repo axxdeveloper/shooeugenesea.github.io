@@ -15,6 +15,8 @@ export class Ramp extends Branch {
     if (on) this.s0 = this.s1 - this.L; else this.s1 = this.s0 + this.L;
     this.d0 = this.d1 = on ? this.d[n - 1] : this.d[0];
     this.raw = q; this.junc = q.junc * this.L / q.L;
+    if (on) for (let i = n - 1; i >= 0; i--) { const m = T.width(this.s[i]) + 1.4, d = this.d[i]; if (d - m > 8 || d < -5) break; const to = (d + m + Math.hypot(d - m, 2)) / 2; this.x[i] += Math.cos(this.h[i]) * (to - d); this.z[i] += Math.sin(this.h[i]) * (to - d); this.d[i] = to; }
+    if (on) this.d0 = this.d1 = this.d[n - 1];
     const st = this.step, u = i => i * st, order = Array.from({ length: n }, (_, k) => on ? n - 1 - k : k), main = new Array(n).fill(false);
     for (const i of order) { if (this.d[i] - T.width(this.s[i]) < 12 && this.d[i] > -5) main[i] = true; else break; }
     const gy = this.s.map((s, i) => T.ground(s, this.d[i]) + .3), iA = order.find(i => !main[i]) ?? order[0], iJ = clamp(Math.round(this.junc / st), 0, n - 1), yA = this.y[iA], yJ = gy[iJ];

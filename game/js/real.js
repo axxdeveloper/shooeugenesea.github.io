@@ -36,7 +36,7 @@ export const drive = (G, dt, o) => {
     let lf = 1, lr = 1.09;
     if (drive) lr *= Math.max(.66, Math.sqrt(Math.max(0, 1 - (drive / (grip * bite * .72)) ** 2 * turning)));
     else if (stop) lr *= Math.sqrt(1 - Math.min(.36, (stop / (grip * bite) * .62) ** 2 * turning));
-    const loose = smooth(1 / 1800, 1 / 600, Math.abs(o.k)), wash = o.drift + Math.max(0, .42 - o.drift) * smooth(1 / 4000, 1 / 1500, Math.abs(o.k)), need = Math.max(.12, .35 * Math.tanh(Math.abs(o.k) * V * V / 14)), into = Math.max(0, o.input * Math.sign(o.k)), help = smooth(0, 1, clamp(into / need, 0, 1)), follow = 1 - loose * (1 - help) * .45, hold = 1 - Math.min(1, loose * 2) * (1 - Math.max(help, Math.min(1, Math.abs(o.input) * 3)));
+    const loose = smooth(1 / 1800, 1 / 600, Math.abs(o.k)), wash = o.drift + Math.max(0, .42 - o.drift) * smooth(1 / 4000, 1 / 1500, Math.abs(o.k)) * (o.hands ?? 1), need = Math.max(.12, .35 * Math.tanh(Math.abs(o.k) * V * V / 14)), into = Math.max(0, o.input * Math.sign(o.k)), help = smooth(0, 1, clamp(into / need, 0, 1)), follow = 1 - loose * (1 - help) * .45, hold = 1 - Math.min(1, loose * 2) * (1 - Math.max(help, Math.min(1, Math.abs(o.input) * 3)));
     const own = o.input - Math.sign(o.k) * Math.min(into, need) * loose;
     const want = clamp(own * Math.min(V * o.auth, 7 - V * .015) - o.k * V * V * wash * .83 * (1 - Math.abs(o.input)) * (1 - loose), -V * .22, V * .22);
     const aim = Math.asin(clamp(want / Math.max(V, 8), -.22, .22)), top = 1.2 * grip / Math.max(V, 8);

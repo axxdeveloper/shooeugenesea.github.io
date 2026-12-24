@@ -12,6 +12,7 @@ export function stats(G, info) {
     requestAnimationFrame(watch);
     if (G.began !== began) { quit(); began = G.began; run = info(); send('race_start'); }
     if (run && G.mode === 'done') { const me = G.final?.find(q => q.me); send('race_finish', { race_time: Math.round(G.ft * 10) / 10, ...me && { race_rank: me.i } }); run = null; }
+    else if (run && G.mode === 'crash') { try { gtag('event', 'crash', { route: run.route, cause: G.crashFx.info?.cause }); } catch {} run = null; }
     else if (G.mode === 'menu') quit();
   };
   requestAnimationFrame(watch); addEventListener('pagehide', quit);
