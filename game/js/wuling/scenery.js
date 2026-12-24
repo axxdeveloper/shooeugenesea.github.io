@@ -1,3 +1,4 @@
+import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
@@ -279,7 +280,7 @@ export default function (world) {
   }
 
   let last = 0;
-  const mistC = new THREE.Color('#d3d9dc');
+  const mistC = new THREE.Color('#d3d9dc'), tone = new THREE.Color();
   let mist = 0;
   world.layers.push({
     build,
@@ -289,7 +290,7 @@ export default function (world) {
       air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? sea : -1e6; air.uAmount.value = amount * .5;
       air.uHaze.value = .24 + .3 * smooth(46, 52, k); air.uLake.value = -1e6; air.uCrag.value = .7 * smooth(43, 50, k) * (1 - smooth(59, 61, k));
       let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = lerp(a[1], b[1], t); st.scene.fog.far = lerp(a[2], b[2], t);
-      mist = .75 * smooth(36, 40, k) * (1 - smooth(47, 50, k)); st.scene.onBeforeRender = () => { if (mist > 0) st.scene.fog.color.lerp(mistC, mist); };
+      mist = .75 * smooth(36, 40, k) * (1 - smooth(47, 50, k)); st.scene.onBeforeRender = () => { if (mist > 0) st.scene.fog.color.lerp(tone.copy(mistC).multiplyScalar(1 - .93 * THREE.MathUtils.smoothstep(dark_.value, .4, 1)), mist); };
       for (const l of lods) { if (!l.group.parent) { lods.delete(l); continue; } const d = l.s - st.s, close = d < 340 && d > -220; for (const m of l.near) if (m) m.visible = close; if (l.far) l.far.visible = !close; }
       if (st.G?.mode === 'race' && last < SUMMIT - 80 && st.s >= SUMMIT - 80 && st.s - last < 200) st.G.say?.('武嶺 3275 公尺', '台灣公路最高點', 3.5);
       last = st.s;

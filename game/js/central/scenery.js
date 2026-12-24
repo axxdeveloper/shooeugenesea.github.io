@@ -1,3 +1,4 @@
+import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { M } from '../world.js';
@@ -43,6 +44,7 @@ export default function (world) {
   const textured = (map, extra) => new THREE.MeshStandardMaterial({ map, roughness: .92, side: THREE.DoubleSide, ...extra });
   const wallM = textured(anchored()), ivyM = textured(masonry()), screeM = textured(rubble(), { flatShading: true }), shedM = textured(corrugated('#a8352a'), { roughness: .6, metalness: .25 }), tinM = textured(corrugated('#8c9296'), { roughness: .55, metalness: .3 });
   const fallM = new THREE.MeshBasicMaterial({ map: falls(), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#f4fbff' });
+  fallM.onBeforeRender = () => fallM.color.set('#f4fbff').multiplyScalar(1 - .85 * THREE.MathUtils.smoothstep(dark_.value, .4, 1));
   const facades = [['#d9d2c2', '#9c3b2e'], ['#c9b08c', '#6d4a32'], ['#e8e6de', '#2f6f6a'], ['#b7564a', '#e6d9bd']].map(([a, b]) => textured(facade(a, b)));
   const headGeo = new THREE.BoxGeometry(1, 1, 1), headM = new THREE.MeshStandardMaterial({ color: '#8e8c82', roughness: .9 });
   const soil = new THREE.MeshStandardMaterial({ color: '#66653f', roughness: 1, side: THREE.DoubleSide });

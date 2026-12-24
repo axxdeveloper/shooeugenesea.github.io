@@ -4,6 +4,8 @@ const col = new THREE.Color(), WHITE = [.004, .996], PAINT = 0, GLASS = 1, MATTE
 const DARK = '#141518', TRIM = '#23262a', SEAM = '#202226', PANE = '#8b959c', SIDE = '#737d85', STEEL = '#a9b0b5', AMBER = '#c9731a';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let LOW = false;
+const SKY = [[0, '#0f171f'], [.45, '#1f2e3b'], [.74, '#6f8ea8'], [1, '#41556a']];
+const skyAt = u => { let i = 0; while (i < SKY.length - 2 && u > SKY[i + 1][0]) i++; const [a, p] = SKY[i], [b, q] = SKY[i + 1]; return '#' + new THREE.Color(p).lerp(new THREE.Color(q), Math.max(0, Math.min(1, (u - a) / (b - a)))).getHexString(); };
 
 class Body {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.k = []; }
@@ -12,7 +14,12 @@ class Body {
     const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
     for (const q of [a, b, c]) this.push(q, [n[0] / l, n[1] / l, n[2] / l], color, surf);
   }
-  quad(a, b, c, d, color, surf = PAINT) { this.tri(a, b, c, color, surf); this.tri(a, c, d, color, surf); }
+  quad(a, b, c, d, color, surf = PAINT) {
+    if (surf !== GLASS || color !== PANE && color !== SIDE || LOW) { this.tri(a, b, c, color, surf); this.tri(a, c, d, color, surf); return; }
+    if (a[1] > d[1]) [a, b, c, d] = [d, c, b, a];
+    const at = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u), shadeTri = (p, u) => { const before = this.c.length; this.tri(...p, color, surf); u.forEach((w, i) => { col.set(skyAt(w)); this.c.splice(before + i * 3, 3, col.r, col.g, col.b); }); };
+    for (const [u, v] of [[0, .45], [.45, .74], [.74, 1]]) { const p = at(a, d, u), q = at(b, c, u), r = at(b, c, v), s = at(a, d, v); shadeTri([p, q, r], [u, u, v]); shadeTri([p, r, s], [u, v, v]); }
+  }
   plate(z, y, w, dir, cell) {
     const h = w * .46, x = w / 2 * dir, u0 = (cell % 4) * .25 + .01, v0 = 1 - (cell >> 2) * .25 - .25 + .06, u1 = u0 + .23, v1 = v0 + .12, n = [0, 0, dir];
     const a = [[-x, y - h / 2, z], [u0, v0]], b = [[x, y - h / 2, z], [u1, v0]], c = [[x, y + h / 2, z], [u1, v1]], d = [[-x, y + h / 2, z], [u0, v1]];
@@ -81,12 +88,13 @@ const blot = (b, X, y, z, rz, ry, color, R) => { if (LOW) return; const k = Math
 const dirt = (b, x, y0, z0, z1, seed, n) => { let h = seed * 577 + 31; const R = () => (h = (h * 75 + 74) % 65537) / 65537; for (let i = 0; i < n; i++) blot(b, (i % 2 ? 1 : -1) * (x + R() * .002), y0 + .05, z0 + R() * (z1 - z0), .12 + R() * .3, .04 + R() * .08, ['#8b8272', '#80776a', '#968d7c'][i % 3], R); };
 const mirrors = (b, hw, y, z, c) => { if (LOW) return; for (const k of [-1, 1]) { b.bar([k * (hw - .1), y - .05, z], [k * (hw + .08), y, z], .05, TRIM, MATTE); b.geo(new THREE.SphereGeometry(1, 9, 6).scale(.11, .075, .085).translate(k * (hw + .13), y + .02, z), c); b.box(.15, .09, .012, k * (hw + .13), y + .02, z + .08, '#93a7b8', GLASS); } };
 const lampPair = (l, x, y, z, w, h, dir, slant = 0) => {
-  for (const k of [-1, 1]) {
-    const q = [[k * (x - w / 2), y - h / 2, z], [k * (x + w / 2), y - h / 2 + slant, z - dir * .02], [k * (x + w / 2), y + h / 2 + slant, z - dir * .02], [k * (x - w / 2), y + h / 2, z]];
-    l.quad(...k * dir > 0 ? q : q.reverse(), '#ffffff');
+  const parts = LOW ? [[0, 1, 0, 1, '#ffffff']] : dir > 0 ? [[0, 1, .02, .3, '#9a9a9a'], [0, 1, .38, .66, '#ffffff'], [0, 1, .74, .98, '#c4c4c4']] : [[.1, .46, .2, .8, '#ffffff'], [.56, .9, .2, .8, '#ffffff']];
+  for (const k of [-1, 1]) for (const [u0, u1, v0, v1, g] of parts) {
+    const at = (u, v) => [k * (x - w / 2 + w * u), y - h / 2 + h * v + slant * u, z - dir * .02 * u], q = [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+    l.quad(...k * dir > 0 ? q : q.reverse(), g);
   }
 };
-const housing = (b, x, y, z, w, h, dir, color = DARK) => { for (const k of [-1, 1]) b.box(w + .035, h + .035, .03, k * x, y, z - dir * .022, color, MATTE); };
+const housing = (b, x, y, z, w, h, dir) => { const color = '#161c23'; for (const k of [-1, 1]) b.box(w + .035, h + .035, .03, k * x, y, z - dir * .022, color, MATTE); };
 
 const smooth = (keys, z, i) => {
   let n = 0; while (n < keys.length - 2 && z > keys[n + 1][0]) n++;
@@ -95,6 +103,7 @@ const smooth = (keys, z, i) => {
   const m0 = slope(n) * h, m1 = slope(n + 1) * h, u2 = u * u, u3 = u2 * u;
   return (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[i] + (u3 - u2) * m1;
 };
+const TAIL = [[.04, .3, '#9a9a9a'], [.38, .66, '#ffffff'], [.74, .9, '#c4c4c4']];
 const within = (z, r) => r && z > r[0] && z < r[1];
 const shade = (c, k, dirty = 0) => { const q = new THREE.Color(c).multiplyScalar(k); if (dirty) q.lerp(new THREE.Color('#6e6558'), dirty); return '#' + q.getHexString(); };
 const shell = (b, t, f, c, d) => {
@@ -127,7 +136,8 @@ const shell = (b, t, f, c, d) => {
     e.subVectors(C, A); g.subVectors(D, B); e.cross(g); for (const v of [norm[i][j], norm[i][k], norm[i + 1][k], norm[i + 1][j]]) v.add(e);
   }
   for (const row of norm) for (const v of row) v.normalize();
-  const glassAt = (y, q) => shade('#3d5266', .5 + .8 * clamp((y - q.belt) / Math.max(.2, q.top - q.belt), 0, 1));
+  const peak = Math.max(.3, ...S.map(q => q.top - q.belt));
+  const glassAt = (y, q) => skyAt(q.top - q.belt < .001 ? 0 : clamp((y - q.belt) / Math.max(.2, q.top - q.belt), 0, 1));
   const paintAt = (y, q) => { const u = clamp((y - q.yb) / Math.max(.2, q.belt - q.yb), 0, 1); return shade(c, .7 + .3 * Math.min(1, u * 1.6), LOW ? 0 : Math.max(0, .34 - u) * .9); };
   for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
     const k = (j + 1) % m, p = S[i], q = S[i + 1], z = (p.z + q.z) / 2, under = j === m - 1, seg = under ? -1 : jOf(j), h = (p.top + q.top - p.belt - q.belt) / 2;
@@ -136,8 +146,9 @@ const shell = (b, t, f, c, d) => {
     else if ((seg === 6 || seg === 7) && h > .12 && within(z, d.side)) kind = (d.pillars ?? []).some(v => Math.abs(z - v) < .046) ? 'pillar' : 'glass';
     else if (seg >= (d.screenFrom ?? 9) && within(z, d.screen) || seg >= 8 && !LOW && within(z, d.back) && seg >= 9 || LOW && seg >= 8 && (within(z, d.screen) || within(z, d.back))) kind = 'glass';
     else if (seg >= 1 && seg <= 5 && (d.gaps ?? []).some(v => Math.abs(z - v) < .008)) kind = 'gap';
+    const tall = (d.screen || d.back) && seg >= 8;
     const put = (a, v) => {
-      const y = rings[a][v].y, col = kind === 'glass' ? glassAt(y, S[a]) : kind === 'trim' ? '#17191c' : kind === 'pillar' ? '#0f1215' : kind === 'gap' ? shade(c, .28) : paintAt(y, S[a]);
+      const y = rings[a][v].y, col = kind === 'glass' ? tall ? skyAt(clamp((S[a].top - S[a].belt) / peak, 0, 1)) : glassAt(y, S[a]) : kind === 'trim' ? '#17191c' : kind === 'pillar' ? '#0f1215' : kind === 'gap' ? shade(c, .28) : paintAt(y, S[a]);
       b.push(rings[a][v].toArray(), norm[a][v].toArray(), col, kind === 'glass' || kind === 'pillar' ? GLASS : kind === 'trim' ? MATTE : PAINT);
     };
     put(i, j); put(i, k); put(i + 1, k); put(i, j); put(i + 1, k); put(i + 1, j);
@@ -145,8 +156,8 @@ const shell = (b, t, f, c, d) => {
     if (!LOW && (front || rear) && seg === 3) {
       const o = (a, v, lift) => rings[a][v].clone().addScaledVector(norm[a][v], lift).toArray(), up = j < n - 1 ? k : j, low = up === k ? j : k;
       const mix = (a, u, lift) => { const p = o(a, low, lift), q = o(a, up, lift); return p.map((v, i) => v + (q[i] - v) * u); };
-      if (front) { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#2a3540', GLASS); f.quad(mix(i, .42, .012), mix(i, .88, .012), mix(i + 1, .88, .012), mix(i + 1, .42, .012), '#ffffff'); }
-      else { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#4a100d', GLASS); t.quad(mix(i, 0, .011), mix(i, .7, .011), mix(i + 1, .7, .011), mix(i + 1, 0, .011), '#ffffff'); }
+      if (front) { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#1a222b', GLASS); if (z < zf + .16) f.quad(mix(i, .34, .012), mix(i, .72, .012), mix(i + 1, .72, .012), mix(i + 1, .34, .012), '#ffffff'); }
+      else { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#3a0d0b', GLASS); for (const [u, v, g] of TAIL) t.quad(mix(i, u, .011), mix(i, v, .011), mix(i + 1, v, .011), mix(i + 1, u, .011), g); }
     }
   }
   const F = LOW ? [1, -1] : [1, .8, .58, .36, 0, -.36, -.58, -.8, -1], caps = [];
@@ -163,11 +174,12 @@ const shell = (b, t, f, c, d) => {
         const outer = Math.min(Math.abs(u), Math.abs(v)) >= .57, lamp = dir < 0 ? d.frontLamp : t && d.rearLamp;
         if (lamp && !LOW && outer && seg === 3) {
           const out = (p, lift) => [p[0], p[1], p[2] + dir * lift];
-          if (dir > 0) { const y0 = half[j][1], h = half[j + 1][1] - y0; b.quad(...quad.map(p => out(p, .006)), '#4a100d', GLASS); t.quad(...quad.map(p => out([p[0], y0 + h * (p[1] > y0 + h / 2 ? .7 : 0), p[2]], .012)), '#ffffff'); }
+          const y0 = half[j][1], h = half[j + 1][1] - y0, tall = p => p[1] > y0 + h / 2;
+          if (dir > 0) { b.quad(...quad.map(p => out(p, .006)), '#3a0d0b', GLASS); for (const [u, v, g] of TAIL) t.quad(...quad.map(p => out([p[0], y0 + h * (tall(p) ? v : u), p[2]], .012)), g); }
           else {
-            b.quad(...quad.map(p => out(p, .006)), '#2a3540', GLASS);
-            const y0 = half[j][1], h = half[j + 1][1] - y0;
-            f.quad(...quad.map(p => out([p[0], y0 + h * (p[1] > y0 + h / 2 ? .88 : .42), p[2]], .012)), '#ffffff');
+            b.quad(...quad.map(p => out(p, .006)), '#1a222b', GLASS);
+            const xs = quad.map(p => p[0]), x0 = Math.min(...xs), w = Math.max(...xs) - x0, mid = x0 + w / 2;
+            f.quad(...quad.map(p => out([mid + (p[0] - mid) * .66, y0 + h * (tall(p) ? .8 : .24), p[2]], .013)), '#ffffff');
           }
         }
       }
@@ -255,7 +267,7 @@ const pickup = (c, cell) => {
   b.box(1.62, .09, .08, 0, .66, 2.14, DARK, MATTE);
   b.plate(2.19, .66, .34, 1, cell); b.plate(fz - .085, .5, .34, -1, cell);
   housing(b, .67, .66, 2.19, .22, .12, 1); lampPair(t, .67, .66, 2.192, .22, .12, 1);
-  housing(b, .55, .83, fz - .012, .24, .14, -1, '#2c3136'); lampPair(f, .55, .83, fz - .03, .22, .12, -1);
+  housing(b, .55, .83, fz - .012, .24, .14, -1); lampPair(f, .55, .83, fz - .03, .22, .12, -1);
   return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: .76, y: .82, zf: fz - .04, zr: 2.21 }, shadow: [2.05, 5] };
 };
 
@@ -285,7 +297,7 @@ const cab = (b, f, c, z0, z1, hw, top, floor, cell) => {
   b.loft([[z0 - .05, hw * .9, top - .2, top - .13, .03], [z0 + .25, hw * .96, top - .17, top - .06, .04]], '#24272a', MATTE);
   dirt(b, hw + .004, floor + .02, z0 + .2, z1 - .2, cell + 3, 12);
   b.plate(fz - .12, floor - .02, .46, -1, cell);
-  for (const k of [-1, 1]) b.box(.44, .23, .02, k * hw * .68, floor + .04, fz - .11, STEEL, CHROME);
+  for (const k of [-1, 1]) b.box(.44, .23, .02, k * hw * .68, floor + .04, fz - .11, '#161c23', GLASS);
   lampPair(f, hw * .68, floor + .04, fz - .15, .36, .16, -1);
 };
 const rust = (b, x, y0, y1, z0, z1, seed, n) => {
@@ -394,8 +406,9 @@ const bus = coach => (c, cell) => {
   const b = new Body(), t = new Body(), f = new Body(), hw = 1.22, floor = coach ? .48 : .38, top = coach ? 3.42 : 3.14, w0 = coach ? 1.9 : 1.38, w1 = coach ? 2.98 : 2.6, roofC = '#e9e7e0';
   const wheels = [...wheelSet([-3.9], 1.04, .5, .34), ...wheelSet(coach ? [2.9, 4.05] : [3.5], .96, .5, .56)];
   const base = coach ? c : c;
-  b.loft([[-5.98, hw * .92, floor + .1, w1 - .1, .22], [-5.82, hw, floor, w1 + .1, .24], [5.82, hw, floor, w1 + .1, .2], [5.96, hw * .95, floor + .08, w1, .18]], base);
-  b.loft([[-5.9, hw * .9, w1, top - .22, .2], [-5.6, hw * .985, w1, top, .26], [5.6, hw * .985, w1, top, .26], [5.9, hw * .92, w1, top - .14, .2]], coach ? roofC : c);
+  const round = (rows, z0, z1) => [[z0, .83, 0], [z0 + .08, .925, 0], [z0 + .2, .975, 1], [z0 + .38, 1, 1], [z1 - .38, 1, 1], [z1 - .2, .975, 1], [z1 - .08, .925, 0], [z1, .84, 0]].filter((r, i) => !LOW || [0, 3, 4, 7].includes(i)).map(([z, k, full]) => [z, hw * k, ...rows(full)]);
+  b.loft(round(full => [floor + (full ? 0 : .08), w1 + (full ? .1 : 0), .24], -5.99, 5.97), base);
+  b.loft(round(full => [w1, top - (full ? 0 : .16), full ? .3 : .24], -5.93, 5.93).map(([z, w, ...q]) => [z, w * .985, ...q]), coach ? roofC : c);
   b.box(1.9, .24, coach ? 4.2 : 6, 0, top + .1, 1.2, '#d0d2ce', MATTE);
   for (const k of [-1, 1]) {
     const x = k * (hw + .012), band = (za, zb, ya, yb, color, surf) => { const q = [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]]; b.quad(...k < 0 ? q : q.slice().reverse(), color, surf); };
@@ -409,17 +422,17 @@ const bus = coach => (c, cell) => {
   for (const z of [-4.95, coach ? -4.95 : -.2]) for (const dz of [-.45, 0, .45]) b.bar([hw + .016, floor + .1, z + dz], [hw + .016, w1 - .05, z + dz], .03, dz ? DARK : SEAM, MATTE);
   arches(b, wheels, hw);
   const fz = -6.045;
-  b.quad([1.08, coach ? 1.35 : 1.22, fz], [-1.08, coach ? 1.35 : 1.22, fz], [-1.04, w1 - .08, fz + .045], [1.04, w1 - .08, fz + .045], PANE, GLASS);
+  b.quad([.99, coach ? 1.35 : 1.22, fz], [-.99, coach ? 1.35 : 1.22, fz], [-.95, w1 - .08, fz + .045], [.95, w1 - .08, fz + .045], PANE, GLASS);
   driver(b, [coach ? 1.35 : 1.22, fz], [w1 - .08, fz + .045], -.62, true);
   b.box(.04, w1 - 1.4, .02, 0, (w1 + 1.3) / 2, fz + .02, TRIM, MATTE);
   b.box(1.5, .24, .04, 0, w1 + .12, -5.93, DARK, MATTE); b.box(1.1, .07, .02, 0, w1 + .12, -5.955, '#e8a02a', MATTE);
-  b.box(2.3, .34, .12, 0, floor + .14, -5.94, TRIM, MATTE);
+  b.loft([[-6.03, .92, floor - .02, floor + .3, .1], [-5.9, 1.12, floor - .04, floor + .32, .1], [-5.66, 1.23, floor - .04, floor + .3, .1]], TRIM, MATTE);
   b.plate(-6.012, floor + .18, .46, -1, cell);
-  lampPair(f, .8, floor + .52, -6.07, .5, .22, -1, .04);
-  housing(b, .8, floor + .52, -6.045, .52, .24, -1, '#8d949a');
+  lampPair(f, .72, floor + .52, -6.07, .46, .22, -1, .04);
+  housing(b, .72, floor + .52, -6.045, .48, .24, -1);
   b.box(.9, .2, .03, 0, floor + .52, -6.0, DARK, MATTE); for (let i = 0; i < 3; i++) b.box(.86, .014, .02, 0, floor + .46 + i * .06, -6.02, STEEL, CHROME);
-  b.box(2.3, .05, .02, 0, (coach ? 1.3 : 1.17), -6.04, STEEL, CHROME);
-  for (const k of [-1, 1]) { b.bar([k * .1, (coach ? 1.4 : 1.27), -6.07], [k * .85, (coach ? 1.7 : 1.55), -6.06], .025, DARK, MATTE); b.box(.12, .1, .02, k * 1.08, floor + .14, -6.012, AMBER, GLASS); }
+  b.box(1.96, .05, .02, 0, (coach ? 1.3 : 1.17), -6.04, STEEL, CHROME);
+  for (const k of [-1, 1]) { b.bar([k * .1, (coach ? 1.4 : 1.27), -6.07], [k * .85, (coach ? 1.7 : 1.55), -6.06], .025, DARK, MATTE); b.box(.12, .1, .02, k * .84, floor + .14, -6.035, AMBER, GLASS); }
   const rz = 5.975;
   b.box(1.96, .56, .03, 0, w1 - .42, rz, DARK, MATTE);
   b.quad([-.92, w1 - .66, rz + .02], [.92, w1 - .66, rz + .02], [.9, w1 - .18, rz + .02], [-.9, w1 - .18, rz + .02], PANE, GLASS);
@@ -430,13 +443,13 @@ const bus = coach => (c, cell) => {
   for (let i = 0; i < 8; i++) b.box(1.36, .028, .03, 0, floor + .6 + i * .075, rz + .026, '#6d7277', CHROME);
   b.bar([0, floor + .5, rz + .034], [0, floor + 1.22, rz + .034], .02, SEAM, MATTE);
   for (const k of [-1, 1]) {
-    b.box(.22, .8, .04, k * 1.0, floor + .84, rz + .008, DARK, MATTE);
-    b.box(.14, .2, .012, k * 1.0, floor + .84, rz + .034, AMBER, GLASS);
-    b.box(.14, .14, .012, k * 1.0, floor + .55, rz + .034, '#e8ecef', GLASS);
+    b.box(.22, .8, .04, k * .88, floor + .84, rz + .008, DARK, MATTE);
+    b.box(.14, .2, .012, k * .88, floor + .84, rz + .034, AMBER, GLASS);
+    b.box(.14, .14, .012, k * .88, floor + .55, rz + .034, '#e8ecef', GLASS);
     b.box(.14, .05, .02, k * .7, top - .3, rz - .02, '#c8261c', MATTE);
   }
-  lampPair(t, 1.0, floor + 1.09, rz + .034, .16, .24, 1);
-  b.box(2.36, .32, .12, 0, floor + .14, rz - .02, TRIM, MATTE);
+  lampPair(t, .88, floor + 1.09, rz + .034, .16, .24, 1);
+  b.loft([[5.66, 1.23, floor - .04, floor + .3, .1], [5.9, 1.12, floor - .04, floor + .32, .1], [6.03, .92, floor - .02, floor + .3, .1]], TRIM, MATTE);
   b.plate(rz + .046, floor + .18, .46, 1, cell);
   b.tube(.075, .075, .2, -.8, floor - .02, rz - .1, '#3a3d40', CHROME, 8, Math.PI / 2);
   return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: 1.0, y: floor + .84, zf: -6.03, zr: rz + .05 }, shadow: [3.1, 12.8] };
@@ -516,10 +529,10 @@ export const materials = () => shared ??= (() => {
   return {
     fine: patch(new THREE.MeshPhysicalMaterial({ ...base, clearcoat: .7, clearcoatRoughness: .08 }), 1),
     plain: patch(new THREE.MeshStandardMaterial(base), 0),
-    tail: new THREE.MeshBasicMaterial({ color: '#8e140f', side: THREE.DoubleSide }),
-    brake: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, .12, .08), side: THREE.DoubleSide }),
-    head: new THREE.MeshBasicMaterial({ color: '#e6eff6', side: THREE.DoubleSide }),
-    lit: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 1.9), side: THREE.DoubleSide }),
+    tail: new THREE.MeshBasicMaterial({ color: '#b01812', vertexColors: true, side: THREE.DoubleSide }),
+    brake: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, .14, .09), vertexColors: true, side: THREE.DoubleSide }),
+    head: new THREE.MeshBasicMaterial({ color: '#e6eff6', vertexColors: true, side: THREE.DoubleSide }),
+    lit: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 1.9), vertexColors: true, side: THREE.DoubleSide }),
   };
 })();
 
@@ -543,9 +556,10 @@ const blobTex = () => {
 
 const MAX = 640, M = new THREE.Matrix4(), L = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
 const SHIRTS = ['#c25a44', '#2f5f8a', '#d9a62c', '#48705a', '#33353b', '#e3e1da'], HELMETS = ['#e8e8e4', '#1b1d21', '#c0392b', '#2b5ea8', '#e0a526'], BODIES = ['#e4e5e2', '#22252a', '#b4352c', '#3a78b0', '#8a8f94'];
-function riders(scene, T, G, route) {
+function riders(scene, T, G, route, cars) {
   const kinds = ['central', 'wuling'].includes(route) ? ['motor', 'scooter', 'bicycle', 'bicycle', 'motor', 'bicycle'] : ['scooter', 'scooter', 'motor', 'scooter', 'motor', 'scooter'];
   const made = new Map(), P = {}, list = route && T.width ? kinds.map((kind, i) => ({ kind, i, s: -1e9, v: 0, d: 0, off: 0, dir: i % 3 === 2 ? -1 : 1, g: null })) : [];
+  G.riders = list;
   return (dt, O, m, out) => {
     for (const c of list) {
       const rel = c.s - G.s;
@@ -568,6 +582,13 @@ function riders(scene, T, G, route) {
         const near = Math.abs(edge - o.d); if (near < 2.6) fear = Math.max(fear, 1), off = Math.max(off, .28);
         if (e < 5 && Math.abs(edge + c.dir * off - o.d) < 1.35) off = Math.max(off, (o.d - edge) * c.dir + 1.4);
       }
+      for (const o of cars) {
+        if (o.on === false || !o.g.visible) continue;
+        const half = (o.L || 4.6) / 2 + 1.4, e = (c.s - o.s) * c.dir, need = (o.d - edge) * c.dir + (o.W || 1.9) / 2 + .42;
+        if (e > -half && e < half + 14 && need > off && need < 2.6) off = need, fear = 1;
+      }
+      const bar = T.barrier?.(c.s, c.dir), room = bar ? Math.max(0, bar.e - bar.pad) : 0;
+      off = Math.min(off, room + 1);
       c.off += (off - c.off) * Math.min(1, dt * (off > c.off ? 9 : 1.5));
       c.d = edge + c.dir * c.off;
       T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z);
@@ -579,7 +600,7 @@ function riders(scene, T, G, route) {
 }
 
 export function fleet(scene, cars, T, G, route) {
-  const two2 = riders(scene, T, G, route), extra = [];
+  const two2 = riders(scene, T, G, route, cars), extra = [];
   const m = materials(), wheels = new THREE.InstancedMesh(wheelGeo(), m.plain, MAX), shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex(), color: '#000', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 80);
   for (const q of [wheels, shadows]) { q.frustumCulled = false; q.count = 0; scene.add(q); }
   wheels.receiveShadow = true; shadows.renderOrder = 1;

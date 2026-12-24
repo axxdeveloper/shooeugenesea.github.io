@@ -1,3 +1,4 @@
+import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { M } from '../world.js';
@@ -197,6 +198,7 @@ export default function (world) {
     for (let i = 0; i < 520; i++) { const t = R() * 6.283, d = Math.sqrt(R()) * 215, r = 14 + R() * 34, px = 256 + Math.cos(t) * d, py = 256 + Math.sin(t) * d, v = 232 + R() * 23 | 0, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(${v},${v},${v},.13)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
   });
   const puffM = new THREE.MeshBasicMaterial({ map: puff, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#eef1f5' });
+  puffM.onBeforeRender = () => puffM.color.set('#eef1f5').multiplyScalar(1 - .85 * THREE.MathUtils.smoothstep(dark_.value, .4, 1));
   put(106200, (K, at) => {
     const wood = UNSURE.lodgeWood; beside(K, at, 106200, 1, 40, 2);
     K.box(-14, 14, -14, 0, -7, 6, '#8b877c'); for (let x = -10; x <= -1; x += 3) for (const z of [-2, 4]) K.cyl(x, z, 0, 4, .24, .24, wood, 8);

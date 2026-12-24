@@ -1,3 +1,4 @@
+import { night } from '../relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise } from '../track.js';
 import { landMaterial } from '../relief.js';
@@ -41,9 +42,9 @@ vec3 ground(vec2 p, float h, vec3 n, vec4 w, float px){
   return mix(g, crown, wood * .92);
 }
 `;
-export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uNoise: { value: null } };
+export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uNoise: { value: null }, uNt: night };
 const noiseTex = () => { const N = 256, d = new Uint8Array(N * N * 4), lat = (n, seed) => { const g = Float32Array.from({ length: n * n }, (_, i) => { const v = Math.sin((i + seed) * 12.9898) * 43758.5453; return v - Math.floor(v); }); return (x, y) => { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), at = (s, t) => g[(t % n) * n + s % n]; return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q; }; }; const o = [lat(16, 1), lat(35, 301), lat(76, 907), lat(165, 2203)], single = lat(16, 4001); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; d[k] = 255 * (.5 * o[0](x, y) + .25 * o[1](x, y) + .125 * o[2](x, y) + .0625 * o[3](x, y)); d[k + 1] = 255 * single(x, y); d[k + 3] = 255; } const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-const AIR_HEAD = `uniform float uSea, uAmount, uTime, uHaze, uLake, uCrag; uniform vec3 uOrg; varying vec3 vAbs, vEye;
+const AIR_HEAD = `uniform float uSea, uAmount, uTime, uHaze, uLake, uCrag, uNt; uniform vec3 uOrg; varying vec3 vAbs, vEye;
 uniform sampler2D uNoise;
 float cn(vec2 p){ return texture2D(uNoise, p / 16.).g; }
 float cf(vec2 p){ return texture2D(uNoise, p / 16.).r; }
@@ -59,7 +60,7 @@ const AIR = `#include <opaque_fragment>
   if (vAbs.y < uLake && vEye.y > uLake) { float t = (vEye.y - uLake) / (vEye.y - vAbs.y); vec2 p = vEye.xz + ray.xz * t; float w = cn(p / 6. + vec2(uTime * .4, 0.)) * .6 + cn(p / 23. - uTime * .1) * .4, fr = pow(1. - clamp((vEye.y - uLake) / length(vec3(ray.xz * t, vEye.y - uLake)), 0., 1.), 3.);
     gl_FragColor.rgb = mix(vec3(.05, .17, .15), vec3(.42, .55, .66), fr * .85 + (w - .5) * .18); dist *= t; }
   float hz = uHaze * smoothstep(220., 4200., dist);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(.16, .27, .47), vec3(.5, .62, .78), smoothstep(2500., 14000., dist)), hz * .86);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(vec3(.16, .27, .47), vec3(.5, .62, .78), smoothstep(2500., 14000., dist)) * (1. - .92 * smoothstep(.4, 1., uNt)), hz * .86);
   if (uAmount > 0. && vAbs.y < uSea + 110. && vEye.y > uSea + 20.) {
     float fall = vEye.y - vAbs.y, t = max(0., (vEye.y - uSea - 110.) / fall), span = 1. - t, hit = -1., prev = t;
     vec2 drift = vec2(uTime * 5., uTime * 1.4);
@@ -68,7 +69,7 @@ const AIR = `#include <opaque_fragment>
       vec2 p = vEye.xz + ray.xz * hit + drift; float top = cloudTop(p), wisp = cf(p / 95.);
       float a = smoothstep(0., 55., vEye.y - fall * hit - vAbs.y + (wisp - .5) * 40.) * .97;
       float lit = clamp(.5 + (top - cloudTop(p + vec2(120., 70.))) * .011 + (top - uSea) * .0042 + (wisp - .5) * .55, 0., 1.);
-      vec3 col = mix(vec3(.36, .45, .62), vec3(.99, .97, .94), lit);
+      vec3 col = mix(vec3(.36, .45, .62), vec3(.99, .97, .94), lit) * (1. - .92 * smoothstep(.4, 1., uNt));
       col = mix(col, vec3(.66, .73, .85), smoothstep(2500., 14000., dist * hit) * .7);
       float k = min(1., uAmount * 2.4); gl_FragColor.rgb = mix(gl_FragColor.rgb, col, a * k); } } }`;
 const aired = s => { air.uNoise.value ??= noiseTex(); Object.assign(s.uniforms, air);

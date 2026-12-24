@@ -11,17 +11,17 @@ export class Standings {
     for (const r of racers) if (!r.me) { r.tagEl = el('div', 'tag', this.lay); r.tagEl.style.setProperty('--c', r.color); r.tagEl.style.setProperty('--i', r.ink || '#fff'); r.tagEl.hidden = true; r.tagN = el('b', '', r.tagEl); r.tagD = el('span', '', r.tagEl); }
     this.v = new THREE.Vector3(); this.rects = []; this.rectAt = 0; addEventListener('resize', () => this.rectAt = 0);
   }
-  order() { return this.racers.filter(r => r.me || r.on()).sort((a, b) => (a.get().ft || 1e9) - (b.get().ft || 1e9) || b.get().c - a.get().c || (a.me ? -1 : 1)); }
+  order() { return this.racers.filter(r => r.me || r.on()).sort((a, b) => !!a.get().retired - !!b.get().retired || (a.get().ft || 1e9) - (b.get().ft || 1e9) || b.get().c - a.get().c || (a.me ? -1 : 1)); }
   place() { return 1 + this.order().findIndex(r => r.me); }
   board() {
-    const o = this.order(), me = o.find(r => r.me).get(); this.rows.forEach((r, i) => { const q = o[i]; r.hidden = !q; if (!q) return; const s = q.get(); r.className = q.me ? 'me' : ''; r.p.textContent = i + 1; r.c.style.background = q.color; r.n.textContent = q.name + (s.pit ? '・站內' : ''); r.g.textContent = q.me ? (o.length > 1 ? `${i + 1}/${o.length}` : '') : (s.c >= me.c ? '前 ' : '後 ') + dist(s.c - me.c); });
+    const o = this.order(), me = o.find(r => r.me).get(); this.rows.forEach((r, i) => { const q = o[i]; r.hidden = !q; if (!q) return; const s = q.get(); r.className = q.me ? 'me' : s.retired ? 'out' : ''; r.p.textContent = i + 1; r.c.style.background = q.color; r.n.textContent = q.name + (s.pit ? '・站內' : ''); r.g.textContent = q.me ? (o.length > 1 ? `${i + 1}/${o.length}` : '') : s.retired ? '退賽' : (s.c >= me.c ? '前 ' : '後 ') + dist(s.c - me.c); });
     this.box.hidden = o.length < 2;
   }
   radar(G) { this.map.draw(G, this.order()); this.dots = this.map.dots; }
   tags(G, cam, w, h) {
     const o = this.order(), me = o.find(r => r.me).get(), back = o.filter(r => !r.me && !r.get().via === !me.via && r.get().c <= me.c + 4 && me.c - r.get().c < 60).sort((p, q) => q.get().c - p.get().c)[0], b = this.side; b.hidden = !back; if (back) { const q = back.get(), dd = q.d - me.d; b.style.setProperty('--c', back.color); b.textContent = `${dd < -1.6 ? '◀ 左後' : dd > 1.6 ? '右後 ▶' : '▼ 後方'} ${back.name} ${dist(q.c - me.c)}`; }
     const msg = document.querySelector('#msg.on'), key = (msg?.textContent ?? '') + b.textContent + b.hidden + G.mode + w + 'x' + h, now = performance.now();
-    if (now > this.rectAt || key !== this.rectKey) { this.rectAt = now + 200; this.rectKey = key; const g = document.createRange(); this.rects = [...document.querySelectorAll('#time,#board,#next,#radar,#near,#speed,#pause,#touch.go div'), ...(msg ? [msg.firstChild, msg.lastChild?.firstChild] : [])].map(e => { if (e?.nodeType !== 3) return e?.getBoundingClientRect(); g.selectNodeContents(e); return g.getBoundingClientRect(); }).filter(q => q?.width).map(q => [q.left - 4, q.top - 4, q.right + 4, q.bottom + 4]); }
+    if (now > this.rectAt || key !== this.rectKey) { this.rectAt = now + 200; this.rectKey = key; const g = document.createRange(); this.rects = [...document.querySelectorAll('#time,#board,#next,#cue,#radar,#near,#speed,#pause,#touch.go div'), ...(msg ? [msg.firstChild, msg.lastChild?.firstChild] : [])].map(e => { if (e?.nodeType !== 3) return e?.getBoundingClientRect(); g.selectNodeContents(e); return g.getBoundingClientRect(); }).filter(q => q?.width).map(q => [q.left - 4, q.top - 4, q.right + 4, q.bottom + 4]); }
     this.chips(G, cam, w, h, o, me, G.mode === 'count' || document.querySelector('#hud').hidden);
   }
   roadTop(G, cam, w, h) {

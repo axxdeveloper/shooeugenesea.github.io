@@ -23,7 +23,7 @@ export class RouteMap {
     if (document.body.classList.contains('phone')) return portrait ? [Math.min(196, w - 180), 170] : [Math.min(230, w * .34), Math.min(220, h - (document.querySelector('#touch.manual') ? 208 : 142))];
     if (portrait) return [clamp(w - 202, 150, 196), Math.round(clamp(h * .178, 142, 150))];
     if (low) { const gap = (q, p, base) => Math.max(0, (parseFloat(getComputedStyle(q)[p]) || base) - base); return [clamp(w * .27, 170, 250), clamp(h - 222 - gap(this.cv, 'top', 8) - gap(document.querySelector('#speed'), 'bottom', 112), 122, 176)]; }
-    return [clamp(w * .25, 270, 390), clamp(h * .46, 290, 440)];
+    return [clamp(w * .2, 240, 300), clamp(h * .34, 244, 320)];
   }
   build(G, key) {
     const T = this.T, cv = this.cv, k = Math.min(devicePixelRatio, 2), portrait = innerWidth <= 700 && innerHeight > innerWidth, low = innerHeight <= 640, small = portrait || low, L = this.line(G);

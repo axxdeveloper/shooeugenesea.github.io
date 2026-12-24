@@ -4,7 +4,7 @@ import { state as realState } from './real.js';
 export const ACC = { turn: 1.6, immune: 2, clear: 4 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export function makeAccident({ G, course, cars, root, emit, phone, sound, done }) {
+export function makeAccident({ G, course, cars, root, emit, phone, pedal, sound, done }) {
   const box = document.createElement('div'); box.id = 'acc'; box.hidden = true;
   box.style.cssText = 'position:fixed;left:50%;top:24%;transform:translateX(-50%);z-index:6;pointer-events:none;text-align:center;white-space:nowrap;padding:8px 18px;border-radius:10px;background:rgba(10,14,18,.72);color:#fff;font:700 18px system-ui,sans-serif';
   const head = document.createElement('div'), tip = document.createElement('div'), bar = document.createElement('div'), fill = document.createElement('i'); head.style.fontSize = '24px'; bar.style.cssText = 'height:5px;margin-top:6px;background:rgba(255,255,255,.25)'; fill.style.cssText = 'display:block;height:5px;width:0;background:#ffd23a'; bar.append(fill); box.append(head, tip, bar); document.body.append(box);
@@ -30,7 +30,7 @@ export function makeAccident({ G, course, cars, root, emit, phone, sound, done }
         if (x >= 1) a.vs = 0, a.vl = 0, a.stopped = true, a.from = a.psi = Math.atan2(Math.sin(a.psi), Math.cos(a.psi));
         if (a.from && Math.abs(a.from) < .6) a.from = a.psi = a.dir * .6;
       } else {
-        const need = Math.sign(a.psi) || 1, forward = gas && !brake && inp * need > .2, back = brake && Math.abs(inp) > .2, ok = (a.armed || !phone()) && (forward || back);
+        const need = Math.sign(a.psi) || 1, forward = gas && !brake && inp * need > .2, back = brake && Math.abs(inp) > .2, ok = forward || back;
         if (ok) { const step = Math.min(1, Math.abs(inp) * 1.5) * dt; a.done += step; a.psi = a.from * Math.max(0, 1 - a.done / ACC.turn); }
         G.gas = ok; G.throttle = ok ? .35 : 0;
       }
@@ -51,7 +51,7 @@ export function makeAccident({ G, course, cars, root, emit, phone, sound, done }
       const a = G.acc, on = !!a && G.mode === 'race'; box.hidden = !on;
       if (!on) return;
       const need = Math.sign(a.psi) || 1, touch = phone();
-      head.textContent = '發生事故'; tip.textContent = !a.stopped ? '車子失控' : `${touch ? (a.armed ? '繼續按住' : '碰一下畫面，再') : '按住油門和方向'}把車轉正　${need > 0 ? '向右 ▶' : '◀ 向左'}`; bar.hidden = !a.stopped; fill.style.width = `${Math.min(100, a.done / ACC.turn * 100)}%`;
+      head.textContent = '發生事故'; tip.textContent = !a.stopped ? '車子失控' : `${touch ? pedal?.() ? '按住油門，方向打向' : '方向打向' : '按住油門和方向，轉向'}${need > 0 ? '右邊 ▶' : '左邊 ◀'}`; bar.hidden = !a.stopped; fill.style.width = `${Math.min(100, a.done / ACC.turn * 100)}%`;
     },
     update() {
       const a = G.acc;

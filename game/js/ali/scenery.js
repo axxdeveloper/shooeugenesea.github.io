@@ -1,3 +1,4 @@
+import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { M } from '../world.js';
@@ -87,7 +88,7 @@ export default function (world) {
     const v = [], ix = [];
     line.forEach(([deg, el], k) => { const a = bearing.a + deg * Math.PI / 180, r = RAD - i * 60, x = Math.sin(a) * r, z = -Math.cos(a) * r; v.push(x, -600, z, x, el * r, z); if (k) ix.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k, 2 * k + 1, 2 * k - 1); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: i ? '#566d8c' : '#7f97b4', side: THREE.DoubleSide, fog: false })); m.renderOrder = -.6 + i * .1; m.frustumCulled = false; skyline.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: i ? '#566d8c' : '#7f97b4', side: THREE.DoubleSide, fog: false })); m.onBeforeRender = () => m.material.color.set(i ? '#566d8c' : '#7f97b4').multiplyScalar(1 - .9 * THREE.MathUtils.smoothstep(dark_.value, .4, 1)); m.renderOrder = -.6 + i * .1; m.frustumCulled = false; skyline.add(m);
   });
   skyline.visible = false; world.scene.add(skyline);
 
