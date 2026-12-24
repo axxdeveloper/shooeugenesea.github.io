@@ -1,3 +1,4 @@
+import { leaf, clump as leafBall } from './flora-tex.js';
 import { hides } from './landmarks.js';
 import * as THREE from 'three';
 import { clamp, noise, rng, zone } from './track.js';
@@ -6,8 +7,8 @@ const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.widt
 const oval = (x, X, Y, a, b, r, c) => { x.fillStyle = c; x.beginPath(); x.ellipse(X, Y, a, b, r, 0, 6.283); x.fill(); };
 const hue = (R, l) => { const k = R(); return k < .12 ? `rgb(${l * 1.12 | 0},${l * .92 | 0},${l * .46 | 0})` : k < .4 ? `rgb(${l * .86 | 0},${l | 0},${l * .42 | 0})` : `rgb(${l * .68 | 0},${l | 0},${l * .5 | 0})`; };
 const atlas = canvas(1024, 512, x => {
-  const R = rng(21), tw = Array.from({ length: 30 }, () => { const a = R() * 6.283, r = Math.sqrt(R()) * 190; return [256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 24 + R() * 40]; });
-  for (let i = 0; i < 6200; i++) { const [cx, cy, q] = tw[i % 30], a = R() * 6.283, r = Math.sqrt(R()) * q; oval(x, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 + R() * 2, 4 + R() * 4.5, R() * 6.283, hue(R, 46 + R() * 88 + 34 * i / 6200)); }
+  const R = rng(21);
+  leafBall(x, R, 256, 256, 185, 44, 24, 34, .2, .9, 1);
   x.lineCap = 'round';
   for (let i = 0; i < 260; i++) { const X = 768 + (R() - .5) * 200, dx = (R() - .5) * 320, h = 150 + R() * 330; x.strokeStyle = hue(R, 70 + R() * 100); x.lineWidth = 2.5 + R() * 4; x.beginPath(); x.moveTo(X, 512); x.quadraticCurveTo(X + dx * .25, 512 - h, clamp(X + dx, 516, 1020), 512 - h * (.45 + R() * .5)); x.stroke(); }
   for (let i = 0; i < 26; i++) { const X = 640 + R() * 256, Y = 40 + R() * 190; for (let k = 0; k < 34; k++) oval(x, X + (R() - .5) * 26, Y + k * 1.3 + (R() - .5) * 8, 2, 6, R() - .5, `rgb(${190 + R() * 40 | 0},${176 + R() * 40 | 0},${140 + R() * 30 | 0})`); }
@@ -18,7 +19,7 @@ const thicket = canvas(1024, 512, x => {
   x.fillStyle = '#1c2713'; x.beginPath(); x.moveTo(0, 512); for (let X = 0; X <= 1024; X += 16) x.lineTo(X, top(X % 1024) + 45); x.lineTo(1024, 512); x.fill();
   for (let i = 0; i < 520; i++) {
     const X = R() * 1024, T = top(X), Y = T + (i < 150 ? R() * 40 : R() * R() * (512 - T) + R() * 60), r = 16 + R() * 34, l = 36 + 70 * clamp((470 - Y) / 330, 0, 1) + R() * 38, k = R(), seed = R() * 1e6 | 0;
-    wrap(o => { const Q = rng(seed); oval(x, X + o, Y + r * .5, r * .95, r * .6, 0, 'rgba(12,18,8,.6)'); for (let n = 0; n < 170; n++) { const a = Q() * 6.283, q = Math.sqrt(Q()) * r, up = -Math.sin(a) * q / r; oval(x, X + o + Math.cos(a) * q, Y + Math.sin(a) * q * .75, 1.5 + Q() * 1.8, 2.8 + Q() * 3.4, Q() * 6.283, hue(Q, (l + up * 26 + Q() * 24) * (k < .08 ? 1.3 : 1))); } });
+    wrap(o => { const Q = rng(seed); oval(x, X + o, Y + r * .5, r * .95, r * .6, 0, 'rgba(12,18,8,.6)'); for (let n = 0; n < 70; n++) { const a = Q() * 6.283, q = Math.sqrt(Q()) * r, up = -Math.sin(a) * q / r, len = 9 + Q() * 8; leaf(x, X + o + Math.cos(a) * q, Y + Math.sin(a) * q * .75, Q() * 6.283, len, len * .6, (l + up * 26 + Q() * 24 - 40) / 110 + (k < .08 ? .25 : 0), 1, Q() * 6 | 0); } });
   }
   for (let i = 0; i < 34; i++) { const X = R() * 1024, Y = 330 + R() * 90, seed = R() * 1e6 | 0; wrap(o => { const Q = rng(seed); x.strokeStyle = 'rgba(132,120,96,.55)'; x.lineWidth = 2 + Q() * 3; x.beginPath(); x.moveTo(X + o, 512); x.lineTo(X + o + (Q() - .5) * 40, Y); x.stroke(); }); }
   for (let i = 0; i < 1500; i++) { const X = R() * 1024, h = 20 + R() * 70, dx = (R() - .5) * 50, l = 66 + R() * 80; x.strokeStyle = hue(R, l); x.lineWidth = 2 + R() * 2; x.beginPath(); x.moveTo(X, 512); x.quadraticCurveTo(X + dx * .3, 512 - h, X + dx, 512 - h * .7); x.stroke(); }
@@ -28,12 +29,14 @@ thicket.wrapS = THREE.RepeatWrapping;
 // Back faces keep the front normal, otherwise half the leaf cards light as black.
 export const wind = { value: 0 };
 export const lit = o => { const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaToCoverage: true, ...o }); m.onBeforeCompile = s => { s.uniforms.wind = wind;
-  s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  s.vertexShader = 'uniform float wind; varying vec2 kLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  kLeaf = vec2(.5, position.y);
   #ifdef USE_INSTANCING
+  kLeaf.x = fract(instanceMatrix[3].x * .137 + instanceMatrix[3].z * .071);
   float ph = instanceMatrix[3].x * .37 + instanceMatrix[3].z * .53, sway = .045 * smoothstep(0., 4., position.y), leaf = .014 * sin(wind * 5.3 + ph + position.x * 4.1 + position.z * 3.3);
   transformed.x += sin(wind * 1.5 + ph + position.y * .5) * sway + leaf; transformed.z += sin(wind * 2.1 + ph * 1.7) * sway * .7 + leaf;
   #endif`);
-  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <alphatest_fragment>', 'vec2 tx = dFdx(vMapUv * 512.), ty = dFdy(vMapUv * 512.); diffuseColor.a *= 1. + .22 * max(0., .5 * log2(max(dot(tx, tx), dot(ty, ty))));\n#include <alphatest_fragment>'); }; return m; };
+  s.fragmentShader = 'varying vec2 kLeaf;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.8, .87, .82), vec3(1.16, 1.07, .86), kLeaf.x) * (.7 + .34 * smoothstep(0., 3., kLeaf.y));').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <alphatest_fragment>', 'vec2 tx = dFdx(vMapUv * 512.), ty = dFdy(vMapUv * 512.); diffuseColor.a *= 1. + .22 * max(0., .5 * log2(max(dot(tx, tx), dot(ty, ty))));\n#include <alphatest_fragment>'); }; return m; };
 export const leafMat = lit({ map: atlas, alphaTest: .4 }), wallMat = lit({ map: thicket, alphaTest: .45 });
 
 const geometry = (v, n, u, c, ix) => { const g = new THREE.BufferGeometry(); for (const [k, a, z] of [['position', v, 3], ['normal', n, 3], ['uv', u, 2], ['color', c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z)); g.setIndex(ix); return g; };

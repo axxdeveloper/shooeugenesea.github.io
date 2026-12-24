@@ -3,6 +3,7 @@ import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { height } from '../east/erelief.js';
 import { GORGE, inGorge } from './config.js';
 import { getFlora } from './flora.js';
+import { GROUNDTEX } from '../flora-tex.js';
 
 const STEP = 10, ROWS = 27, SOLID = ['天祥隧道', '布洛灣隧道'], CONCRETE = ['秀富隧道'], POCK = [171450, 172750];
 
@@ -19,7 +20,8 @@ const marble = (tex, glow) => {
   m.onBeforeCompile = s => {
     s.uniforms.uGrain = { value: tex };
     s.vertexShader = 'attribute vec3 aw; varying vec3 vAw, vGn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vAw = aw; vGn = normal;');
-    s.fragmentShader = `varying vec3 vAw, vGn; uniform sampler2D uGrain; float hb = 0.;
+    s.uniforms.uCanopy = GROUNDTEX.uCanopy;
+    s.fragmentShader = `varying vec3 vAw, vGn; uniform sampler2D uGrain, uCanopy; float hb = 0.;
 ` + s.fragmentShader.replace('#include <color_fragment>', `
 {
 #if GLOW
@@ -39,17 +41,16 @@ const marble = (tex, glow) => {
   hb = a * mix(.07, .02, step(.5, vColor.g));
 #else
   float pol = max(0., -vColor.b), shade = max(0., vColor.b);
-  float y = vAw.y + sin((vAw.x + vAw.z) * .02454) * 26. + (big - .5) * 26. + (mid - .5) * 9. + (fold - .5) * 16. + (fine_ - .5) * 2.6;
-  float band = sin(y * .5) * .5 + sin(y * .171 + 1.7) * .42 + sin(y * 1.29 + mid * 17.) * .26;
-  vec3 c = mix(vec3(.28, .294, .304), vec3(.125, .14, .155), smoothstep(-.3, .7, band));
-  c = mix(c, vec3(.55, .54, .505), smoothstep(.55, .9, -band) * smoothstep(.3, .65, big + (mid - .5) + pol * .2));
-  c = mix(c, vec3(.045, .052, .058), smoothstep(.09, .0, abs(band - .18)) * .2);
-  c = mix(c, vec3(.62, .6, .56), smoothstep(.06, .0, abs(sin(y * .83 + big * 21.) * .5 + mid - .5)) * .12);
+  float y = vAw.y + (vAw.x + vAw.z) * .16 + sin((vAw.x + vAw.z) * .02454) * 6. + (big - .5) * 9. + (fold - .5) * 4. + (mid - .5) * 2. + (fine_ - .5) * .7;
+  float band = sin(y * .62) * .55 + sin(y * .23 + 1.7) * .46 + sin(y * 1.57 + 2.) * .24 + (mid - .5) * .35;
+  vec3 c = mix(vec3(.39, .4, .395), vec3(.165, .185, .19), smoothstep(-.65, .8, band + (sprig - .5) * .5));
+  c = mix(c, vec3(.62, .62, .59), smoothstep(.1, 1., -band + (mid - .5) * .6) * smoothstep(.15, .7, big + (mid - .5) + pol * .2) * .95);
+  c = mix(c, vec3(.63, .63, .6), smoothstep(.35, 1., sin(y * 1.9 + 4.)) * smoothstep(.45, .7, fold + (grit - .5) * .4) * .3);
   c = mix(c, vec3(.2, .16, .12), smoothstep(.42, .75, TRI(128., 64., .55)) * .45 * (1. - pol));
   c = mix(c, vec3(.31, .19, .09), smoothstep(.62, .82, TRI(64., 128., .2)) * .55 * (1. - pol));
-  float streak = smoothstep(.54, .8, TRI(8., 128., .9)) * (1. - wt.y);
-  c *= 1. - .42 * streak * (1. - pol);
-  float crack = smoothstep(.035, .0, abs(TRI(16., 128., .45) + (fine_ - .5) * .12 - .5)) * (1. - wt.y);
+  float streak = smoothstep(.46, .76, TRI(8., 128., .9)) * (1. - wt.y);
+  c *= 1. - .44 * streak * (1. - pol);
+  float crack = smoothstep(.035, .0, abs(TRI(16., 128., .45) + (fine_ - .5) * .12 - .5)) * (1. - wt.y) * smoothstep(.5, .64, TRI(32., 16., .27)) * .8;
   float joint = smoothstep(.09, .0, abs(fract((y + (sprig - .5) * 3.) / 7.3) - .5)) * smoothstep(.35, .6, big + sprig - .5);
   c *= (1. - .55 * crack) * (1. - .34 * joint) * (.9 + .2 * grit) * (.86 + .28 * fine_) * (.84 + .32 * mid);
   c *= mix(vec3(.91, .96, 1.04), vec3(1.17, 1.14, 1.07), smoothstep(.32, .68, big * .55 + fold * .45));
@@ -57,16 +58,18 @@ const marble = (tex, glow) => {
   float hole = 0., lip = 0.;
   if (vColor.g > .5) { float h = wt.x > wt.z ? vAw.z : vAw.x, yy = vAw.y + (TRI(32., 32., .66) - .5) * 4.5, row = floor(yy / 3.6), u = h / 3.4 + fract(row * .437) + (mid - .5) * .8, col = floor(u);
     float r1 = fract(sin(col * 41.3 + row * 289.1) * 43758.5), r2 = fract(r1 * 13.7), r3 = fract(r1 * 71.3);
-    vec2 f = vec2((fract(u) - .5 + (r2 - .5) * .24) * 3.4, (fract(yy / 3.6) - .5 + (r3 - .5) * .14) * 3.6) + (vec2(sprig, leaf) - .5) * .3;
-    float rad = .55 + .85 * r2 * r2, d = length(f / vec2(.85 + r3 * .4, 1.)) / rad, on = step(r1, .72) * smoothstep(.36, .5, TRI(64., 32., .05)) * (1. - wt.y);
-    hole = (1. - smoothstep(.8, 1.02, d)) * on; lip = smoothstep(.85, 1.05, d) * smoothstep(1.55, 1.15, d) * step(f.y, -.1) * on;
-    c = mix(c, vec3(.012, .011, .01) + c * .12 * smoothstep(.3, -.5, f.y), hole); c += c * lip * .75; }
-  float amt = vColor.r * (1. - pol) * (1.05 + .9 * abs(gn.y)), patch_ = TRI(64., 32., .71) * .6 + sprig * .28 + leaf * .12;
-  float veg = smoothstep(.66 - amt * .3, .7 - amt * .3, patch_) * step(.02, amt) * (1. - hole);
-  c = mix(c, mix(vec3(.006, .016, .006), vec3(.085, .14, .036), clamp(leaf * 2.2 - .6 + (sprig - .5) * 1.2, 0., 1.)) * (.7 + .6 * mid), veg);
+    vec2 f = vec2((fract(u) - .5 + (r2 - .5) * .24) * 3.4, (fract(yy / 3.6) - .5 + (r3 - .5) * .14) * 3.6) + (vec2(sprig, leaf) - .5) * 1.5 + (vec2(fine_, mid) - .5) * .9;
+    float rad = .3 + 1. * r2 * r2 * r2, d = length(f / vec2(.75 + r3 * 1.1, .7 + .3 * r2)) / rad, on = step(r1, .24) * smoothstep(.36, .5, TRI(64., 32., .05)) * (1. - wt.y);
+    hole = (1. - smoothstep(.45, 1.15, d)) * on; lip = smoothstep(.85, 1.05, d) * smoothstep(1.55, 1.15, d) * step(f.y, -.1) * on;
+    c *= 1. - hole * (.42 + .3 * smoothstep(-.4, .5, f.y)); c += c * lip * .3; }
+  float amt = vColor.r * (1. - pol) * (1.05 + .9 * abs(gn.y)) * smoothstep(90., 220., length(vViewPosition)), patch_ = 0.;
+  vec2 cq = wt.x > wt.z ? vAw.zy : vAw.xy; vec3 bushes = texture2D(uCanopy, cq / 19.).rgb;
+  patch_ = TRI(64., 32., .71) * .6 + clamp(bushes.g * 7., 0., 1.) * .28 + big * .12;
+  float veg = smoothstep(.71 - amt * .24, .87 - amt * .24, patch_ + (bushes.g - .03) * 4.5) * step(.02, amt) * (1. - hole);
+  c = mix(c, bushes * (.55 + 1.2 * mid), veg);
   c = mix(c, c * 1.22 + .035, pol);
   diffuseColor.rgb = c * mix(.86, .4, shade);
-  hb = (fine_ * .4 + sin(y * .5) * .1 - crack * .6 - joint * .4 - hole * 1.2 + veg * sprig * .5) * .08;
+  hb = (fine_ * .4 + sin(y * .46) * .1 - crack * .6 - joint * .4 - hole * 1.2 + veg * bushes.g * 3.) * .08;
 #endif
  }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if GLOW\n totalEmissiveRadiance += diffuseColor.rgb * max(0., -vColor.b) * .5;\n#endif').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2)); }`);
@@ -191,14 +194,16 @@ export default function (world) {
   function* approach(q) {
     const { s0, s1, group, origin: o } = q, a = Math.max(s0, 151500), b = Math.min(s1, GORGE[0]); if (b <= a) return;
     const bag = new Bag(), ox = Math.floor(o.x / 1024) * 1024, oz = Math.floor(o.z / 1024) * 1024, list = []; for (let s = a; s < b - .5; s += 3) list.push(s); list.push(b);
+    const R = rng(q.i * 977 + 21), plants = [], sprout = (s, side, e, y, size) => plants.push([s + R() * 2.5, side > 0 ? T.width(s) + e : -e, y, size, size * (.6 + R() * .5), size, R() * 6.3, new THREE.Color().setHSL(.21 + R() * .1, .16 + R() * .22, .5 + R() * .24)]);
     for (const side of [-1, 1]) bag.grid(list.map(s => {
       if (T.inTunnel(s) || T.inShed(s) || T.onBridge(s)) return null;
       const ramp = smooth(151500, 163000, s), grow = smooth(0, .12, noise(s / 130, side * 5.5) - (.78 - ramp * .5)); if (grow <= .02) return null;
       const W = T.width(s), Y = T.roadY(s), at = e => side > 0 ? W + e : -e; T.pos(s, at(14), P); const rise = height(P.x, P.z) - Y; if (rise < 2.5) return null;
       const h = Math.min(4 + ramp * 30, rise * 1.6) * grow, lim = limit(s, side), j = (k, v) => (noise(s / 9, k * 3.3 + side) - .5) * v;
+      for (let t = 0; t < 2; t++) { const size = .45 + R() * .7; sprout(s, side, Math.max(size + .35, 2.1), Y - .2, size); const big = .9 + R() * 1.4; sprout(s, side, Math.max(big + .4, Math.min(4.4, lim)), Y + h - big * .5 + R(), big); }
       return [[1.95, -.6], [2.2 + j(1, .8), h * .12], [2.6 + j(2, 2), h * .35], [3.3 + j(3, 3), h * .6], [3.6 + j(4, 3.6), h * .85], [5 + j(5, 3), h], [9, h * .8], [15, Math.min(h * .6, rise)]].map(([e, y], k) => { e = Math.max(1.95, Math.min(e, lim)); T.pos(s, at(e), P); return [P.x - o.x, Y + y - o.y, P.z - o.z, 0, 0, k > 1 ? 1 : .55 + (1 - ramp) * .45, 0, clamp(j(k, 1.4), 0, .5), P.x - ox, Y + y, P.z - oz]; });
     }), side < 0);
-    const m = bag.mesh(rock); if (m) group.add(m); yield;
+    const m = bag.mesh(rock); if (m) group.add(m); const im = q.inst(F.shrub, F.leaves, plants); if (im) im.userData.shared = true; yield;
   }
 
   function* build(q) {
@@ -228,10 +233,12 @@ export default function (world) {
       const near = a + Math.round((s - a) / 3) * 3, p = prof(near > b ? b : near, side), lim = limit(s, side), bare = bareAt(s);
       for (let t = 0; t < 3; t++) {
         const r = 7 + (R() * R() * 17 | 0), [e0, y0] = p[r], [e1, y1] = p[r + 1], f = R(); if (y0 === null || y1 === null) continue;
-        const ledge = e1 - e0 > 1.8, clump = noise(s / 23, (y0 + side * 50) / 17); if (clump < (ledge ? .44 : .6) + bare * .26 - .12) continue;
+        const ledge = e1 - e0 > 1.8, crest = r >= 21, clump = noise(s / 23, (y0 + side * 50) / 17); if (!crest && !ledge && p[r][2] < .28 || clump < (crest ? .2 : ledge ? .4 : .46) + bare * .2 - .12) continue;
         const e = lerp(e0, e1, f), y = lerp(y0, y1, f); if (y < (bare > .5 ? 22 : 5) || e < 2.4 || e > lim - .5 || covered(s) && y < 20) continue;
-        const size = .7 + R() * R() * 2.4; bushes.push([s + R() * 1.7, dOf(s, side, e - size * .1), T.roadY(s) + y - size * .5, size, size * (.7 + R() * .6), size, R() * 6.3, green()]);
+        const size = crest ? 1.6 + R() * 2.2 : .6 + R() * R() * 1.9; bushes.push([s + R() * 1.7, dOf(s, side, Math.max(size + .4, e - size * .5)), T.roadY(s) + y - size * .4, size, size * (.6 + R() * .6), size, R() * 6.3, green()]);
       }
+      if (covered(s) || T.onBridge(s) || get(river[side > 0 ? 1 : 0], s) > .5) continue;
+      for (let t = 0; t < 2; t++) { if (noise(s / 13, side * 9.1 + t) < .42) continue; const size = .45 + R() * R() * .9, e = Math.max(size + .35, p[2 + t][0] - size * .6); if (e > lim + .3) continue; bushes.push([s + R() * 1.7, dOf(s, side, e), T.roadY(s) + R() * .3 - .15, size * 1.2, size, size * 1.2, R() * 6.3, green()]); }
     }
     const ferns = [];
     R = rng(q.i * 977 + 13);

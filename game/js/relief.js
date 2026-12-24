@@ -1,4 +1,5 @@
 import { hides, lid } from './landmarks.js';
+import { GROUNDTEX } from './flora-tex.js';
 import * as THREE from 'three';
 // The other routes bring their own relief and never ask this one for a height, so they skip the download.
 const flat = /[?&]route=(east|nine|suhua|central|south|ali|wuling)\b/.test(location.search);
@@ -16,6 +17,9 @@ export const height = (x, z) => { const u = x / FC, v = z / FC, i = Math.floor(u
 export const night = { value: 0 };
 const LAND = `
 varying vec4 vLw; varying vec2 vWp; uniform float night;
+uniform sampler2D uGrass, uLitter, uRock, uCanopy;
+#define GRASS_AVG vec3(.058, .107, .021)
+#define ROCK_AVG vec3(.078, .074, .068)
 float lh(vec2 p){ p = mod(p, 911.); vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float ln2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(lh(i), lh(i + vec2(1, 0)), f.x), mix(lh(i + vec2(0, 1)), lh(i + 1.), f.x), f.y); }
 vec3 rgb(float r, float g, float b){ return pow(vec3(r, g, b) / 255., vec3(2.2)); }
@@ -23,20 +27,18 @@ float fine(float size, float px){ return clamp(1.6 - px / size * 2., 0., 1.); }
 float line(float d, float w, float px){ return clamp((w - d) / px + .5, 0., 1.) * min(1., 2. * w / px); }
 vec3 land(vec2 p, vec4 w, float px){
   float a = ln2(p / 41.), b = mix(.5, ln2(p / 6.3), fine(6., px)), c = ln2(p / 137. + 7.);
-  float tuft = mix(.5, ln2(p / 1.3), fine(1.3, px)), clump = mix(.5, ln2(p / 17. + 3.), fine(17., px));
-  float blade = mix(.5, ln2(vec2(p.x * 14. + p.y * 3., p.y * 2.7)), fine(.22, px)), patchy = mix(.5, ln2(p / 2.9 + 17.), fine(2.9, px));
-  vec3 col = mix(rgb(62., 72., 40.), rgb(112., 110., 66.), smoothstep(.25, .75, a)) * (.3 + .5 * b + .5 * tuft + .4 * blade);
-  col = mix(col, rgb(158., 140., 98.) * (.55 + .9 * blade), smoothstep(.55, .75, patchy) * .8);
-  col = mix(col, rgb(108., 90., 68.) * (.7 + .6 * tuft), smoothstep(.68, .8, ln2(p / 4.7 + 41.)) * .75);
-  col = mix(col, rgb(50., 62., 32.), smoothstep(.56, .72, clump) * .75);
-  col *= .76 + .48 * ln2(p / 67. + 13.);
-  col = mix(col, rgb(48., 60., 30.) * (.6 + .8 * ln2(p / 8.)), smoothstep(.55, .68, ln2(p / 113. + 5.)) * .8);
+  float tuft = mix(.5, ln2(p / 1.3), fine(1.3, px)), blade = .5;
+  vec3 near = texture2D(uGrass, p / 3.7).rgb / GRASS_AVG;
+  vec3 col = mix(rgb(46., 68., 30.), rgb(90., 104., 48.), smoothstep(.2, .8, a * .6 + c * .4)) * mix(vec3(1.), near, .75) * (.7 + .6 * c);
+  col = mix(col, texture2D(uLitter, p / 4.6).rgb * .9, smoothstep(.58, .8, ln2(p / 19. + 41.) * .7 + ln2(p / 4.7) * .3) * .7);
+  vec3 bush = texture2D(uCanopy, p / 14.).rgb;
+  col = mix(col, bush * 1.25, smoothstep(.52, .66, ln2(p / 29. + 3.)) * .85);
   col = mix(col, rgb(146., 126., 88.) * (.7 + .3 * b + .3 * tuft), smoothstep(.66, .86, c) * .5);
   float mosaic = ln2(p / 290. + 31.), town = smoothstep(mosaic - .08, mosaic + .08, w.y * 1.25 - .17);
   if (w.x > .01) {
     float cx = floor(p.x / 104.), oz = p.y + lh(vec2(cx, 3.)) * 47., cz = floor(oz / 47.), r = lh(vec2(cx, cz)), r2 = lh(vec2(cz, cx + 17.));
-    vec3 f = r < .34 ? rgb(112., 142., 54.) : r < .56 ? rgb(70., 108., 46.) : r < .63 ? rgb(164., 156., 80.) : r < .85 ? rgb(132., 156., 160.) : r < .91 ? rgb(124., 104., 78.) : rgb(92., 126., 62.);
-    f *= .82 + .3 * r2 + .16 * (a - .5);
+    vec3 f = r < .34 ? rgb(112., 142., 54.) : r < .56 ? rgb(70., 108., 46.) : r < .63 ? rgb(146., 156., 74.) : r < .85 ? rgb(118., 148., 138.) : r < .87 ? rgb(116., 106., 76.) : rgb(92., 126., 62.);
+    f *= .98 + .34 * r2 + .16 * (a - .5);
     float rows = abs(fract((r2 > .5 ? p.x : p.y) / 2.4) - .5) * 2.; f *= 1. + (rows - .5) * .34 * fine(2.4, px);
     f *= .86 + .28 * b;
     if (r >= .63 && r < .85) f = mix(f, rgb(76., 112., 54.), step(.72, abs(fract(p.y / 1.1) - .5) * 1.4 + .3 * ln2(p / 2.)) * fine(1.1, px));
@@ -51,6 +53,7 @@ vec3 land(vec2 p, vec4 w, float px){
     float n = mix(.5, ln2(p / 9.), fine(9., px)) * .55 + mix(.5, ln2(p / 31.), fine(31., px)) * .3 + ln2(p / 180.) * .45 - .15;
     vec3 t = mix(rgb(28., 48., 24.), rgb(88., 114., 48.), clamp(n * 1.5 - .25, 0., 1.));
     t = mix(t, rgb(106., 122., 60.), smoothstep(.66, .8, ln2(p / 260. + 3.)) * .6);
+    t = bush * (.7 + 1.1 * n);
     col = mix(col, t, smoothstep(.2, .8, w.z + (a - .5) * .5));
   }
   if (town > .01) {
@@ -79,7 +82,7 @@ vec3 land(vec2 p, vec4 w, float px){
 float lights(vec2 p, vec4 w, float px){ vec2 g = floor(p / 26.), q = p - (g + .25 + .5 * vec2(lh(g + 9.), lh(g + 17.))) * 26.; float r = max(1.1, px * .8); return night * step(.55, lh(g + 5.)) * w.y * (1. - smoothstep(r * .5, r, length(q))) * min(1., 2.6 / r) * 2.2; }
 `;
 const patch = (s, far) => {
-  s.uniforms.night = night;
+  s.uniforms.night = night; Object.assign(s.uniforms, GROUNDTEX);
   s.vertexShader = 'attribute vec4 lw; varying vec4 vLw; varying vec2 vWp;\n' + (far ? 'varying vec2 vFar;\n' : '') + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLw = lw; vWp = uv;' + (far ? `
     vec4 w4 = modelMatrix * vec4(transformed, 1.); float rr = length(w4.xz - cameraPosition.xz); vFar = vec2(rr, w4.y); w4.y += .35 * max(0., w4.y) * smoothstep(9000., 30000., rr); w4.y -= rr * rr / 14640000. + 22. * (1. - smoothstep(2600., 4800., rr)); gl_Position = projectionMatrix * viewMatrix * w4; gl_Position.z = (clamp(rr / 200000., 0., 1.) * 2. - 1.) * gl_Position.w;` : ''));
   s.fragmentShader = LAND + (far ? 'varying vec2 vFar;\n' : '') + s.fragmentShader

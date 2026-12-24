@@ -1,3 +1,4 @@
+import { clump } from './flora-tex.js';
 import * as THREE from 'three';
 import { LANE, clamp, lerp, noise, rng, smooth, zone } from './track.js';
 import { box, cyl, merge, paint } from './cars.js';
@@ -57,7 +58,7 @@ const cellUv = s => {
   #endif`);
 };
 // Foliage: cards with a leaf-cluster cut-out, normals pointing out of the crown so the light wraps around it.
-const leafTex = canvas(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); const R = rng(5), tw = Array.from({ length: 26 }, () => { const a = R() * 6.283, r = Math.sqrt(R()) * 185; return [256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 26 + R() * 42]; }); for (let i = 0; i < 5400; i++) { const [cx, cy, q] = tw[i % 26], a = R() * 6.283, r = Math.sqrt(R()) * q, l = 50 + R() * 86 + 36 * i / 5400; x.save(); x.translate(cx + Math.cos(a) * r, cy + Math.sin(a) * r); x.rotate(R() * 6.283); x.fillStyle = `rgb(${l * .74 | 0},${l | 0},${l * .44 | 0})`; x.beginPath(); x.ellipse(0, 0, 2 + R() * 1.7, 4.5 + R() * 4, 0, 0, 6.283); x.fill(); x.restore(); } });
+const leafTex = canvas(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h); clump(x, rng(5), 256, 256, 185, 44, 24, 34, .25, .9, 1); });
 M.leaf = lit({ map: leafTex, alphaTest: .42 });
 const crown = (blobs, n, size, seed, tint = 1) => {
   const R = rng(seed), v = [], u = [], nn = [], c = [], ix = [], q = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), N = new THREE.Vector3(), top = Math.max(...blobs.map(b => b[1] + b[3])), low = Math.min(...blobs.map(b => b[1] - b[3]));
@@ -382,9 +383,9 @@ export class Sky {
   update(f, time, groundY) {
     let i = 0; while (i < K.length - 2 && f > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = clamp((f - a[0]) / (b[0] - a[0]), 0, 1), v = j => lerp(a[j], b[j], t), c = (j, o) => o.set(a[j]).lerp(new THREE.Color(b[j]), t);
     const u = this.u; c(1, u.top.value); c(2, u.hor.value); c(3, u.sun.value); u.dir.value.set(v(7), v(6), .35).normalize(); u.t.value = time * .004; const n = u.night.value = v(8);
-    this.sun.color.copy(u.sun.value); this.sun.intensity = v(4); this.sun.position.copy(u.dir.value).multiplyScalar(160); this.sun.target.position.set(0, 0, 0); this.hemi.intensity = v(5); this.hemi.color.copy(u.top.value).lerp(new THREE.Color('#fff'), .55);
+    this.sun.color.copy(u.sun.value); this.sun.intensity = v(4) * 1.12; this.sun.position.copy(u.dir.value).multiplyScalar(160); this.sun.target.position.set(0, 0, 0); this.hemi.intensity = v(5) * .84; this.hemi.color.copy(u.top.value).lerp(new THREE.Color('#fff'), .55);
     this.scene.fog.color.copy(u.hor.value).lerp(u.top.value, .2); this.night = night.value = n;
     M.lamp.emissiveIntensity = n * 5; M.build.emissiveIntensity = n * 1.1; for (let i = 1; i < 5; i++) M['bill' + i].emissiveIntensity = .1 + n * .7;
-    if (Math.abs(f - this.last) > .012) { this.last = f; const s = new THREE.Scene(); s.add(this.dome); const r = this.pm.fromScene(s, 0, 1, 8000); this.scene.add(this.dome); this.scene.environment?.dispose?.(); this.scene.environment = r.texture; this.scene.environmentIntensity = .45; }
+    if (Math.abs(f - this.last) > .012) { this.last = f; const s = new THREE.Scene(); s.add(this.dome); const r = this.pm.fromScene(s, 0, 1, 8000); this.scene.add(this.dome); this.scene.environment?.dispose?.(); this.scene.environment = r.texture; this.scene.environmentIntensity = .55; }
   }
 }

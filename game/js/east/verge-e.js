@@ -1,3 +1,5 @@
+import { grime } from '../look.js';
+import { leaf as sprite, clump, covered } from '../flora-tex.js';
 import * as THREE from 'three';
 import { CENTRAL } from './cfg.js';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
@@ -10,11 +12,11 @@ const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.w
 const hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
 
 function atlas() {
-  return canvas(1024, 1024, x => {
+  return covered(canvas(1024, 1024, x => {
     const R = rng(77);
     const cell = (i, f) => { x.save(); x.translate((i % 4) * 256, (i >> 2) * 256); x.beginPath(); x.rect(3, 3, 250, 250); x.clip(); f(); x.restore(); };
-    const leaf = (px, py, a, rx, ry, col) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, rx, ry, 0, 0, TAU); x.fill(); x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-rx, 0); x.lineTo(rx, 0); x.stroke(); x.restore(); };
-    const blob = (n, hue, lo, size, count, spread = 108) => { const tw = Array.from({ length: n }, () => { const a = R() * TAU, r = Math.sqrt(R()) * spread; return [128 + Math.cos(a) * r, 128 + Math.sin(a) * r * .92, 16 + R() * 24]; }).sort((a, b) => b[1] - a[1]); for (const [cx, cy, q] of tw) for (let i = 0; i < count; i++) { const a = R() * TAU, r = Math.sqrt(R()) * q, t = (cy - (Math.sin(a) * r)) / 256; leaf(cx + Math.cos(a) * r, cy + Math.sin(a) * r, R() * TAU, size * (1 + R() * .5), size * .48, hsl(hue + R() * 18 - 9, 34 + R() * 12, lo + R() * 12 + (1 - clamp(t, 0, 1)) * 11 - 5)); } };
+    const leaf = (px, py, a, rx, ry, col) => { const l = +/([\d.]+)%\)$/.exec(col)[1], slim = rx / ry > 3; sprite(x, px, py, a, rx * 2.3, Math.max(ry * 2.3, rx * (slim ? .5 : 1.2)), (l - 14) / 36, slim ? 0 : 1, (px * 7 + py) & 7); };
+    const blob = (n, hue, lo, size, count, spread = 108) => clump(x, R, 128, 128, spread * .9, n, Math.round(count * .5), size * 2.5, (lo - 20) / 40, (lo + 8) / 40, hue > 90 ? 0 : 1);
     cell(0, () => blob(30, 96, 20, 8, 46));
     cell(1, () => blob(26, 82, 27, 7, 46));
     cell(2, () => { x.strokeStyle = hsl(70, 30, 26); x.lineWidth = 4; x.beginPath(); x.moveTo(0, 128); x.lineTo(250, 128); x.stroke(); for (let i = 6; i < 244; i += 9) { const l = 58 * Math.sin(Math.PI * (i / 270 + .06)) + 6; for (const s of [-1, 1]) leaf(i + l * .22, 128 + s * l * .55, s * (1.15 - i / 700), l * .56, 4.4, hsl(92 + R() * 14, 40, 25 + R() * 10)); } });
@@ -31,7 +33,7 @@ function atlas() {
     cell(13, () => blob(34, 90, 23, 9, 40, 112));
     cell(14, () => { for (let i = 0; i < 900; i++) { const px = R() * 256, py = 256 - R() * R() * 200; leaf(px, py, -1.57 + (R() - .5) * 1.8, 7 + R() * 13, 2.4 + R() * 2.4, hsl(80 + R() * 28, 34, 22 + R() * 20)); } });
     cell(15, () => { for (let i = 0; i < 40; i++) { const a = R() * TAU, r = Math.sqrt(R()) * 90, px = 128 + Math.cos(a) * r, py = 128 + Math.sin(a) * r; x.strokeStyle = hsl(36, 14, 34 + R() * 14); x.lineWidth = 1 + R() * 2; x.beginPath(); x.moveTo(128, 240); x.quadraticCurveTo(128 + (R() - .5) * 90, 190, px, py); x.stroke(); } blob(20, 84, 30, 6, 16, 100); });
-  });
+  }));
 }
 const cellUV = i => { const u = (i % 4) * .25 + .006, v = 1 - (i >> 2) * .25 - .25 + .006; return [u, v, u + .238, v + .238]; };
 
@@ -43,7 +45,7 @@ function hardAtlas() {
     for (let i = 0; i < 90; i++) { const px = R() * 1024, l = 30 + R() * 190, g = x.createLinearGradient(0, 0, 0, l); g.addColorStop(0, 'rgba(34,34,24,.45)'); g.addColorStop(1, 'rgba(34,34,24,0)'); x.fillStyle = g; x.fillRect(px, 0, 5 + R() * 20, l); }
     for (let i = 0; i < 2200; i++) { const px = R() * 1024, py = R() < .6 ? 256 - R() * R() * 130 : R() * R() * 60; dot(`rgba(${52 + R() * 36 | 0},${70 + R() * 40 | 0},${28 + R() * 20 | 0},${.25 + R() * .5})`, px, py, 2 + R() * 9, 2 + R() * 6); }
     x.fillStyle = 'rgba(30,28,22,.5)'; for (let px = 0; px < 1024; px += 256) x.fillRect(px, 0, 3, 256); for (let px = 100; px < 1024; px += 170) dot('rgba(20,18,14,.85)', px, 180, 9);
-    x.fillStyle = '#3d3a33'; x.fillRect(0, 256, 1024, 256);
+    x.fillStyle = '#87847a'; x.fillRect(0, 256, 1024, 256);
     for (let row = 0; row < 6; row++) for (let px = -(row % 2) * 30; px < 1040;) { const w = 40 + R() * 40, l = 112 + R() * 44, cy = 256 + row * 43, j = () => R() * 9; x.fillStyle = `rgb(${l + 6 | 0},${l + 3 | 0},${l - 8 | 0})`; x.beginPath(); x.moveTo(px + 2 + j(), cy + 2 + j()); x.lineTo(px + w * .55, cy + 2 + j() * .4); x.lineTo(px + w - 2 - j(), cy + 3 + j()); x.lineTo(px + w - 2 - j() * .4, cy + 24 + j()); x.lineTo(px + w - 4 - j(), cy + 41 - j()); x.lineTo(px + 4 + j(), cy + 41 - j()); x.lineTo(px + 2 + j() * .4, cy + 20 + j()); x.fill(); x.fillStyle = 'rgba(255,252,238,.16)'; x.fillRect(px + 9, cy + 7, w - 22, 6); px += w; }
     for (let i = 0; i < 260; i++) dot(`rgba(${55 + R() * 40 | 0},${74 + R() * 40 | 0},32,${.2 + R() * .6})`, R() * 1024, 256 + R() * 256, 2 + R() * 7);
     x.fillStyle = '#9c998e'; x.fillRect(0, 512, 1024, 256);
@@ -116,7 +118,12 @@ const FAR = { tree: 'far', canopy: 'far', tall: 'far', casuarina: 'far', hibiscu
 const foliageMat = tex => {
   const m = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42, emissive: '#5c7a38', emissiveMap: tex });
   if (CENTRAL) m.color.setRGB(.66, .72, .7), m.emissive.set('#34482c');
-  m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + .28 * clamp(log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.), 0., 4.);\n#include <alphatest_fragment>'); };
+  m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 kLeaf;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  float kSeed = 0.;
+  #ifdef USE_INSTANCING
+  kSeed = fract(instanceMatrix[3].x * .137 + instanceMatrix[3].z * .071);
+  #endif
+  kLeaf = vec3(kSeed, position.y, 0.);`); s.fragmentShader = 'varying vec3 kLeaf;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= (.62 + .3 * smoothstep(0., 3.5, kLeaf.y)) * (.65 + .75 * clamp(kLeaf.x, 0., 1.));\n #if NUM_DIR_LIGHTS > 0\n totalEmissiveRadiance += diffuseColor.rgb * directionalLights[0].color * .16 * pow(max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.), 3.);\n #endif\n').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(.8, .88, .84), vec3(1.14, 1.06, .84), kLeaf.x) * (.92 + .34 * smoothstep(0., 3.5, kLeaf.y));').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + .28 * clamp(log2(max(fwidth(vMapUv.x), fwidth(vMapUv.y)) * 1024.), 0., 4.);\n#include <alphatest_fragment>'); };
   return m;
 };
 function rockTex() {
@@ -209,7 +216,7 @@ const TALL = new Set(['tree', 'canopy', 'tall', 'casuarina', 'hibiscus', 'bamboo
 
 export default function (world) {
   const T = world.T, tpl = templates(), tex = atlas(), leafM = foliageMat(tex), hard = hardAtlas(); hard.wrapS = THREE.RepeatWrapping;
-  const hardM = new THREE.MeshStandardMaterial({ map: hard, vertexColors: true, roughness: .92, side: THREE.DoubleSide }), rockM = cliffMat();
+  const hardM = new THREE.MeshStandardMaterial({ map: hard, vertexColors: true, roughness: .92, side: THREE.DoubleSide }), rockM = cliffMat(); grime(hardM, .08);
   const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex(), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   shadeM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb, vColor.r);'); };
   const inTown = s => (townAt(s) ?? 'farm') !== 'farm';

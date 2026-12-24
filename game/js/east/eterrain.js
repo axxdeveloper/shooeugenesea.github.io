@@ -1,4 +1,5 @@
 import { night } from '../relief.js';
+import { GROUNDTEX, tufts, bushes } from '../flora-tex.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise } from '../track.js';
 import { landMaterial } from '../relief.js';
@@ -9,37 +10,31 @@ import { C, AIRED, SUHUA } from './cfg.js';
 export const CELL = FC, MID = FC * N, SUB = 24, COARSE = 6;
 export const key = (i, j) => (i + 8192) * 16384 + j + 8192;
 const GROUND = `
-vec3 bare(vec2 p, float h, vec3 n, vec4 w, float px){
-  vec3 g = land(p, w, px); g = mix(g, vec3(dot(g, vec3(.3, .6, .1))), .2);
-  float steep = 1. - smoothstep(.62, .82, n.y);
-  if (steep < .01) return g;
-  vec2 m = n.xz * n.xz; m /= m.x + m.y + 1e-5;
-  float q = max(px, fwidth(h) * .7);
-  #define TRI(sx, sy) (ln2(vec2(p.y / (sx), h / (sy))) * m.x + ln2(vec2(p.x / (sx), h / (sy))) * m.y)
-  vec3 green = mix(rgb(44., 60., 34.), rgb(90., 106., 58.), TRI(9., 7.) * .7 + TRI(31., 23.) * .3) * (.7 + .6 * mix(.5, TRI(1.7, 1.3), fine(1.7, q)));
-  vec3 soil = rgb(122., 103., 78.) * (.75 + .5 * TRI(3., 2.));
-  vec3 rock = mix(rgb(100., 97., 90.), rgb(154., 149., 137.), TRI(23., 1.9) * .55 + TRI(7., 9.) * .45) * (.76 + .48 * mix(.5, TRI(1., .5), fine(.9, q)));
-  vec3 c = mix(green, soil, smoothstep(.62, .76, TRI(17., 11.)));
-  c = mix(c, rock, smoothstep(.3, .7, -w.w + (TRI(29., 19.) - .5) * 1.3 * step(.02, -w.w)));
-  return mix(g, c * .72, steep);
-}
+vec3 tri(sampler2D t, vec3 q, vec3 k, float size){ q /= size; return texture2D(t, q.zy).rgb * k.x + texture2D(t, q.xz).rgb * k.y + texture2D(t, q.xy).rgb * k.z; }
 vec3 gBump = vec3(0.);
 vec3 ground(vec2 p, float h, vec3 n, vec4 w, float px){
-  vec3 g = bare(p, h, n, w, px);
-  float wood = smoothstep(.12, .42, w.z) * mix(1., smoothstep(.04, .14, 1. - n.y), 1. - smoothstep(.42, .6, w.z)) * (1. - smoothstep(.1, .45, -w.w)) * (1. - step(.3, w.w)) * smoothstep(2., 5., h);
+  vec3 g = land(p, w, px);
+  float nat = (1. - clamp(w.x, 0., 1.)) * (1. - smoothstep(.12, .42, w.y)) * (1. - clamp(w.w, 0., 1.));
+  float steep = 1. - smoothstep(.66, .92, n.y), bare_ = smoothstep(.3, .7, -w.w);
+  vec3 P = vec3(p.x, h, p.y), k = n * n; k *= k; k /= k.x + k.y + k.z + 1e-5;
+  float m1 = ln2(p / 53.), m2 = ln2(p / 17. + 5.), m3 = ln2(vec2(p.x + p.y * .7, h * 2.) / 23.), high = smoothstep(2400., 2750., h);
+  float wood = smoothstep(.12, .42, w.z) * (1. - bare_) * smoothstep(2., 5., h);
+  vec3 gd = tri(uGrass, P, k, 3.1) / GRASS_AVG, gw = tri(uGrass, P.zyx + 7., k.zyx, 17.) / GRASS_AVG;
+  vec3 leafs = tri(uCanopy, P, k, 4.3), crowns = tri(uCanopy, P.zyx + 31., k.zyx, 37.);
+  vec3 stone = tri(uRock, P, k, 9.) * (tri(uRock, P, k, 43.).g / ROCK_AVG.g * .5 + .5) * 1.5;
+  vec3 tone = mix(rgb(44., 66., 30.), rgb(84., 100., 46.), smoothstep(.25, .75, m1));
+  tone = mix(tone, mix(rgb(132., 130., 62.), rgb(158., 142., 86.), m2), high * .9);
+  vec3 c = tone * mix(vec3(1.), gd, .7) * mix(vec3(1.), gw, .45);
+  vec3 scrubCol = leafs * (.28 + .6 * m2 * m1 + .34 * ln2(p / 5.3 + 41.)) * mix(vec3(1.), vec3(1.5, 1.35, .9), high);
+  float scrub = max(steep * .85, smoothstep(.5, .68, m2 * .6 + m3 * .4)) * (1. - high * .7);
+  c = mix(c, scrubCol, scrub);
+  c = mix(c, tri(uLitter, P, k, 4.) * .85, smoothstep(.66, .8, ln2(p / 7. + 19.)) * (1. - scrub) * .55);
+  c = mix(c, stone, max(bare_ * .9, max(smoothstep(.45, .7, 1. - n.y), high) * steep * smoothstep(.6, .7, m3 * .65 + ln2(vec2(p.x - p.y, h * 3.) / 6.) * .35)));
+  g = mix(g, c * mix(.8, .6, steep * (1. - high) * (1. - bare_)), nat);
   if (wood < .01) return g;
-  vec2 flatP = n.y > .72 ? p : vec2(abs(n.x) > abs(n.z) ? p.y : p.x, h * 1.15);
-  float mx = max(px, max(length(dFdx(flatP)), length(dFdy(flatP))));
-  vec2 q = flatP / 8.5;
-  q += (vec2(ln2(q * 1.3), ln2(q * 1.3 + 5.)) - .5) * .9;
-  vec2 i = floor(q), f = fract(q), away = vec2(0.); float best = 9., id = 0.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), c = o + .1 + .8 * vec2(lh(i + o), lh(i + o + 31.)) - f; float l = dot(c, c); if (l < best) { best = l; away = -c; id = lh(i + o + 7.); } }
-  float vis = fine(9., mx), dome = 1. - min(1., best * 1.5), stand = mix(.5, ln2(p / 57. + 3.), fine(57., mx));
-  vec3 crown = mix(rgb(34., 52., 26.), rgb(86., 104., 50.), mix(.5, id, vis) * .65 + stand * .35) * mix(.92, .42 + 1.05 * dome, vis) * (.72 + .56 * mix(.5, ln2(flatP / 1.6), fine(1.6, mx))) * (.78 + .44 * mix(.5, ln2(p / 23. + 11.), fine(23., mx)));
-  gBump = vec3(away.x, 0., away.y) * 1.7 * vis * wood;
-  float leaf = mix(.5, ln2(flatP / .42), fine(.42, mx)), sprig = mix(.5, ln2(flatP / 1.25 + 9.), fine(1.25, mx));
-  crown *= max(.35, 1. + (leaf - .5) * 1.1 + (sprig - .5) * .9);
-  return mix(g, crown, wood * .92);
+  vec3 forest = mix(leafs * (.55 + 7. * crowns.g), crowns, smoothstep(.12, .7, px)) * (.6 + 1. * ln2(p / 71. + 2.)) * (.45 + .55 * min(leafs.g / .05, 2.));
+  forest = mix(forest, forest * vec3(1.35, 1.2, .8), smoothstep(.55, .8, m1));
+  return mix(g, forest * mix(.46, .8, smoothstep(.15, .8, px)), wood * .94);
 }
 `;
 export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uNoise: { value: null }, uNt: night };
@@ -174,9 +169,41 @@ export class ETerrain {
     }
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const k = b * s + a; if (!this.dropped(c, k, k + s, k + 1)) ix.push(k, k + s, k + 1); if (!this.dropped(c, k + 1, k + s, k + s + 1)) ix.push(k + 1, k + s, k + s + 1); }
     for (const at_ of [t => t, t => n * s + t, t => t * s, t => t * s + n]) for (let t = 0; t <= n; t++) { const k = at_(t), m = v.length / 3; v.push(v[3 * k], v[3 * k + 1] - 5, v[3 * k + 2]); nn.push(nn[3 * k], nn[3 * k + 1], nn[3 * k + 2]); u.push(u[2 * k], u[2 * k + 1]); w.push(w[4 * k], w[4 * k + 1], w[4 * k + 2], w[4 * k + 3]); if (t && Number.isNaN(c.ty[k]) && Number.isNaN(c.ty[at_(t - 1)])) { const p = at_(t - 1); ix.push(p, k, m - 1, k, m, m - 1, p, m - 1, k, k, m - 1, m); } }
-    const m = new THREE.Mesh(geometry(v, nn, u, w, ix), this.mat); m.renderOrder = 2; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.userData.pos = [x0, z0]; this.scene.add(m); this.made.set(key(i, j), m); this.midDirty(i, j); return m;
+    const m = new THREE.Mesh(geometry(v, nn, u, w, ix), this.mat); m.renderOrder = 2; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.userData.pos = [x0, z0]; this.tuft(m, c, x0, z0, i, j); this.scene.add(m); this.made.set(key(i, j), m); this.midDirty(i, j); return m;
   }
-  dropNear(k) { const m = this.made.get(k); this.scene.remove(m); m.geometry.dispose(); this.made.delete(k); const [x, z] = m.userData.pos; this.midDirty(Math.round(x / FC), Math.round(z / FC)); }
+  dropNear(k) { const m = this.made.get(k); this.scene.remove(m); m.geometry.dispose(); for (const q of m.children) q.levels[0].object.dispose(); this.made.delete(k); const [x, z] = m.userData.pos; this.midDirty(Math.round(x / FC), Math.round(z / FC)); }
+  tuft(m, c, x0, z0, i, j) {
+    if (c.n !== SUB) return;
+    const s = c.n + 1, st = FC / c.n, list = [], shrubs = [], D = new THREE.Object3D(), tint = new THREE.Color();
+    const low = this.T.coast(this.T.near(x0 + FC / 2, z0 + FC / 2).s).dist < 500 ? 1.5 : -Infinity;
+    let seed = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) >>> 0; const R = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let k = 0, many = matchMedia('(pointer: coarse)').matches ? 500 : 1300; k < many; k++) {
+      const u = R() * c.n, v = R() * c.n, a = u | 0, b = v | 0, p = u - a, q = v - b, o = b * s + a, off = c.ad[o];
+      if (!(off > -.35 && off < 15) || R() < off / 22) continue;
+      const corners = [c.h[o], c.h[o + 1], c.h[o + s], c.h[o + s + 1]], y = p + q <= 1 ? corners[0] + (corners[1] - corners[0]) * p + (corners[2] - corners[0]) * q : corners[3] + (corners[2] - corners[3]) * (1 - p) + (corners[1] - corners[3]) * (1 - q);
+      const rise = (Math.max(...corners) - Math.min(...corners)) / st;
+      if (rise > .4 || y < low) continue;
+      if (R() < .65) continue;
+      const wide = Math.min((off + .8) / .62, .55 + R() * R() * 1.3 + (off > 5 ? R() * .5 : 0));
+      list.push([u * st, y + (off < 1 ? .12 : 0), v * st, wide, wide * (.6 + R() * .7) * (off < 3 ? .65 : 1), R() * 3.14, R()]);
+    }
+    const each = matchMedia('(pointer: coarse)').matches ? 2 : 5, far = matchMedia('(pointer: coarse)').matches ? 100 : 170, mid = FC / 2;
+    for (let b = 0; b < c.n; b++) for (let a = 0; a < c.n; a++) {
+      const o = b * s + a, off = c.ad[o], h0 = c.h[o], h1 = c.h[o + 1], h2 = c.h[o + s], h3 = c.h[o + s + 1], rise = (Math.max(h0, h1, h2, h3) - Math.min(h0, h1, h2, h3)) / st;
+      if (!(off > -.6 && off < 11 && rise > .4 && rise < 3.4 && h0 >= low)) continue;
+      for (let k = 0; k < each; k++) {
+        const p = R(), q = R(), y = p + q <= 1 ? h0 + (h1 - h0) * p + (h2 - h0) * q : h3 + (h2 - h3) * (1 - p) + (h1 - h3) * (1 - q), size = Math.min((Math.max(0, off) + .8) / .9, .55 + R() * R());
+        shrubs.push([(a + p) * st, y - size * .3, (b + q) * st, size, size * (.6 + R() * .6), R() * 3.14, R() * .8]);
+      }
+    }
+    for (const [kind, items] of [[tufts, list], [bushes, shrubs]]) {
+      if (!items.length) continue;
+      const im = new THREE.InstancedMesh(kind.g, kind.mat, items.length);
+      items.forEach(([x, y, z, sx, sy, ry, t], k) => { D.position.set(x - mid, y, z - mid); D.rotation.y = ry; D.scale.set(sx, sy, sx); D.updateMatrix(); im.setMatrixAt(k, D.matrix); im.setColorAt(k, tint.setRGB(.7 + t * .55, .78 + t * .38, .68 + (1 - t) * .28)); });
+      im.computeBoundingSphere(); im.receiveShadow = true;
+      const lod = new THREE.LOD(); lod.position.set(mid, 0, mid); lod.addLevel(im, 0); lod.addLevel(new THREE.Object3D(), far + mid * .5); m.add(lod);
+    }
+  }
   midDirty(i, j) { const q = this.mid.get(key(Math.floor(i / N), Math.floor(j / N))); if (q) q.dirty = true; }
   midTile(ti, tj) {
     const T = this.T, x0 = ti * MID, z0 = tj * MID, s = N + 3, hs = new Float32Array(s * s), v = [], nn = [], u = [], w = [], at = (a, b) => hs[(b + 1) * s + a + 1];

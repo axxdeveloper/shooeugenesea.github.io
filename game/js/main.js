@@ -42,6 +42,7 @@ import { Viaduct, install, cross, same, place as onDeck, lanesOf, NOSE as SPLIT,
 import { loadRamps, buildRamp, START_U, LAMP_OFF, LAMP_ON, flashers } from './ramps.js';
 import { entryHud } from './entry.js';
 import { Governor, Meter } from './perf.js';
+import { roadLook, paintLook, grime, POST_HEAD, POST_SCENE, POST_GRADE, postUniforms, postFrame } from './look.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
 const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
 const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
@@ -62,16 +63,14 @@ const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 90
 for (const m of racer.mats) Object.assign(m, { transparent: true, opacity: 0, blending: THREE.NoBlending });
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) }), post = new THREE.Scene(), pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 // Motion blur: each pixel's depth gives its world position; the real camera move since the last frame gives its screen velocity.
-const SHUTTER = 1 / 75, pm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { N: 14 }, uniforms: { t: { value: rt.texture }, z: { value: rt.depthTexture }, back: { value: new THREE.Matrix4() }, amt: { value: 0 } },
+const SHUTTER = 1 / 75, pm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { N: 14 }, uniforms: { t: { value: rt.texture }, z: { value: rt.depthTexture }, back: { value: new THREE.Matrix4() }, amt: { value: 0 }, ...postUniforms() },
   vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform highp sampler2D z; uniform highp mat4 back; uniform float amt;
+  fragmentShader: `${POST_HEAD}varying vec2 u; uniform sampler2D t; uniform highp sampler2D z; uniform highp mat4 back; uniform float amt;
   void main(){ vec4 o = texture2D(t, u); vec3 s = o.rgb;
     if (amt > 0. && o.a > .5) { highp vec4 n = vec4(vec3(u, texture2D(z, u).r) * 2. - 1., 1.), p = back * n; vec2 d = p.w > .01 ? (n.xy - p.xy / p.w) * .5 * amt : vec2(0.); d *= min(1., .16 / max(length(d), 1e-5));
-      if (length(d) > .0008) { float w = 1., j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); for (int i = 0; i < N; i++) { vec4 q = texture2D(t, u + d * ((float(i) + j) / float(N) - .5)); float a = step(.5, q.a); s += min(q.rgb, vec3(4.)) * a; w += a; } s /= w; } }
-    gl_FragColor = vec4(s, 1.);
+      if (length(d) > .0008) { float w = 1., j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); for (int i = 0; i < N; i++) { vec4 q = texture2D(t, u + d * ((float(i) + j) / float(N) - .5)); float a = step(.5, q.a); s += min(q.rgb, vec3(4.)) * a; w += a; } s /= w; } }${POST_SCENE}    gl_FragColor = vec4(s, 1.);
     #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }` }); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pm)); post.children[0].frustumCulled = false;
+    #include <colorspace_fragment>${POST_GRADE}  }` }); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pm)); post.children[0].frustumCulled = false;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, before = { m: new THREE.Matrix4(), o: null, t: 0 };
 const LOCAL = new THREE.Vector3(), holds = (m, L, W) => { if (!m.visible || Math.abs(m.position.x - cam.position.x) > 12 || Math.abs(m.position.z - cam.position.z) > 12) return m.userData.held = false; m.updateMatrixWorld(); m.worldToLocal(LOCAL.copy(cam.position)); const e = m.userData.held ? .6 : .25; return m.userData.held = Math.abs(LOCAL.x) < W / 2 + e && Math.abs(LOCAL.z) < L / 2 + e && LOCAL.y > -.5 && LOCAL.y < 4.2; };
 const around = () => { if (G.mode === 'menu') return []; const hid = [...cars.filter(c => holds(c.g, c.L || 5, c.W || 2)).map(c => c.g), ...rivals.filter(r => holds(r.car.root, BL, BW)).map(r => r.car.root)]; for (const m of hid) m.visible = false; return hid; };
@@ -79,7 +78,7 @@ const draw = () => {
   cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
   if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
   if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt * Math.max(0, 1 - G.shake * 5) : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
-  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
+  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); postFrame(pm.uniforms, cam, rt, scene, sky.night, lite()); const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
 let ratio = 1;
 const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
 const tier = () => {
@@ -188,7 +187,9 @@ const cliff = G.cliffFx = makeCliff({ G, T, world, course, scene, cam, racer, cr
 G.qualifies = (s, side) => !!X && qualifies(T, world, s, side);
 { const b = $('#cliffx'), put = () => { b.textContent = '墜崖畫面：' + (store.get('cliff', true) ? '開' : '關'); }; b.hidden = !X; b.onclick = () => { store.set('cliff', !store.get('cliff', true)); put(); }; put(); }
 const air = G.air = makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, racer, M: ROADS, lite, sound: () => snd && !asleep && { ac, bus: snd.bus }, X: !!X, LANE, toast: (...a) => toast(...a) });
-const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#car').textContent = '車種：' + CAR.name; $('#car').onclick = () => { const next = CAR.id === 'f1' ? CARS.coupe : CARS.f1; if (G.car !== CAR) return; G.car = next; $('#car').textContent = '車種：' + next.name; store.set('car', next.id); setTimeout(() => location.reload(), 60); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
+
+roadLook(ROADS.road); roadLook(ROADS.road2); paintLook(ROADS.white); paintLook(ROADS.yellow); grime(ROADS.build, .2); grime(ROADS.conc, .06);
+const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
 course.set(store.get('rest', true)); const showRest = () => { $('#pit').textContent = '休息站賽道：' + (course.on ? '開' : '關'); }; $('#pit').onclick = () => { course.set(!course.on); store.set('rest', course.on); world.reset(); menu(); world.update(G.s, O, true); };
 const low = s => T.ramp(s) || course.lo(s) > 1.2 ? T.laneCount(s) - 2 : 0;
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);

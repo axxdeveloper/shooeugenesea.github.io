@@ -1,3 +1,4 @@
+import { grime } from '../look.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../track.js';
 import { box as gb, cyl as gc, merge, paint, parkedGeo } from '../cars.js';
@@ -67,6 +68,7 @@ export const material = () => {
     s.fragmentShader = 'uniform float uNight; varying float vGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vGlow * (vGlow > 1.5 ? .12 + uNight : uNight);');
   };
   mat.customProgramCacheKey = () => 'easttown';
+  grime(mat, .17);
   return mat;
 };
 
