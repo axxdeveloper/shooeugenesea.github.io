@@ -84,6 +84,28 @@ function passing(get, G, T, cars) {
     if (inside !== !!tun) tun = inside ? 1 : 0, set(send.gain, inside ? .8 : 0, .15);
   };
 }
+let murmur = null;
+function crowdSound(s, G) {
+  if (!s) return;
+  const ac = s.ac, now = ac.currentTime;
+  let heard = 0, pan = 0;
+  if (G.mode === 'race' && !document.hidden) for (const c of G.cheer ?? []) { const v = Math.min(1, c.size / 60) / (1 + (Math.hypot(c.distance, c.side) / 30) ** 2); heard += v; pan += v * Math.max(-.8, Math.min(.8, c.side / (c.distance * .5 + 6))); }
+  if (!murmur || murmur.ac !== ac) {
+    if (!heard) return;
+    const buf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), out = ac.createGain(), side = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); src.buffer = buf; src.loop = true; out.gain.value = 0; out.connect(side); src.start();
+    for (const [f, q, level, rate, swing] of [[430, 3.5, 1, .43, 90], [880, 4.5, .7, .71, 170], [1650, 5, .28, 1.13, 260]]) {
+      const bp = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain(), wob = ac.createOscillator(), amp = ac.createGain();
+      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = level; lfo.frequency.value = rate; depth.gain.value = swing; wob.frequency.value = rate * 3.7; amp.gain.value = level * .35;
+      lfo.connect(depth).connect(bp.frequency); wob.connect(amp).connect(g.gain); src.connect(bp).connect(g).connect(out); lfo.start(); wob.start();
+    }
+    murmur = { ac, out, side, bus: null };
+  }
+  if (murmur.bus !== s.bus) { murmur.side.disconnect(); murmur.side.connect(murmur.bus = s.bus); }
+  const g = murmur.out.gain;
+  g.cancelScheduledValues(now); g.setTargetAtTime(.12 * Math.min(1, heard), now, .25); g.setTargetAtTime(0, now + .3, .12);
+  if (murmur.side.pan) murmur.side.pan.setTargetAtTime(heard ? pan / heard : 0, now, .1);
+}
 export function sfx(get, G, T, course, cars) {
   const sweep = passing(get, G, T, cars);
   let quiet = 0, last = 0, lastAt = 0, clock = 0, next = 0, hot = null, glare = null, voices = [];
@@ -144,7 +166,7 @@ export function sfx(get, G, T, course, cars) {
       last = v; lastAt = now; CRASH[k](s.ac, s.bus, now, k === 'rail' || k === 'cone' ? 1 : Math.min(1, v / .9)); api.log.push(k);
     },
     update(dt) {
-      clock += dt; sweep(dt);
+      clock += dt; sweep(dt); crowdSound(get(), G);
       for (const c of flashing) if ((c.flash -= dt) <= 0 || G.mode !== 'race' || !shown(c)) dark(c); else c.head.material = c.flash % .24 > .1 ? glare : c.plain;
       for (const c of cars) {
         if (c.lamp > 0) { const m = c.braked; if ((c.lamp -= dt) <= 0 && c.tail && m) m.material = c.tail; }

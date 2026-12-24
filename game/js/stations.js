@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, rng, noise } from './track.js';
 import { M, tools } from './world.js';
 import { box, cyl, merge, paint, parkedGeo } from './cars.js';
+import { still, soul, CROWD } from './crowd.js';
 const { canvas, fit, panel, unit, TREES, hedge, lampPole, lampHead } = tools, col = h => new THREE.Color(h), C = new Map(), rgb = h => { let c = C.get(h); if (!c) C.set(h, c = col(h)); return c; };
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', BRUSH = '"Kaiti TC","BiauKai","DFKai-SB","Noto Serif TC",serif', D2 = THREE.DoubleSide;
 
@@ -87,23 +88,7 @@ function* kit() {
   const beam = (a, b, t, c, n = 4) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); return paint(new THREE.CylinderGeometry(t, t, d.length(), n).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2), c); };
   const limb = (a, b, r0, r1, c, n = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A); return paint(new THREE.CylinderGeometry(r1, r0, d.length(), n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())).translate(A.x + d.x / 2, A.y + d.y / 2, A.z + d.z / 2), c); };
   const ball = (r, x, y, z, c, sx = 1, sy = 1, sz = 1, w = 6, h = 4) => paint(new THREE.SphereGeometry(r, w, h).scale(sx, sy, sz).translate(x, y, z), c);
-  // pose 0 standing, 1 walking, 2 on a phone, 3 sitting; faces -z
-  const person = (shirt, pants, hair, pose, style, skin = '#c9956f') => {
-    const sit = pose === 3, hip = sit ? .53 : .9, v = [], torso = [[0, 0], [.135, 0], [.128, .14], [.158, .34], [.182, .47], [.15, .545], [.055, .59], [0, .59]].map(q => new THREE.Vector2(...q));
-    for (const k of [-1, 1]) {
-      const step = pose === 1 ? k * .22 : 0, knee = sit ? [k * .11, .55, -.4] : [k * .095, .49, -step * .5 - .02], foot = sit ? [k * .12, .08, -.42] : [k * .1, .08 + (pose === 1 && k > 0 ? .05 : 0), -step];
-      v.push(limb([k * .082, hip, 0], knee, .082, .062, pants), limb(knee, foot, .062, .046, style % 4 === 3 ? skin : pants), ball(.06, foot[0], foot[1] - .025, foot[2] - .055, '#2a2725', .9, .7, 1.75, 5, 3));
-      const sh = [k * .2, hip + .49, 0], el = pose === 2 && k > 0 ? [.27, hip + .24, -.04] : sit ? [k * .25, hip + .23, -.07] : [k * .25, hip + .21, step * .35], hd = pose === 2 && k > 0 ? [.1, hip + .42, -.24] : sit ? [k * .14, hip + .07, -.26] : [k * .265, hip - .05, step * .6 - .02];
-      v.push(ball(.066, sh[0] * .93, sh[1] - .02, 0, shirt, 1, 1, 1, 5, 3), limb(sh, el, .052, .04, shirt, 5), limb(el, hd, .037, .028, skin, 5), ball(.034, hd[0], hd[1] - .02, hd[2], skin, 1, 1.25, .8, 5, 3));
-    }
-    v.push(paint(new THREE.LatheGeometry(torso, 8).scale(1, 1, .66).translate(0, hip - .02, 0), shirt), ball(.135, 0, hip + .01, 0, pants, 1, .75, .72), limb([0, hip + .55, 0], [0, hip + .64, -.008], .05, .045, skin), ball(.108, 0, hip + .74, -.012, skin, .93, 1.13, 1, 8, 5));
-    v.push(paint(new THREE.SphereGeometry(.119, 8, 4, 0, 6.29, 0, 1.75).rotateX(.42).scale(.97, 1.1, 1.05).translate(0, hip + .752, .006), hair));
-    if (style % 3 === 1) v.push(ball(.11, 0, hip + .67, .055, hair, 1, 1.3, .6));
-    if (style % 5 === 2) v.push(paint(new THREE.CylinderGeometry(.075, .13, .08, 9).translate(0, hip + .85, -.01), '#e6dfcd'), paint(new THREE.CylinderGeometry(.19, .19, .012, 10).translate(0, hip + .815, -.01), '#e6dfcd'));
-    if (style === 1 || style === 6) v.push(ball(.14, 0, hip + .29, .17, style === 1 ? '#2f4a6b' : '#3a3a3c', 1, 1.25, .62));
-    if (style === 3 || style === 5) v.push(ball(.1, -.33, hip - .2, 0, style === 3 ? '#8a5a34' : '#d9d6cc', .65, 1.05, 1.1), limb([-.27, hip - .03, 0], [-.33, hip - .12, 0], .008, .008, '#444', 4));
-    return merge(v);
-  };
+  const person = (shirt, pants, hair, pose, style, skin = '#c9956f') => still(shirt, pants, hair, pose, style, skin);
   yield;
   const chair = (c = '#b9bfc4') => [box(.46, .05, .44, 0, .46, 0, c), box(.46, .42, .04, 0, .72, .22, c), ...[-1, 1].map(k => box(.04, .46, .4, k * .2, .23, 0, '#8d9296'))];
   const table = () => merge([cyl(.45, .45, .04, 0, .74, 0, '#c9ced2', 14), cyl(.04, .05, .72, 0, .37, 0, '#9aa0a5', 6), ...[0, 1, 2, 3].flatMap(i => chair().map(g => g.translate(0, 0, .75).rotateY(i * Math.PI / 2)))]);
@@ -699,7 +684,7 @@ function* make(b, g, o) {
       const h = headOf(f), out = f.nz * f.tx - f.nx * f.tz < 0 ? 0 : Math.PI, far = f.face > .2 && f.L > 12;
       for (let a = 1, i = 0; a < f.L; a += 2.1, i++) {
         const reach = Math.min(depth - .4, f.room(depth)); if (reach < 3) break; const v = f.at(a, reach, up), w = f.at(a, reach - 1.1, up), ok_ = p => clear(p[0], p[2]) > 8.2 && !fps.some(fp => inside([p[0], p[2]], fp.pts));
-        if (far && ok_(v)) { if (a % 10 < 7.5) put(K.rail, v[0], v[1], v[2], h); if (R2() < .55 && ok_(w)) put(K.people[R2() * 8 | 0], w[0] + R2() * .6 - .3, w[1], w[2] + R2() * .6 - .3, h + out + R2() * 1.2 - .6, 1, .93 + R2() * .12, 1); }
+        if (far && ok_(v)) { if (a % 10 < 7.5) put(K.rail, v[0], v[1], v[2], h); if (R2() < .7 && ok_(w)) { const yaw = h + out + R2() * .8 - .4, P_ = rng((w[0] * 31 + w[2] * 17) | 0); (g.userData.watch ??= []).push(soul(P_, { x: w[0] + o.x + P_() * .6 - .3, y: w[1] + o.y, z: w[2] + o.z + P_() * .6 - .3, yaw: -yaw })); } }
         const q = f.at(a, reach * .55, up); if (!ok_(q)) continue;
         if (i % 6 === 1) { put(K.bench, q[0], q[1], q[2], h + out + Math.PI); if (R2() < .7) put(K.sitters[R2() * 4 | 0], q[0] + f.tx * (R2() - .5), q[1], q[2] + f.tz * (R2() - .5), h + out + Math.PI + Math.PI); }
         else if (i % 6 === 2) put(K.bins[i % 3], q[0], q[1], q[2], h + out);
@@ -714,6 +699,17 @@ function* make(b, g, o) {
     // plant boxes along the walls
     for (const f of M_?.frames ?? []) if (f.L > 8 && name !== '西螺') for (let a = 1.5; a < f.L - 1.5; a += name === '泰安' ? 9 : 5.5) { const e = f.room(2.6); if (e < 2) break; const v = f.at(a, Math.min(e, 2.9) - .3, .1); put(box(1.6, .5, .6, 0, .25, 0, '#8d877c'), v[0], v[1], v[2], headOf(f)); put(K.bed(name === '新營' ? ['#c2187a', '#d9368f', '#3d7a30'] : ['#3f7a2e', '#59933a', '#a8322a']), v[0], v[1] + .4, v[2], headOf(f), .8, 1.4, .6); }
     g.userData.crowd = crowd;
+    const P_ = rng((b.s0 | 0) + 91), people = g.userData.watch ??= [], want = people.length + 20;
+    const open_ = v => clear(v[0], v[2]) > 8.6 && !fps.some(fp => inside([v[0], v[2]], fp.pts));
+    for (let tries = 0; tries < 500 && people.length < want && plazas.length; tries++) {
+      const { f, depth, up } = plazas[P_() * plazas.length | 0], reach = Math.min(depth - .6, f.room(depth)); if (reach < 2.4 || f.L < 8) continue;
+      const a = 3 + P_() * (f.L - 6), c = 1.2 + P_() * (reach - 1.5), v = f.at(a, c, up); if (![-3, 0, 3].every(k => open_(f.at(a + k, c, up)))) continue;
+      const along = -headOf(f) + (P_() < .5 ? 0 : Math.PI), put_ = (w, yaw, act, size) => people.push(soul(P_, { x: w[0] + o.x, y: w[1] + o.y, z: w[2] + o.z, yaw, size }, act)), r = P_();
+      if (r < .6) put_(v, -(headOf(f) + (f.nz * f.tx - f.nx * f.tz < 0 ? 0 : Math.PI)), 6);
+      else if (r < .85) { const m = f.at(a + .75, c, up); if (!open_(m)) continue; put_(v, along, 11); put_(m, along + Math.PI, 11); }
+      else { put_(v, along, 0); const m = f.at(a + .45, c, up); if (open_(m)) put_(m, along, 0, .68); }
+    }
+    if (g.userData.watch) CROWD.add(g, g.userData.watch, g);
   }
   yield;
 

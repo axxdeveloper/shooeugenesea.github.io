@@ -33,7 +33,7 @@ export class Ramp extends Branch {
     { const lift = y.slice(), free = i => !main[i] && !this.street(u(i)); for (let i = 0; i < n; i++) { const w = T.width(this.s[i]), top = T.roadY(this.s[i]) + 6; if (!free(i) || this.d[i] < -w - 10 || this.d[i] > w + 8 || lift[i] < top - 5 || T.at(T.up, this.s[i]) > 4) continue; for (let k = 0; k < n; k++) if (free(k)) y[k] = Math.max(y[k], top - Math.abs(k - i) * st * .064); } }
     for (let j = 0; j < n; j += 2) for (let i = 0; i < j - 30; i += 2) if (Math.hypot(this.x[i] - this.x[j], this.z[i] - this.z[j]) < 13.5 && Math.abs(y[j] - y[i]) < 5 && Math.abs(y[j] - y[i]) > .3) { const hi = main[j] ? i : main[i] || y[j] >= y[i] ? j : i; if (main[hi]) continue; const to = y[i + j - hi] + 5.2; for (let k = 0; k < n; k++) if (!main[k]) y[k] = Math.max(y[k], to - Math.abs(k - hi) * st * .064); }
     this.y = y;
-    this.turn = this.turn.map(v => v < 48 ? v * .86 : v); for (let i = n - 1; i >= 0; i--) this.v[i] = Math.min(this.turn[i], i < n - 1 ? Math.sqrt(this.v[i + 1] ** 2 + 2 * st * .55 * Math.min(16 + .0044 * this.v[i + 1] ** 2, 50)) : this.turn[i]);
+    for (let i = n - 1; i >= 0; i--) this.v[i] = Math.min(this.turn[i], i < n - 1 ? Math.sqrt(this.v[i + 1] ** 2 + 2 * st * .55 * Math.min(16 + .0044 * this.v[i + 1] ** 2, 50)) : this.turn[i]);
     if (!on) for (let i = 0; i < n; i++) this.v[i] = Math.min(this.v[i], Math.sqrt(20 * Math.max(0, this.L - 12 - i * this.step)));
     const hit = []; for (let k = 0; k < n; k++) { const i = on ? n - 1 - k : k, w = T.width(this.s[i]); if (this.d[i] - 6.6 < w + 3.6 && this.d[i] + 6.6 > w + 2.8) hit.push(this.s[i]); else if (hit.length) break; }
     const a = Math.min(...hit) - 6, b = Math.max(...hit) + 6; this.mouth = [[a, b], [b, b]];

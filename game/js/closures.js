@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { clamp, smooth, LANE } from './track.js';
+import { clamp, smooth, LANE, rng } from './track.js';
+import { soul, CROWD } from './crowd.js';
 import { merge, paint, box } from './cars.js';
 const HALF = .95, THICK = .42, CAP = { cone: 1600, wall: 2400, board: 40 }, STEP = 2;
 const std = o => new THREE.MeshStandardMaterial({ roughness: .6, ...o });
@@ -22,10 +23,12 @@ export class Closures {
   }
   lane(s, x, z) { const T = this.T, p = T.pos(s, 0, {}); return (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h); }
   build(a, b) {
-    const T = this.T, K = this.K, out = { cone: [], wall: [], l: [], r: [] }, o = this.o = T.pos(clamp(a, 0, T.length - 1), 0, {}); a = Math.max(0, a); b = Math.min(T.length - 2, b);
+    const T = this.T, K = this.K, out = { cone: [], wall: [], l: [], r: [], worker: [] }, o = this.o = T.pos(clamp(a, 0, T.length - 1), 0, {}); a = Math.max(0, a); b = Math.min(T.length - 2, b);
     const P = {}, at = (s, d, dy = 0) => { T.pos(clamp(s, 0, T.length - 1), d, P); return { x: P.x, y: P.y + dy, z: P.z, h: P.h }; };
     const line = (pts, kind = 'wall') => { for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)], h = pts.length > 1 ? Math.atan2(q.x - r.x, -(q.z - r.z)) : p.h; out[p.kind ?? kind].push({ ...p, h }); } };
     this.gaps(a, b, at, line, out); this.funnels(a, b, at, line, out); this.sides(a, b, line, out);
+    const R = rng(Math.round(a));
+    CROWD.add('workers', out.worker.map(p => soul(R, { x: p.x, y: p.y, z: p.z, yaw: Math.PI - p.h, shirt: '#ee7a1c', pants: '#2c3444', size: 1 }, 7)));
     const X = new THREE.Object3D(), red = new THREE.Color('#d0271d'), white = new THREE.Color('#f1f1ea');
     for (const [list, mesh, cap] of [[out.cone, this.cone, CAP.cone], [out.wall, this.wall, CAP.wall], [out.l, this.boards[0], CAP.board], [out.r, this.boards[1], CAP.board]]) {
       mesh.count = Math.min(cap, list.length);
@@ -43,6 +46,7 @@ export class Closures {
         const open = s => { const s0 = Math.floor(s / 400) * 400; return !(s0 + 200 < T.e0 || T.at(T.water, s0 + 200) > .5 || T.at(T.up, s0 + 200) > 5); };
         const face = s => T.width(s) + 1.7 + HALF, pts = []; for (let s = from; s <= to; s += STEP) if (open(s)) pts.push(at(s, face(s) + THICK / 2 + .02));
         if (!pts.length) continue; line(pts);
+        for (const s of [from + 16, to - 16]) if (open(s)) out.worker.push(at(s, face(s) + 1.1));
         for (const [end, k] of [[from, -1], [to, 1]]) if (open(end)) for (let i = 1; i <= 4; i++) out.cone.push(at(end + k * i * 1.6, face(end) + .2 + i * .12));
         const end = dir > 0 ? from : to; if (open(end)) out.l.push(at(end - 6, T.width(end) + 3.75));
         const A = dir > 0 ? q[0] - 260 : q[0] + 30, B = A + (dir > 0 ? 450 : 450), ramp = s => { const t = dir > 0 ? (s - A) / (B - A) : (B - s) / (B - A); return [T.width(s) - 2 + 21 * smooth(0, .95, t) ** 1.25, 5.5 * smooth(.35, 1, t) * (/系統/.test(q[1]) ? 1 : .55)]; }, mid = dir > 0 ? A + 270 : B - 270;

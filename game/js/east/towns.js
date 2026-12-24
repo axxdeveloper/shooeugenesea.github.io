@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../track.js';
 import { box as gb, cyl as gc, merge, paint, parkedGeo } from '../cars.js';
 import { C } from './cfg.js';
+import { still, soul, CROWD } from '../crowd.js';
 
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 export const SHOPS = ['阿發雜貨', '茗香茶行', '老街茶鋪', '溪畔茶莊', '春田麵店', '海味小吃', '順風機車', '金順五金', '大吉藥局', '永豐米行', '福來早餐', '浪花咖啡', '南灣衝浪', '暖泉會館', '湯悅飯店', '現撈海產', '烤小鳥', '旗魚丸湯', '冷氣水電', '輪胎行', '阿珠便當', '手工剉冰', '米苔目', '牛肉麵', '釋迦專賣', '金針山產', '海風商行', '滿家百貨', '阿嬤豆花', '包種茶', '洋蔥特產', '港邊餐廳'];
@@ -120,22 +121,7 @@ export class Kit {
 const Y = new THREE.Vector3(0, 1, 0);
 const limb = (a, b, r0, r1, c, n = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A); return paint(new THREE.CylinderGeometry(r1, r0, d.length(), n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.clone().normalize())).translate(A.x + d.x / 2, A.y + d.y / 2, A.z + d.z / 2), c); };
 const WEAR = [['#c25a44', '#2e3445', '#1b1714', 0], ['#e3e1da', '#3f4146', '#2a1f18', 1], ['#3d6a8a', '#6e604b', '#141414', 2], ['#48705a', '#26282d', '#8a8680', 1], ['#d9a62c', '#3b4352', '#161210', 0], ['#bd8293', '#bcb6a8', '#241a14', 2]];
-const human = ([shirt, pants, hair, pose], i) => {
-  const hip = .88, v = [], skin = '#c9956f';
-  for (const k of [-1, 1]) {
-    const step = pose === 1 ? k * .22 : 0, knee = [k * .095, .48, step * .5 + .02], foot = [k * .1, .08, step];
-    v.push(limb([k * .085, hip, 0], knee, .082, .062, pants), limb(knee, foot, .062, .046, pants), gb(.1, .08, .24, foot[0], .045, foot[2] + .05, '#2a2725'));
-    const up = pose === 2 && k > 0, sh = [k * .2, hip + .49, 0], el = up ? [.27, hip + .24, .04] : [k * .26, hip + .21, -step * .35], hd = up ? [.1, hip + .42, .24] : [k * .27, hip - .05, -step * .6 + .02];
-    v.push(limb(sh, el, .058, .042, shirt), limb(el, hd, .038, .028, skin), gb(.055, .085, .05, hd[0], hd[1] - .03, hd[2], skin));
-  }
-  const torso = [[0, 0], [.135, 0], [.128, .14], [.16, .34], [.19, .48], [.14, .56], [0, .6]].map(q => new THREE.Vector2(...q));
-  v.push(paint(new THREE.LatheGeometry(torso, 7).scale(1, 1, .66).translate(0, hip - .02, 0), shirt), gb(.27, .14, .18, 0, hip, 0, pants), limb([0, hip + .55, 0], [0, hip + .66, .008], .05, .045, skin), paint(new THREE.SphereGeometry(.108, 7, 5).scale(.93, 1.13, 1).translate(0, hip + .74, .012), skin));
-  v.push(paint(new THREE.SphereGeometry(.12, 7, 3, 0, 6.29, 0, 1.75).rotateX(-.42).scale(.97, 1.1, 1.05).translate(0, hip + .752, -.006), hair));
-  if (i % 3 === 1) v.push(gb(.17, .2, .08, 0, hip + .67, -.07, hair));
-  if (i === 3) v.push(gc(.075, .13, .08, 0, hip + .86, .01, '#e6dfcd', 8), gc(.2, .2, .012, 0, hip + .825, .01, '#e6dfcd', 9));
-  return merge(v);
-};
-const humanFar = ([shirt, pants, hair]) => merge([gb(.28, .86, .18, 0, .43, 0, pants), gb(.4, .62, .24, 0, 1.17, 0, shirt), gb(.2, .24, .2, 0, 1.62, 0, hair)]);
+const human = ([shirt, pants, hair, pose], i) => still(shirt, pants, hair, pose, i);
 const side = (pts, w, c) => paint(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: w, bevelEnabled: true, bevelSize: .025, bevelThickness: .03, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2), c);
 const tyre = z => [gc(.25, .25, .1, 0, .25, z, '#141517', 11, 0, Math.PI / 2), gc(.12, .12, .115, 0, .25, z, '#9aa0a4', 8, 0, Math.PI / 2)];
 const vespa = () => merge([...tyre(-.62), ...tyre(.66),
@@ -150,7 +136,7 @@ const vespaFar = () => merge([gb(.12, .48, .48, 0, .24, -.62, '#141517'), gb(.12
 const CARS = [['sedan', 0], ['sedan', 3], ['hatch', 1], ['suv', 1], ['mpv', 0], ['pickup', 0]], CARTINT = ['#ffffff', '#3a3f45', '#c4554c', '#4a4f55', '#ffffff', '#4d78bd'];
 const geos = new Map(), geo = (kind, v, far) => {
   const k = kind + v + (far ? 'f' : ''); let g = geos.get(k);
-  if (!g) geos.set(k, g = kind === 'car' ? parkedGeo(...CARS[v], far).clone().rotateY(Math.PI) : kind === 'person' ? far ? humanFar(WEAR[v]) : human(WEAR[v], v) : far ? vespaFar() : vespa());
+  if (!g) geos.set(k, g = kind === 'car' ? parkedGeo(...CARS[v], far).clone().rotateY(Math.PI) : kind === 'person' ? human(WEAR[v], v) : far ? vespaFar() : vespa());
   return g;
 };
 const nearest = (list, c) => { const h = new THREE.Color(c), d = list.map(q => { const o = new THREE.Color(q); return (o.r - h.r) ** 2 + (o.g - h.g) ** 2 + (o.b - h.b) ** 2; }); return d.indexOf(Math.min(...d)); };
@@ -162,23 +148,24 @@ const NEAR = 40 * 40, FAR = 420 * 420, folk = () => {
   const root = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .15 }), pools = new Map(), X = new THREE.Object3D(), col = new THREE.Color(), lists = new Set(), at = new THREE.Vector3(1e9, 0, 0);
   let dirty = true;
   const pool = (kind, v, far) => {
-    const key = kind === 'car' && far ? 'carf' : kind === 'scooter' ? 'scooter' + (far ? 'f' : '') : kind === 'person' && far ? 'personf' + (v & 1) : kind + v; let m = pools.get(key);
-    if (!m) { m = new THREE.InstancedMesh(geo(kind, kind === 'car' && far ? 0 : kind === 'person' && far ? v & 1 : v, far), mat, far ? 700 : 200); m.userData.tint = kind === 'scooter' || kind === 'car' && far; m.castShadow = !far; m.receiveShadow = true; m.frustumCulled = false; if (m.userData.tint) m.setColorAt(0, col.set('#fff')); m.count = 0; pools.set(key, m); root.add(m); }
+    const key = kind === 'car' && far ? 'carf' : kind === 'scooter' ? 'scooter' + (far ? 'f' : '') : kind + v; let m = pools.get(key);
+    if (!m) { m = new THREE.InstancedMesh(geo(kind, kind === 'car' && far ? 0 : v, far), mat, far ? 700 : 200); m.userData.tint = kind === 'scooter' || kind === 'car' && far; m.castShadow = !far; m.receiveShadow = true; m.frustumCulled = false; if (m.userData.tint) m.setColorAt(0, col.set('#fff')); m.count = 0; pools.set(key, m); root.add(m); }
     return m;
   };
-  for (let v = 0; v < 6; v++) pool('car', v, false), pool('person', v, false);
+  for (let v = 0; v < 6; v++) pool('car', v, false);
   for (const far of [false, true]) pool('scooter', 0, far);
-  pool('car', 0, true); pool('person', 0, true); pool('person', 1, true);
+  pool('car', 0, true);
   return {
     root,
-    add(list) { for (const q of list) q.near ??= pool(q.kind, q.v, false), q.far ??= pool(q.kind, q.v, true); lists.add(list); dirty = true; },
-    drop(list) { if (lists.delete(list)) dirty = true; },
+    add(list) { CROWD.add(list, list.filter(q => q.kind === 'person')); for (const q of list) if (q.kind !== 'person') q.near ??= pool(q.kind, q.v, false), q.far ??= pool(q.kind, q.v, true); lists.add(list); dirty = true; },
+    drop(list) { CROWD.drop(list); if (lists.delete(list)) dirty = true; },
     update(state) {
       const cam = state.cam.position, x = cam.x + state.o.x, y = cam.y + state.o.y, z = cam.z + state.o.z;
       if (dirty || (x - at.x) ** 2 + (z - at.z) ** 2 > 16) {
         dirty = false; at.set(x, y, z);
         for (const m of pools.values()) m.count = 0;
         for (const list of lists) for (const q of list) {
+          if (q.kind === 'person') continue;
           const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d > FAR) continue;
           const m = d > NEAR ? q.far : q.near, n = m.count; if (n >= m.instanceMatrix.count) continue;
           X.position.set(q.x - x, q.y - y, q.z - z); X.rotation.set(0, q.yaw, 0); X.updateMatrix(); m.setMatrixAt(n, X.matrix); if (m.userData.tint) m.setColorAt(n, col.set(q.color)); m.count = n + 1;
@@ -349,7 +336,7 @@ export default function (world) {
       const free = (s, d, r) => !T.onBridge(s) && !T.inTunnel(s) && world.clear(s, d, r);
       const list = [], tail = { '-1': [], 1: [] };
       const stand = (kind, v, x, y, z, yaw, color) => list.push({ kind, v, color, x: q.origin.x + D.x + x * D.cos + z * D.sin, y: q.origin.y + D.y + y, z: q.origin.z + D.z - x * D.sin + z * D.cos, yaw: D.a + yaw });
-      const bike = (x, y, z, color, yaw = 0) => stand('scooter', 0, x, y, z, yaw, color), auto = (x, y, z, color) => stand('car', nearest(CARTINT, color), x, y, z, R() < .25 ? Math.PI : 0, color), man = (x, y, z) => stand('person', R() * WEAR.length | 0, x, y, z, R() * 6.28);
+      const bike = (x, y, z, color, yaw = 0) => stand('scooter', 0, x, y, z, yaw, color), auto = (x, y, z, color) => stand('car', nearest(CARTINT, color), x, y, z, R() < .25 ? Math.PI : 0, color), man = (x, y, z) => { stand('person', R() * WEAR.length | 0, x, y, z, Math.PI + R() * 1.2 - .6); const q = list.at(-1); soul(R, q, (r => r < .5 ? 0 : r < .64 ? 6 : r < .74 ? 1 : r < .82 ? 2 : r < .9 ? 3 : r < .96 ? 5 : 0)(R())); };
       const place = (kit, s, d, side, lift = 0) => { const p = at(s, d); const ang = -p.h - side * Math.PI / 2; kit.at(p.x, p.y - .12 + lift, p.z, ang); return p; };
       const edge = (s, side, e) => side > 0 ? T.width(s) + e : -e;
       let n = 0;

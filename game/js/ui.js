@@ -22,7 +22,7 @@ function record(id) {
   for (let i = 0; i < localStorage.length; i++) {
     const m = mine.exec(localStorage.key(i)); if (!m) continue;
     const v = read(localStorage.key(i).slice(3), 0);
-    if (m[1]) stars += [v & 1, v & 2, v & 4].filter(Boolean).length; else if (/^full/.test(m[4])) full = full == null ? v : Math.min(full, v);
+    if (m[1]) stars += [v & 1, v & 2, v & 4].filter(Boolean).length; else if (/^full.*\.p2$/.test(m[4])) full = full == null ? v : Math.min(full, v);
   }
   return full != null ? `全程 ${fmt(full)}` : stars ? `已拿 ${stars} 顆星` : '還沒跑過';
 }
@@ -90,7 +90,7 @@ start.onclick = () => picked?.onclick?.();
 const SETTINGS = [
   ['操控', [['handle', '操控', ['一般', '擬真'], '一般：好上手。擬真：有抓地力、胎溫與打滑。'], ['aid', '煞車輔助', ['開', '關'], '彎前自動幫你減速。'], ['gas', '自動油門', ['開', '關'], '開著就不用按油門。'], ['steer', '手機轉向', ['滑動', '按鈕', '傾斜'], '左手滑、按按鈕，或傾斜手機。'], ['sens', '傾斜靈敏度', ['低', '中', '高'], '手機傾斜多少算打滿。'], ['rumble', '搖桿震動', ['開', '關'], '碰撞與擦牆時震動。']]],
   ['電腦與車流', [['level', '難度', ['輕鬆', '一般', '困難'], '對手車的速度與積極度。'], ['riv', '對手', ['5 台', '關'], '關掉就是自己跑計時。'], ['cars', '車流', ['無', '少', '一般', '多'], '路上一般車輛的多寡。'], ['pit', '休息站賽道', ['開', '關'], '經過休息站時可以開進去。']]],
-  ['畫面', [['viewpick', '視角', ['車載', '駕駛艙', '跟車', '車頭'], '比賽中按 C 或相機鍵也能換。'], ['q', '畫質', ['自動', '省電', '高'], '卡頓時選省電。'], ['lens', '鏡頭雨滴', ['開', '關'], '下雨時鏡頭上的水滴。']]],
+  ['畫面', [['viewpick', '視角', ['車載', '駕駛艙', '跟車', '車頭'], '比賽中按 C 或相機鍵也能換。'], ['q', '畫質', ['自動', '省電', '高'], '卡頓時選省電。'], ['lens', '鏡頭雨滴', ['開', '關'], '下雨時鏡頭上的水滴。'], ['cliffx', '墜崖畫面', ['開', '關'], '衝出懸崖時播放墜落畫面。']]],
   ['聲音', [['mute', '音量', ['關', '小', '中', '大'], '引擎、風聲與提示音。']]],
 ];
 const sheet = node('section', { id: 'settings', hidden: true }), body = node('div', { className: 'sheet' }), rows = [];

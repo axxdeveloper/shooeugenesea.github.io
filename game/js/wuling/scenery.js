@@ -16,7 +16,7 @@ const ROCK = [[14750, 15420, 26], [15800, 16410, 24], [16510, 17250, 22]];
 const SLATE = [[44100, 44600, 9], [48900, 49400, 8], [50300, 50540, 9], [50900, 51600, 11], [51900, 52350, 9], [52420, 52560, 8], [53350, 53900, 10], [55000, 55600, 8], [58500, 59000, 9]];
 const PASTURE = [[30250, 30950], [31100, 32700]];
 const HOUSES = [[28850, 1, 14], [28960, -1, 18], [29120, 1, 24], [29260, -1, 13], [29430, 1, 30], [29620, -1, 22], [30050, 1, 15], [30140, -1, 26], [32900, 1, 11], [32960, -1, 10], [33010, 1, 24], [33080, -1, 16], [33180, 1, 10], [33300, 1, 22], [33520, -1, 13], [33800, 1, 16], [34100, -1, 20], [34350, 1, 26]];
-const OPEN = [[100, 1], [21120, 1], [21475, -1], [29430, 1], [29750, 1], [29875, -1], [45605, 1], [50595, -1], [52640, -1], [52700, -1], [54085, 1], [57710, 1], [62150, -1]];
+const OPEN = [[31060, -1], [45545, 1], [52735, 1], [100, 1], [21120, 1], [21475, -1], [29430, 1], [29750, 1], [29875, -1], [45605, 1], [50595, -1], [52640, -1], [52700, -1], [54085, 1], [57710, 1], [62150, -1]];
 const PADS = [[100, 1, 12, 9], [29750, 1, 30, 24], [45605, 1, 10, 9], [50595, -1, 16, 16], [52700, -1, 15, 13], [52600, -1, 9, 7], [57710, 1, 12, 10]];
 
 const canvasTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, rng(w * 3 + h)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
@@ -57,7 +57,7 @@ export default function (world) {
   const sighted = (s, side) => OPEN.some(([q, k]) => side === k && s > q - 110 && s < q + 30) || s > SUMMIT - 160 && s < SUMMIT + 60;
   const lodge = (s, side) => HOUSES.some(([q, k]) => side === k && s > q - 70 && s < q + 16);
   const view = T.view; T.view = (s, side) => view?.(s, side) || sighted(s, side) || side === sideOf(s) && (s > 28000 && s < 35000 || s > 38000 ? noise(s / 80, side * 8.2) < .78 : noise(s / 90, side * 8.2) < .3);
-  T.bare = (s, side) => sighted(s, side) && noise(s / 20, side) < .9 || lodge(s, side) || inPasture(s) || s > ALPINE && s < 61000;
+  T.bare = (s, side) => sighted(s, side) && noise(s / 20, side) < .9 || s > 15900 && s < 16420 && noise(s / 18, side * 3) < .72 || s > 31300 && s < 31660 && side < 0 || s > 30930 && s < 31030 && side < 0 || lodge(s, side) || inPasture(s) || s > ALPINE && s < 61000;
   world.ownWall = (s, side) => faced(s, side) || inPasture(s) || s > 39000 ? .05 : 0;
 
   const pads = [...PADS, ...HOUSES.map(([s, side, e]) => [s, side, e, 8])].map(([s, side, e, r]) => ({ ...point(s, side, e, {}), r, y: T.roadY(s) - .15 }));
@@ -75,6 +75,13 @@ export default function (world) {
 
   const places = [], put = (s, build) => places.push([s, build]);
   const local = (K, at, s, d, y, turn = 0) => { const p = at(s, d, T.roadY(clamp(s, 0, T.length - 1)) + y); K.at(p.x, p.y, p.z, -p.h + turn); return p; };
+  const lot = (K, at, a, b, side, e0, e1) => {
+    K.at(0, 0, 0, 0); const Q = (s, e, y) => { const p = at(s, at_(s, side, e), T.roadY(s) + y); return [p.x, p.y, p.z]; }, two = (p, q, r, t, c) => { K.quad(p, q, r, t, c); K.quad(t, r, q, p, c); };
+    for (let s = a; s < b; s += 4) {
+      const t = Math.min(b, s + 4); two(Q(s, e0, .03), Q(t, e0, .03), Q(t, e1, .03), Q(s, e1, .03), '#56575a'); two(Q(s, e1, -10), Q(t, e1, -10), Q(t, e1, .75), Q(s, e1, .75), '#8b8980'); two(Q(s, e1 - .3, .03), Q(t, e1 - .3, .03), Q(t, e1 - .3, .75), Q(s, e1 - .3, .75), '#9a988f'); two(Q(s, e1 - .3, .75), Q(t, e1 - .3, .75), Q(t, e1, .75), Q(s, e1, .75), '#a8a69c');
+    }
+    for (const s of [a, b]) two(Q(s, e0, -10), Q(s, e1, -10), Q(s, e1, .03), Q(s, e0, .03), '#8b8980');
+  };
   const beside = (K, at, s, side, e, y, turn = -side * Math.PI / 2) => local(K, at, s, at_(s, side, e), y, turn);
   const plaque = (K, x0, x1, y0, y1, z, name, bg = '#0b6b41', ink = '#ffffff') => { K.box(x0 - .15, x1 + .15, y0 - .15, y1 + .15, z - .16, z - .02, bg); K.face(x0, x1, y0, y1, z, ink, NAME(name), .4); };
   const gable = (K, x0, x1, z0, z1, y, h, color, end) => {
@@ -97,6 +104,67 @@ export default function (world) {
     K.box(-.07, .07, -1, 2.3, -.07, .07, '#8d9092'); plaque(K, -half, half, 2.3, 3.15, .05, name, bg);
   });
   for (let s = 4000; s < T.length - 1000; s += 5000) put(s, (K, at) => { if (!open(s)) return; local(K, at, s, T.width(s) + 2, 0); K.box(-.06, .06, -1, 1.9, -.06, .06, '#8d9092'); K.face(-.45, .45, 1.7, 2.6, .06, '#ffffff', SHIELD(s < 22000 ? '14' : '14甲'), .3); });
+
+  const ground = (s, side, e) => { const p = point(s, side, e, {}); return meshAt(p.x, p.z); };
+  const via = (at, s, side, e, y) => { const p = at(s, at_(s, side, e), y); return [p.x, p.y, p.z]; };
+  const both = (K, a, b, c, d, color) => { K.quad(a, b, c, d, color); K.quad(d, c, b, a, color); };
+  put(16100, (K, at) => {
+    K.at(0, 0, 0, 0);
+    for (const [side, near, deep, tall, a, b] of [[-1, 34, 16, 62, 15880, 16420], [1, 17, 10, 38, 16040, 16330]]) {
+      let last = null; const R = rng(side + 41);
+      for (let s = a; s <= b; s += 15) {
+        const rise = Math.sin(clamp((s - a) / (b - a), 0, 1) * Math.PI) ** .35, e = near + R() * 9, top = T.roadY(s) + tall * rise * (.7 + R() * .5);
+        const here = [[e, Math.min(ground(s, side, e), T.roadY(s)) - 6], [e + 3 + R() * 6, lerp(T.roadY(s), top, .42)], [e + 2 + R() * 7, lerp(T.roadY(s), top, .74)], [e + deep + R() * 8, top], [e + deep + 26, ground(s, side, e + deep + 26) - 2]].map(([o, y], k) => via(at, s + (R() - .5) * 8, side, o, k ? Math.max(y, ground(s, side, o) + (k < 4 ? 2.5 : -2)) : y));
+        if (last) for (let i = 0; i < 4; i++) both(K, last[i], here[i], here[i + 1], last[i + 1], i === 3 ? '#3f5232' : ['#6e685f', '#8b857a', '#5c574f', '#9a9284', '#777067'][(R() * 5 | 0)]);
+        last = here;
+      }
+    }
+  });
+
+  put(31000, (K, at) => {
+    const s = 31030, e = 14, y = ground(s, -1, e); local(K, at, s, at_(s, -1, e), y - T.roadY(s), -Math.PI / 4);
+    K.cyl(0, 0, -5, 12, 3.6, 2.3, '#eee8da', 10); K.cyl(0, 0, 12, 15.4, 2.8, .1, '#7a3428', 10); K.box(-.8, .8, 0, 2.6, 3.3, 3.7, '#5b3a26'); K.box(-.5, .5, 6, 7.4, 2.7, 3.1, '#31414c'); K.cyl(0, 2.6, 11.2, 12.2, .5, .5, '#3a3634', 8);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + .5, u = [Math.cos(a), Math.sin(a)], n = [-u[1], u[0]], P_ = (r, o) => [u[0] * r + n[0] * o, 11.7 + u[1] * r + n[1] * o, 3.3];
+      K.bar(P_(0, 0), P_(9.5, 0), .28, '#5b3a26'); both(K, P_(2.2, .2), P_(9.4, .2), P_(9.4, 2), P_(2.2, 2), '#f4f1e8');
+      for (let r = 2.2; r < 9.6; r += 1.8) K.bar(P_(r, 0), P_(r, 2.1), .12, '#5b3a26');
+    }
+  });
+  put(31400, (K, at) => {
+    local(K, at, 31290, at_(31290, -1, 3.6), 0); for (const x of [-2, 2]) K.box(x - .1, x + .1, -1, 3.4, -.1, .1, '#6a4a2c'); plaque(K, -2.4, 2.4, 3.4, 4.8, .05, '青青草原', '#4f7a3a');
+    const R = rng(77);
+    for (let i = 0; i < 44; i++) {
+      const s = 31160 + R() * 420, e = 4.4 + R() * R() * 26, y = ground(s, -1, e) - T.roadY(s); if (Math.abs(y) > 14 || world.roadDist(point(s, -1, e, {}).x, point(s, -1, e, {}).z) < 3) continue;
+      local(K, at, s, at_(s, -1, e), y + (e < 12 ? .35 : 0), R() * 6.3);
+      K.box(-.45, .45, .45, 1.15, -.75, .65, '#f2eee2'); K.box(-.22, .22, .85, 1.35, .6, 1.08, '#332e29'); for (const [x, z] of [[-.3, -.5], [.3, -.5], [-.3, .4], [.3, .4]]) K.box(x - .07, x + .07, -.2, .5, z - .07, z + .07, '#332e29');
+    }
+  });
+
+  for (const [s, side, e, i] of [[28100, -1, 16, 0], [28020, -1, 95, 1], [28950, 1, 60, 2], [29460, -1, 55, 3], [29470, -1, 98, 4], [29740, -1, 70, 5], [32440, 1, 18, 6], [32910, -1, 30, 7], [32930, -1, 62, 8], [33390, -1, 58, 9]]) put(s, (K, at) => {
+    const R = rng(s + i * 13), roof = ['#a8341f', '#2f5a7a', '#8a4a2c', '#3f6a4a', '#7a3428'][i % 5], wall = ['#f4efe0', '#e8c690', '#f2f0ea', '#e2a98a'][i % 4];
+    for (const [ds, de, w, floors] of [[0, 0, 13, 3], [19, 7, 8, 2], [-17, 11, 7, 2]]) {
+      const v = s + ds, o = e + de, p = point(v, side, o, {}), y = meshAt(p.x, p.z) - T.roadY(v); if (world.roadDist(p.x, p.z) < 11 || y < -16 || y > 55) continue;
+      beside(K, at, v, side, o, y + .6, -side * Math.PI / 4 * (side < 0 ? 1 : 3)); house(K, w, 8, floors, roof, wall);
+      if (!ds && i % 3 === 0) plaque(K, -2.6, 2.6, 2.5, 3.4, 4.3, '景觀民宿', '#5b3a26', '#f4e8c8');
+    }
+  });
+
+  put(45520, (K, at) => {
+    local(K, at, 45530, at_(45530, 1, 4.6), 0); for (const x of [-2.6, 2.6]) K.box(x - .1, x + .1, -1, 2.4, -.1, .1, '#8d9092'); plaque(K, -3, 3, 2.4, 3.8, .06, '鳶峰觀景台', '#1c1d20', '#f4d06a');
+    lot(K, at, 45538, 45592, 1, 1, 6.4);
+    for (let i = 0; i < 8; i++) { const v = 45544 + i * 6; local(K, at, v, at_(v, 1, 3.6), .06, 0); car(K, 0, 0, 0, ['#e8e8e4', '#2b2f36', '#a8342c', '#8d9399', '#31507a'][(i * 2) % 5]); }
+  });
+
+  put(SUMMIT + 22, (K, at) => {
+    K.at(0, 0, 0, 0); const wood = '#a57a4c', dark = '#5b3a26';
+    const Q_ = (s, e, y) => via(at, s, 1, e, T.roadY(s) + y);
+    for (let s = SUMMIT + 14; s < SUMMIT + 38; s += 4) {
+      both(K, Q_(s, 4, 1.5), Q_(s + 4, 4, 1.5), Q_(s + 4, 11, 1.5), Q_(s, 11, 1.5), wood);
+      for (const e of [4, 11]) { K.bar(Q_(s, e, -5), Q_(s, e, 2.7), .24, dark); K.bar(Q_(s, e, 2.6), Q_(s + 4, e, 2.6), .18, wood); K.bar(Q_(s, e, 2.05), Q_(s + 4, e, 2.05), .1, wood); }
+    }
+    for (let i = 0; i < 5; i++) both(K, Q_(SUMMIT + 14 - (i + 1) * .7, 5, 1.5 - (i + 1) * .3), Q_(SUMMIT + 14 - i * .7, 5, 1.5 - i * .3), Q_(SUMMIT + 14 - i * .7, 8, 1.5 - i * .3), Q_(SUMMIT + 14 - (i + 1) * .7, 8, 1.5 - (i + 1) * .3), '#a8a296');
+    local(K, at, SUMMIT + 9, at_(SUMMIT + 9, 1, 3.4), 0); for (const x of [-1.5, 1.5]) K.box(x - .07, x + .07, -1, 2.1, -.07, .07, dark); plaque(K, -1.8, 1.8, 2.1, 3, .05, '武嶺瞭望臺', '#6a281d', '#f4d06a');
+  });
 
   put(100, (K, at) => {
     beside(K, at, 100, 1, 11, .1);
@@ -155,6 +223,7 @@ export default function (world) {
   put(54085, (K, at) => { const p = point(54085, 1, 60, {}), y = meshAt(p.x, p.z) - T.roadY(54085); beside(K, at, 54085, 1, 60, y); house(K, 24, 9, 3, '#3a3f46', '#b9b6ac'); plaque(K, -3, 3, 8.6, 9.6, 4.8, '松雪樓', '#3a3f46'); });
   put(57710, (K, at) => {
     beside(K, at, 57710, 1, 16, .05); house(K, 9, 6, 1, '#5b4a3a', '#d9d4c4'); plaque(K, -2, 2, 2.1, 3, 3.2, '小風口', '#6a4a2c');
+    lot(K, at, 57662, 57702, 1, 1, 7.8);
     for (let i = 0; i < 5; i++) { const v = 57668 + i * 7; local(K, at, v, at_(v, 1, 5), .05, 0); car(K, 0, 0, 0, ['#e8e8e4', '#2b2f36', '#8d9399'][i % 3]); }
   });
   put(62150, (K, at) => {
@@ -228,7 +297,7 @@ export default function (world) {
     for (let s = s0; s < s1; s += 4) {
       const pine = smooth(34000, 36500, s) * (1 - smooth(48500, ALPINE, s)) + .9 * smooth(60000, 61500, s), tuft = smooth(40000, 47000, s), fir = smooth(50500, 52000, s) * (1 - smooth(60000, 61000, s)), row = s > 28600 && s < 34500;
       for (const side of [-1, 1]) {
-        if (sighted(s, side) || faced(s, side) || lodge(s, side)) continue;
+        if (sighted(s, side) || faced(s, side) || lodge(s, side) || side < 0 && s > 31330 && s < 31640) continue;
         for (let n = 0; n < 3; n++) if (R() < pine * (.25 + .5 * noise(s / 80, side * 7 + n))) {
           const e = 3.8 + [0, 7, 20][n] + R() * [6, 13, 34][n], v = s + R() * 3, d = at_(s, side, e), y = free(v, d, 2.8); if (y === null) continue;
           const kind = R() < .55 ? 1 : R() < .5 ? 0 : 3, size = .45 + R() * .55;

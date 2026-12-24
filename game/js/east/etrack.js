@@ -1,10 +1,10 @@
 import { clamp, lerp, smooth, STAGES } from '../track.js';
+import { cornerSpeed, wetPace } from '../grip.js';
 import { SIGHTS } from './sights.js';
 import { C } from './cfg.js';
 
 export const HALF = 1, FACE = 1.08;
 export const F = { tunnel: 1, bridge: 2, oneway: 4, shed: 8, old: 16 };
-export const grip = v => Math.min(19 + .0037 * v * v, 48);
 const brake = v => Math.min(16 + .0044 * v * v, 50);
 const BLURB = ['老街出發，鑽進北宜的樹蔭', '九彎十八拐下蘭陽', '蘭陽平原全油門', '南方澳俯瞰與東澳灣', '舊蘇花的石牆與海', '清水斷崖', '立霧溪到花蓮市區', '海岸公路的樹隧道', '芭崎髮夾彎看磯崎灣', '石梯坪到北回歸線', '八仙洞與長濱浪線', '三仙台八拱橋', '東河橋到都蘭', '椰子與檳榔進台東', '太麻里的海', '多良與大武海岸', '南迴高橋直下楓港'];
 export const REGIONS = [[0, 'xindian', '新店'], [2, 'beiyi', '北宜山路'], [26, 'pinglin', '坪林'], [28, 'beiyi', '北宜山路'], [45, 'nineturns', '九彎十八拐'], [57, 'lanyang', '蘭陽平原'], [93, 'suao', '蘇澳-東澳'], [112, 'nanao', '南澳-和平'], [150, 'qingshui', '清水斷崖'], [166, 'hualien', '新城-花蓮'], [193, 'baqi', '鹽寮-水璉-芭崎'], [226, 'shiti', '磯崎-石梯坪'], [262, 'changbin', '北回歸線-八仙洞-長濱'], [282, 'sanxian', '三仙台-東河'], [326, 'dulan', '都蘭-加路蘭-台東'], [358, 'taimali', '太麻里-金崙-多良'], [396, 'dawu', '大武'], [420, 'nanhui', '南迴']];
@@ -70,10 +70,10 @@ export class ETrack {
     for (let i = 2; i < n - 2; i++) { const ax = X[i] - X[i - 2], az = Z[i] - Z[i - 2], bx = X[i + 2] - X[i], bz = Z[i + 2] - Z[i]; kl[i] = Math.atan2(ax * bz - az * bx, ax * bx + az * bz) / ((Math.hypot(ax, az) + Math.hypot(bx, bz)) / 2); }
     this.kl = kl;
   }
-  speeds() {
-    const n = this.n, turn = new Float64Array(n);
-    for (let i = 0; i < n; i++) { const k = Math.max(Math.abs(this.kl[i]), Math.abs(this.k[i]) * .72); let v = 95; for (let t = 0; t < 3; t++) v = Math.min(95, Math.sqrt(grip(v) * 1.18 / Math.max(k, 1e-5))); turn[i] = v; }
-    this.v0 = turn.slice(); for (let i = 0; i < n; i++) turn[i] = Math.min(95, Math.max(turn[i] * 1.2, 31.5));
+  speeds(sim = false) {
+    const n = this.n, turn = new Float64Array(n); this.sim = sim;
+    for (let i = 0; i < n; i++) turn[i] = Math.min(95, cornerSpeed(1 / Math.max(Math.abs(this.kl[i]), Math.abs(this.k[i]) * .95, 1e-5), sim));
+    this.v0 ??= turn.slice(); this.vsign = Float64Array.from(this.k, k => { const q = Math.abs(k); return Math.min(95, cornerSpeed(1 / Math.max(q / (1 - Math.min(.3, 2 * q)), 1e-5), sim)); });
     const v = turn.slice(); for (let i = n - 2; i >= 0; i--) { const g = (this.ry[i + 1] - this.ry[i]) / this.step; v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * this.step * Math.max(6, .55 * brake(v[i + 1]) + 9.8 * g))); }
     this.vt = turn; this.vl = v;
   }
@@ -108,8 +108,8 @@ export class ETrack {
   laneCount(s) { const i = clamp(Math.round(s / this.step), 0, this.n - 1), l = this.lanesAll[i]; return Math.max(1, this.flags[i] & F.oneway ? l : l >> 1); }
   laneD(s, lane, dir = 1) { const n = this.laneCount(s), L = this.axis(s), W = this.width(s); if (this.oneway(s)) return (lane + .5) * W / n; return dir > 0 ? L + (lane + .5) * (W - L) / n : L - (lane + .5) * L / n; }
   lineD(s) { return this.at(this.le, s); }
-  vline(s) { return this.at(this.vl, s); }
-  vturn(s) { return this.at(this.vt, s); }
+  vline(s) { return this.at(this.vl, s) * wetPace(s); }
+  vturn(s) { return this.at(this.vt, s) * wetPace(s); }
   pos(s, d, o = {}) {
     const f = s / this.step, i = clamp(Math.floor(f), 0, this.n - 2), t = f - i, c = a => {
       const p1 = a[i], p2 = a[i + 1], p0 = i ? a[i - 1] : 2 * p1 - p2, p3 = i + 2 < this.n ? a[i + 2] : 2 * p2 - p1;

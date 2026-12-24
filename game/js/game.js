@@ -1,14 +1,15 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
-export const QUICK = { wuling: { s: 48720, len: 4000, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4200, title: '隙頂雲海茶園' }, west: { s: 125200, len: 7600, title: '火炎山下坡到后里' }, east: { s: 153600, len: 5200, title: '清水斷崖' }, nine: { s: 47000, len: 4600, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 5200, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
+export const QUICK = { wuling: { s: 48720, len: 3400, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4000, title: '隙頂雲海茶園' }, west: { s: 125200, len: 6500, title: '火炎山下坡到后里' }, east: { s: 153600, len: 3800, title: '清水斷崖' }, nine: { s: 47000, len: 4200, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 3800, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
+const ROUTE_PACE = { central: 1.13, south: 1.045 }[globalThis.location && new URLSearchParams(location.search).get('route')] ?? 1;
 const FORM = [1, .8, .5, .25, 0];
 export const skill = (r, level, east, i) => {
-  const f = FORM[i];
+  const f = FORM[i]; Object.assign(r, { rank: i, mood: 0, moodT: 0, fault: undefined });
   if (east) {
-    const [corner, span, launch, ers, regen, bold, late] = [[.95, .06, .95, .3, .006, .4, 17], [1.035, .06, 1, 1, .04, .8, 27], [1.07, .015, 1, 1, .06, 1, 34]][level];
-    Object.assign(r, { corner: corner + span * f + (r.corner - 1) * .2, launch: Math.min(1, launch + .02 * f), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
+    const [corner, span, launch, spread, ers, regen, bold, late] = [[.72, .045, .83, .033, .4, .006, .4, 17], [.783, .06, .892, .042, 1, .02, .8, 27], [.778, .06, .89, .042, 1, .04, 1, 34]][level];
+    Object.assign(r, { corner: Math.min(1, (corner - span * (1 - f) + (r.corner - 1) * .2) * ROUTE_PACE), launch: Math.min(1, (launch - spread * (1 - f)) * ROUTE_PACE), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
   } else {
     const [pow, span, corner, nerve, when, gain, hold, regen, tows] = [[.915, .03, .93, .75, .8, 3, .6, 0, .15], [.975, .028, .985, .95, .15, 1, .12, .002, .45], [1, .006, 1.006, 1.1, 0, -1, 0, .014, 1]][level];
-    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: corner + (r.corner - 1.0075) * .5, nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[88, 83, 78, 73, 68], [101, 97, 92, 86, 80], [105, 105, 103, 99, 94]][level][i] });
+    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: Math.min(1, corner + (r.corner - 1.0075) * .5), nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[77, 75.5, 74, 72.5, 71], [81, 79.5, 78, 76.5, 75], [86, 84.5, 83, 81.5, 80]][level][i] });
   }
 };
 export const WINDOW = 4;

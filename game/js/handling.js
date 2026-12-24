@@ -1,8 +1,9 @@
 import { clamp, lerp, smooth } from './track.js';
+import { cornerSpeed } from './grip.js';
 
 export const coast = v => lerp(3.6, .8, smooth(35, 75, v));
 
-export const makeDrift = () => ({ on: false, dir: 0, amt: 0, held: 0, time: 0, turn: 0, rec: 0 });
+export const makeDrift = () => ({ turning: 0, was: false, armed: 0, loose: 0, on: false, dir: 0, amt: 0, held: 0, time: 0, turn: 0, rec: 0 });
 
 const bend = (G, course, span) => { let k = 0; for (let e = 0; e <= span; e += 10) { const q = course.curve(G.br ? { br: G.br, u: G.u + e } : { s: G.s + e }); if (Math.abs(q) > Math.abs(k)) k = q; } return k; };
 
@@ -12,10 +13,14 @@ export function driftState(dt, G, course, inp, brake, can) {
   const d = G.drift, k = bend(G, course, 60);
   let ended = 0;
   d.rec = Math.max(0, d.rec - dt);
-  if (d.on && !(can && brake && inp * d.dir > -.25 && G.v > 13 && Math.abs(k) > 1 / 200)) { d.on = false; d.rec = .8; if (d.time > .7 && d.turn > .5) ended = d.time; }
+  if (brake && !d.was) d.armed = d.turning > .08 ? Math.sign(inp) : 0;
+  if (!brake) d.armed = 0;
+  d.was = brake; d.turning = Math.abs(inp) > .65 ? d.turning + dt : 0;
+  d.loose = brake || G.gas ? 0 : d.loose + dt; d.free = d.on && inp * d.dir < .15 ? (d.free || 0) + dt : 0;
+  if (d.on && !(can && d.loose < .25 && d.free < .3 && inp * d.dir > -.25 && G.v > 13 && Math.abs(k) > 1 / 200)) { d.on = false; d.rec = .8; if (d.time > .7 && d.turn > .5) ended = d.time; }
   if (!d.on) {
-    d.held = can && brake && Math.abs(inp) > .65 && G.v > 19.4 && toward(G, course, Math.sign(inp)) ? d.held + dt : 0;
-    if (d.held > .1) Object.assign(d, { on: true, dir: Math.sign(inp), time: 0, turn: 0, held: 0 });
+    d.held = can && d.armed && Math.sign(inp) === d.armed && Math.abs(inp) > .65 && G.v > 19.4 && toward(G, course, d.armed) ? d.held + dt : 0;
+    if (d.held > .1) Object.assign(d, { on: true, dir: Math.sign(inp), time: 0, turn: 0, held: 0, armed: 0 });
   }
   if (d.on) d.time += dt, d.turn += Math.abs(course.curve(G)) * G.v * dt;
   d.amt = clamp(d.amt + (d.on ? dt / .22 : -dt / .24), 0, 1);
@@ -26,26 +31,11 @@ export function driftSpeed(G, course, T) {
   const k = bend(G, course, 40);
   let to = 19;
   if (Math.abs(k) > 1 / 200 && Math.sign(k) === G.drift.dir) {
-    to = clamp(Math.sqrt(24 / Math.abs(k)), 29, 70);
-    if (T.vt && !G.br) { to = 95; for (let e = 0; e <= 30; e += 10) to = Math.min(to, T.vturn(Math.min(T.length - 1, G.s + e)) * 1.08); }
+    to = Math.min(cornerSpeed(1 / Math.abs(k), false), 70);
+    if (T.vt && !G.br) { to = 95; for (let e = 0; e <= 30; e += 10) to = Math.min(to, T.vturn(Math.min(T.length - 1, G.s + e))); }
   }
   if (to === 19) return G.v > to ? -12 : -1;
   return G.v > to ? -Math.min(20, (G.v - to) * 1.6 + 3) : Math.min(5, (to - G.v) * 2);
-}
-
-export function driftSteer(dt, G, course, T, inp) {
-  const d = G.drift;
-  if (!d.on && !d.rec) return;
-  let [lo, hi] = course.bounds(G);
-  if (!G.br) { const [a, b] = course.bounds({ s: G.s + G.v * .2 }); lo = Math.max(lo, a); hi = Math.min(hi, b); }
-  if (d.on) {
-    const k = bend(G, course, 40);
-    let want = inp * Math.min(G.v * .2, 6);
-    if (Math.abs(k) > 1 / 200 && Math.sign(k) === d.dir) want = T.lineD && !G.br ? clamp((T.lineD(G.s + G.v * .25) + d.dir * .4 - G.d) * 3, -9, 9) : d.dir * 1.5;
-    G.vd += (want - G.vd) * Math.min(1, dt * 14);
-  }
-  const m = .7;
-  if (hi - lo > 2 * m) G.vd = clamp(G.vd, (lo + m - G.d) * 4, (hi - m - G.d) * 4);
 }
 
 export const makeSlopeCam = () => ({ p: 0, lift: 0 });
@@ -60,16 +50,16 @@ export function slopeLift(s, dt, ahead, behind, v) {
   return s.lift * .009;
 }
 export function rail(G, dt, lo, hi, k, inp = 0) {
-  const side = G.d < lo ? -1 : 1, imp = Math.abs(G.vd), fresh = !G.rail, v = G.v;
+  const side = G.d < lo ? -1 : 1, imp = Math.abs(G.vd), fresh = !G.rail, v = G.v, el = G.phys && !fresh && inp * side >= 0 ? Math.max(dt, .35 - G.rail) : dt;
   G.rail = .35; G.d = clamp(G.d, lo, hi);
-  G.scrape = inp * side < 0 ? 0 : fresh ? 0 : (G.scrape || 0) + dt;
+  G.scrape = inp * side < 0 ? 0 : fresh ? 0 : (G.scrape || 0) + el;
   if (fresh) {
-    const hard = imp > 11;
-    G.v = hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - clamp(imp * .012, .03, .1));
+    const hard = imp > (G.phys ? 13.4 : 11);
+    G.v = hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - (G.phys ? clamp(imp * .004, .005, .04) : clamp(imp * .012, .03, .1)));
     G.vd = -side * (hard ? 6 : Math.min(3, imp * .3)); G.knock = .8;
   } else G.vd *= -.25;
-  G.v = Math.max(0, G.v - Math.min(.35 * G.v, 2 + .04 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 14) * .5) * dt);
-  if (G.scrape > .2 && G.v > 19) G.v = Math.max(19, G.v - (10 + (G.v - 19) * .6) * dt);
+  G.v = Math.max(0, G.v - Math.min(.35 * G.v, G.phys ? 1 + .012 * G.v + Math.min(1, G.scrape * 1.5) * .3 * G.v : 2 + .04 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 14) * .5) * el);
+  if (!G.phys && G.scrape > .2 && G.v > 19) G.v = Math.max(19, G.v - (10 + (G.v - 19) * .6) * dt);
   return fresh ? imp : -1;
 }
 
@@ -94,21 +84,24 @@ export function part(G, o, dt, lo, hi) {
 
 export const shove = (G, o, rel, dd, long, dt) => rel > 0 && rel < long - .3 && Math.abs(dd) < (o.W || 1.9) / 2 + .45 ? Math.min(long - .3 - rel, (G.v + 4) * dt) : 0;
 
-export function chase(G, r, i, gp) {
-  const level = G.level ?? 1, on = G.mode === 'race' && !r.ft ? clamp((G.t - 5) / 10, 0, 1) : 0;
-  const [slack, pull, far, lift] = [[500, .1, 150, .7], [300, .15, 900, .1], [200, .25, 1500, .08]][level];
-  return { push: on * clamp((-gp - slack) / 300, 0, 1) * pull, ease: on * clamp((gp - far) / 600, 0, 1) * lift };
+const PACE = [[9, 22, .07], [14, 34, .055], [28, 60, .03]];
+export function pace(G, r, dt) {
+  const [every, spread, amp] = PACE[G.level ?? 1];
+  if (G.mode !== 'race' || G.t < 8 || r.ft) return 1;
+  if ((r.moodT = (r.moodT || 0) - dt) <= 0) r.mood = Math.random() * amp, r.moodT = 12 + Math.random() * 22;
+  if ((r.fault = (r.fault ?? every + Math.random() * spread) - dt) < -1.8) r.fault = (every + Math.random() * spread) * (1.4 - .18 * (r.rank || 0));
+  return (1 - r.mood) * (r.fault < 0 ? .7 : 1);
 }
 
 export const makeEngine = () => ({ gear: 1, rpm: .42, hold: 0, blip: 0 });
 
 export function engine(G, dt, gears, gas) {
-  const e = G.eng, v = G.v;
+  const e = G.eng, v = G.v, hold = 1 + clamp((G.grade || 0) * 2.5, 0, .2), top = i => i > 0 ? gears[i] * hold : gears[i];
   G.knock = Math.max(0, (G.knock || 0) - dt); e.hold -= dt; e.blip -= dt;
   let up = false;
-  while (v > gears[e.gear] && e.gear < 8) e.gear++, up = true;
-  if (!up && e.hold <= 0 && e.gear > 1 && v < gears[e.gear - 1] * .93) e.gear--, e.hold = .18, e.blip = .09;
-  let to = clamp(.42 + .58 * (v - gears[e.gear - 1] * .75) / (gears[e.gear] - gears[e.gear - 1] * .75), .3, 1);
+  while (v > top(e.gear) && e.gear < 8) e.gear++, up = true;
+  if (!up && e.hold <= 0 && e.gear > 1 && v < top(e.gear - 1) * .93) e.gear--, e.hold = .18, e.blip = .09;
+  let to = clamp(.42 + .58 * (v - top(e.gear - 1) * .75) / (top(e.gear) - top(e.gear - 1) * .75), .3, 1);
   if (gas && G.knock) to = Math.max(to, .82);
   if (G.drift.on) to = Math.min(1, to + .12);
   if (e.blip > 0) to = Math.min(1, to + .1);

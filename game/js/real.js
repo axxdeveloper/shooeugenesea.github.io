@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const A = 1.9, B = 1.7, L = A + B, K2 = 3.2, PEAK = .09;
-const curve = x => { const m = Math.abs(x); return Math.sign(x) * (m < 1 ? Math.sin(m * 1.5708) : 1 - .18 * Math.min(1, (m - 1) / 4)); };
+export const A = 1.9, B = 1.7, L = A + B, K2 = 3.2, PEAK = .09;
+export const curve = x => { const m = Math.abs(x); return Math.sign(x) * (m < 1 ? Math.sin(m * 1.5708) : 1 - .18 * Math.min(1, (m - 1) / 4)); };
 
 export const HANDLING = ['一般', '擬真'];
 export const tyres = () => ({ t: 62, w: 0 });
@@ -20,12 +20,12 @@ export const steer = (cur, inp, v, dt) => {
 };
 
 export const drive = (G, dt, o) => {
-  const R = G.real, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, f = tyreGrip(G.tyre), more = G.br ? 2.55 : 2.25, bite = .74;
+  const R = G.real, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, f = tyreGrip(G.tyre), bite = .74, long = 2.25;
   const shoved = !R.spin && Math.abs(G.vd) > .6 * G.v;
   let along = 0, axb = 0, ayb = 0, slide = 0, front = 0, ud = shoved ? Math.sign(G.vd) * .3 * G.v : G.vd, us = shoved ? G.v : Math.sqrt(Math.max(0, G.v * G.v - ud * ud));
   R.pedal = clamp(R.pedal + (o.brake ? 4 : -9) * dt, 0, 1);
   for (let i = 0; i < n; i++) {
-    const c = Math.cos(R.psi), s = Math.sin(R.psi), V = Math.hypot(us, ud), grip = o.grip(V) * f * more;
+    const c = Math.cos(R.psi), s = Math.sin(R.psi), V = Math.hypot(us, ud), grip = o.grip(V) * f;
     let vx = us * c + ud * s, vy = -us * s + ud * c;
     const av = Math.max(Math.abs(vx), 3);
     let stop = 0, drive = 0;
@@ -34,19 +34,19 @@ export const drive = (G, dt, o) => {
     else if (V > 1) stop = o.coast(V);
     const Nf = clamp(B / L + stop * .0028 - drive * .002, .4, .6), turning = clamp(Math.abs(R.rr) * V / grip * 1.3, 0, 1);
     let lf = 1, lr = 1.09;
-    if (drive) lr *= Math.max(.66, Math.sqrt(Math.max(0, 1 - (drive / (grip * bite * .72)) ** 2 * turning)));
-    else if (stop) lr *= Math.sqrt(1 - Math.min(.36, (stop / (grip * bite) * .62) ** 2 * turning));
+    if (drive) lr *= Math.max(.66, Math.sqrt(Math.max(0, 1 - (drive / (grip * long * bite * .72)) ** 2 * turning)));
+    else if (stop) lr *= Math.sqrt(1 - Math.min(.36, (stop / (grip * long * bite) * .62) ** 2 * turning));
     const loose = smooth(1 / 1800, 1 / 600, Math.abs(o.k)), wash = o.drift + Math.max(0, .42 - o.drift) * smooth(1 / 4000, 1 / 1500, Math.abs(o.k)) * (o.hands ?? 1), need = Math.max(.12, .35 * Math.tanh(Math.abs(o.k) * V * V / 14)), into = Math.max(0, o.input * Math.sign(o.k)), help = smooth(0, 1, clamp(into / need, 0, 1)), follow = 1 - loose * (1 - help) * .45, hold = 1 - Math.min(1, loose * 2) * (1 - Math.max(help, Math.min(1, Math.abs(o.input) * 3)));
     const own = o.input - Math.sign(o.k) * Math.min(into, need) * loose;
     const want = clamp(own * Math.min(V * o.auth, 7 - V * .015) - o.k * V * V * wash * .83 * (1 - Math.abs(o.input)) * (1 - loose), -V * .22, V * .22);
-    const aim = Math.asin(clamp(want / Math.max(V, 8), -.22, .22)), top = 1.2 * grip / Math.max(V, 8);
+    const aim = Math.asin(clamp(want / Math.max(V, 8), -.22, .22)), top = grip / Math.max(V, 8);
     const rt = clamp(o.k * us * follow + clamp((aim - R.psi) * 4.5, -1.6, 1.6) * hold, -top, top);
     const ar0 = Math.atan2(vy - B * R.rr, av), gross = R.abuse > .6, over = Math.abs(R.rr) > Math.abs(rt) + .15 || Math.abs(R.psi) > .25;
     let delta = rt * L / Math.max(Math.abs(vx), 8) + rt * Math.max(Math.abs(vx), 8) / grip * .06 + (rt - R.rr) * .12;
     if (over && Math.abs(ar0) > .055) delta += (ar0 - Math.sign(ar0) * .055) * (gross ? -.3 : .6);
     if (gross) lr *= .25, lf = 1.1;
     delta = clamp(delta, -.4, .4);
-    const rough = !o.rail && V > 20 && Math.abs(o.input) > .9 && Math.abs(o.k) * V * V > 1.15 * grip && (o.boost && drive > 0 || drive > 0 && R.front > .5 && V < 45);
+    const rough = !o.rail && V > 20 && Math.abs(o.input) > .9 && Math.abs(o.k) * V * V > 1.5 * grip && (o.boost && drive > 0 || drive > 0 && R.front > .5 && V < 45);
     R.calm = R.spin ? 15 : Math.max(0, R.calm - h);
     R.abuse = rough && !R.calm ? Math.min(1.4, R.abuse + h * .9) : Math.max(0, R.abuse - h * (o.input * R.psi < -.02 || !o.brake && !o.gas ? 5 : 2.5));
     if (gross) R.rr += Math.sign(o.input || R.psi) * 8 * h;
@@ -85,7 +85,7 @@ export const drive = (G, dt, o) => {
   G.ax += ((V > 0 ? axb / dt : 0) - G.ax) * (1 - Math.exp(-dt * 8));
   G.ay += (ayb / dt - G.ay) * (1 - Math.exp(-dt * 8));
   R.slide = slide; R.front = front; if (R.abuse > .3) R.slide = Math.max(R.slide, Math.min(1, R.abuse));
-  tyreStep(G.tyre, dt, V, Math.min(1, Math.abs(G.ay) / (o.grip(V) * more)), Math.max(slide, front * .3));
+  tyreStep(G.tyre, dt, V, Math.min(1, Math.abs(G.ay) / o.grip(V)), Math.max(slide, front * .3));
   return along;
 };
 

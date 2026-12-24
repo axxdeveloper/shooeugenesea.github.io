@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const LIMIT = { over: [150, 150, 125], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: 25, rival: 45, wall: [38, 45], wallSim: [18, 34], wallSpeed: 14, push: .3 };
+export const LIMIT = { over: [150, 150, 125], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: 25, rival: 45, wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
 const MASS = { player: 800, rival: 800, sedan: 1400, suv: 2000, van: 2000, truck: 15000, trailer: 15000, bus: 15000 };
 const NAME = { sedan: '轎車', suv: '休旅車', van: '廂型車', truck: '大貨車', trailer: '聯結車', bus: '客運', rival: '賽車' };
 const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
@@ -45,15 +45,16 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
   };
   const self = {
     impacts: [], lean: 0, info: null, slew: null,
-    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); G.rivalAcc?.reset(); self.info = self.slew = null; G.fling = null; },
+    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); G.rivalAcc?.reset(); G.cliffFx?.reset(); self.info = self.slew = null; G.fling = null; },
     over(cause, dv, kmh) {
       if (G.mode !== 'race' || G.auto || G.acc || G.t < LIMIT.grace || dv < LIMIT.over[G.level ?? 1]) return false;
       G.mode = 'crash'; self.slew = null; self.info = { cause, dv: Math.round(dv), kmh: Math.round(kmh), t: 0, shown: false, dir: G.vd > 0 ? -1 : 1 };
       G.shake = 1.8; fx().crash(); burstBits(G, 24, G.v); emit(G.s + 2, G.d, G.v, 40); return true;
     },
     loses: () => G.mode === 'race' && !G.auto && !G.acc && G.t >= LIMIT.grace && !(G.t < G.immune),
-    wall(dv) {
+    wall(dv, v = G.v, edge = G.vd > 0 ? -1 : 1) {
       self.impacts.push({ kind: 'wall', dv, t: G.t });
+      if (G.cliffFx?.start(dv, v, edge)) return;
       const cause = course.lo(G.s) > T.lo(G.s) + .3 ? '撞上路障' : '撞上護欄';
       if (!self.over(cause, dv, G.v * 3.6) && dv >= (G.sim ? LIMIT.wallSim : LIMIT.wall)[-self.lean * Math.sign(G.vd) > LIMIT.push ? 0 : 1] && G.v > LIMIT.wallSpeed && self.loses()) G.accident.start(cause, dv, G.vd < 0 ? 1 : -1);
     },
@@ -114,6 +115,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       G.dive = Math.max(0, (G.dive || 0) - real * 2.2);
     },
     tick(dt) {
+      if (G.cliff) return G.cliffFx.tick(dt);
       const c = self.info; if (!c || G.mode !== 'crash') return dt;
       c.t += dt; const k = c.t < LIMIT.slow ? .3 : 1, d = dt * k;
       if (!c.shown && c.t >= LIMIT.panel) c.shown = true, panel(c);

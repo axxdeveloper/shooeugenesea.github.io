@@ -13,7 +13,7 @@ const TEA = [[21300, 24700], [28600, 30850], [31950, 33200]], TEA_ROWS = 15;
 const CEDAR = [44900, 56600], PINE = [56600, 75300], GRASS = [72600, 75850];
 const CUTS = [[6950, 7450, 16], [16900, 17300, 8], [52700, 53250, 14], [71050, 71600, 9]], BANKS = [[3150, 3300, 2.5], [30050, 30340, 3.2], [33700, 34100, 2.8]];
 const PARKED = [[20720, 20880, -1], [20760, 20870, 1], [75690, 75810, -1]];
-const OPEN = [[3335, -1], [55810, -1], [65350, 1], [69120, -1], [75230, -1]], VISTA = { at: 74450, x: [23.47, 120.9573] };
+const OPEN = [[2800, -1], [3335, -1], [3400, -1], [21120, -1], [21190, -1], [55810, -1], [65350, 1], [69120, -1], [75230, -1]], VISTA = { at: 74450, x: [23.47, 120.9573] };
 const SKYLINE = [[[-34, .02], [-26, .1], [-19, .085], [-12, .15], [-7, .135], [0, .215], [3, .17], [7, .19], [12, .125], [18, .14], [26, .07], [36, .015]], [[-40, .04], [-28, .13], [-20, .115], [-10, .1], [-2, .13], [9, .1], [15, .175], [21, .12], [30, .135], [42, .02]]];
 const BRIDGE = [38700, 38895], TRAIN = { s0: 44290, s1: 44620, side: -1, e: 10 };
 
@@ -97,6 +97,13 @@ export default function (world) {
 
   const places = [], put = (s, build) => places.push([s, build]);
   const local = (K, at, s, d, y, turn = 0) => { const p = at(s, d, T.roadY(clamp(s, 0, T.length - 1)) + y); K.at(p.x, p.y, p.z, -p.h + turn); return p; };
+  const lot = (K, at, a, b, side, e0, e1) => {
+    K.at(0, 0, 0, 0); const Q = (s, e, y) => { const p = at(s, at_(s, side, e), T.roadY(s) + y); return [p.x, p.y, p.z]; }, two = (p, q, r, t, c) => { K.quad(p, q, r, t, c); K.quad(t, r, q, p, c); };
+    for (let s = a; s < b; s += 4) {
+      const t = Math.min(b, s + 4); two(Q(s, e0, .03), Q(t, e0, .03), Q(t, e1, .03), Q(s, e1, .03), '#56575a'); two(Q(s, e1, -10), Q(t, e1, -10), Q(t, e1, .75), Q(s, e1, .75), '#8b8980'); two(Q(s, e1 - .3, .03), Q(t, e1 - .3, .03), Q(t, e1 - .3, .75), Q(s, e1 - .3, .75), '#9a988f'); two(Q(s, e1 - .3, .75), Q(t, e1 - .3, .75), Q(t, e1, .75), Q(s, e1, .75), '#a8a69c');
+    }
+    for (const s of [a, b]) two(Q(s, e0, -10), Q(s, e1, -10), Q(s, e1, .03), Q(s, e0, .03), '#8b8980');
+  };
   const beside = (K, at, s, side, e, y, turn = side * Math.PI / 2) => local(K, at, s, at_(s, side, e), y, turn);
   const plaque = (K, x0, x1, y0, y1, z, name, bg = '#0b6b41', ink = '#ffffff') => { K.box(x0 - .15, x1 + .15, y0 - .15, y1 + .15, z - .16, z - .02, bg); K.face(x0, x1, y0, y1, z, ink, NAME(name), .4); };
 
@@ -121,15 +128,45 @@ export default function (world) {
       hip(K, x - q / 2 - .4, x + q / 2 + .4, -4.6 + i * .6, 2.2 - i * .6, h + 3, 1.6, '#e0901c', '#3f7a52');
     }
   };
+  const ground = (s, side, e) => { const p = point(s, side, e, {}); return meshAt(p.x, p.z); };
+  const via = (at, s, side, e, y) => { const p = at(s, at_(s, side, e), y); return [p.x, p.y, p.z]; };
+  const hanging = (K, at, from, to) => {
+    K.at(0, 0, 0, 0); const n = 18, red = '#c23a26', white = '#e6e2d8', wire = '#3c4044';
+    const spot_ = (t, o, y) => { const s = lerp(from[0], to[0], t), e = lerp(from[1], to[1], t), x = from[1] === to[1] ? 0 : 1; return via(at, s + (x ? o : 0), -1, e + (x ? 0 : o), lerp(from[2], to[2], t) + y); };
+    const sag = t => -Math.sin(t * Math.PI) * 2.4, cable = t => 1.6 + 11 * (2 * t - 1) ** 2;
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n;
+      for (const o of [-1.2, 1.2]) {
+        K.bar(spot_(a, o, sag(a)), spot_(b, o, sag(b)), .5, white); K.bar(spot_(a, o, sag(a) + 1.3), spot_(b, o, sag(b) + 1.3), .16, red);
+        K.bar(spot_(a, o, cable(a)), spot_(b, o, cable(b)), .32, wire); if (i) K.bar(spot_(a, o, sag(a)), spot_(a, o, cable(a)), .12, red);
+      }
+      K.quad(spot_(a, -1.2, sag(a)), spot_(b, -1.2, sag(b)), spot_(b, 1.2, sag(b)), spot_(a, 1.2, sag(a)), '#8d877a'); K.quad(spot_(a, 1.2, sag(a)), spot_(b, 1.2, sag(b)), spot_(b, -1.2, sag(b)), spot_(a, -1.2, sag(a)), '#8d877a');
+    }
+    for (const t of [0, 1]) { for (const o of [-1.6, 1.6]) { K.bar(spot_(t, o, -22), spot_(t, o, 6), 1.5, '#aaa598'); K.bar(spot_(t, o, 6), spot_(t, o, 13.4), .9, red); } for (const y of [9.5, 13]) K.bar(spot_(t, -1.6, y), spot_(t, 1.6, y), .9, y > 10 ? red : white); }
+  };
+  put(2725, (K, at) => hanging(K, at, [2725, 7, T.roadY(2725) + .4], [2868, 24, T.roadY(2868) + .2]));
+  put(3365, (K, at) => hanging(K, at, [3365, 36, T.roadY(3365) + 2], [3365, 165, Math.max(ground(3365, -1, 165), T.roadY(3365)) + 2]));
+  put(21110, (K, at) => {
+    local(K, at, 21110, at_(21110, -1, 3.6), 0); for (const x of [-1.9, 1.9]) K.box(x - .09, x + .09, -1, 2.4, -.09, .09, '#6a4a2c'); plaque(K, -2.1, 2.1, 2.4, 3.4, .05, '二延平步道', '#6a4a2c', '#f4e8c8');
+    K.at(0, 0, 0, 0); let last = null;
+    for (let i = 0; i <= 44; i++) {
+      const s = 21112 + i * 1.1, e = 3.4 + i * 1.3, y = ground(s, -1, e) + .5, here = [via(at, s - .9, -1, e, y), via(at, s + .9, -1, e, y)];
+      if (last) { K.quad(last[0], last[1], here[1], here[0], '#a57a4c'); K.quad(here[0], here[1], last[1], last[0], '#a57a4c'); for (const j of [0, 1]) { const up = p => [p[0], p[1] + 1.1, p[2]]; K.bar(here[j], up(here[j]), .16, '#5b3a26'); K.bar(up(last[j]), up(here[j]), .14, '#c39a68'); } }
+      last = here;
+    }
+    const s = 21164, e = 63, y = ground(s, -1, e) + .6; local(K, at, s, at_(s, -1, e), y - T.roadY(s), -Math.PI / 4);
+    K.box(-4, 4, -4, 0, -4, 4, '#8a6a48'); for (const x of [-3.4, 3.4]) for (const z of [-3.4, 3.4]) K.cyl(x, z, 0, 3.6, .24, .24, '#8a2c1c', 6); hip(K, -4.8, 4.8, -4.8, 4.8, 3.6, 2.2, '#6a3a28'); for (const z of [-3.9, 3.9]) K.box(-4, 4, 1, 1.18, z - .08, z + .08, '#c39a68');
+  });
+
   put(3335, (K, at) => {
-    beside(K, at, 3335, -1, 22, .2);
+    beside(K, at, 3335, -1, 22, .2, -Math.PI / 4);
     K.box(-15, 15, -12, 0, -6, 4, '#9d998c'); for (let x = -14.6; x <= 14.6; x += 2.2) K.box(x - .12, x + .12, 0, 1.1, 3.6, 4, '#eeeae0'); K.box(-15, 15, 1.1, 1.3, 3.6, 4, '#eeeae0');
     temple(K, 0, 11, 0, 3); for (const x of [-10, 10]) temple(K, x, 6.5, 0, 2);
     plaque(K, -2.2, 2.2, 3.2, 4.2, 2.5, '龍隱寺', '#1c1a17', '#f4d06a');
   });
 
   put(55810, (K, at) => {
-    beside(K, at, 55810, -1, 15, .1);
+    beside(K, at, 55810, -1, 15, .1, -Math.PI / 4);
     const wood = '#a8743c', stone = '#b4afa4';
     K.box(-13, 13, -6, 0, -4, 6, '#77736a');
     for (const x of [-10.5, -3.6, 3.6, 10.5]) { K.box(x - 1.1, x + 1.1, 0, 2.2, -1.1, 1.1, stone); K.box(x - .9, x + .9, 2.2, 6.2, -.9, .9, wood); for (let y = 2.6; y < 6; y += .55) K.box(x - .93, x + .93, y, y + .07, -.93, .93, '#7a5228'); }
@@ -147,7 +184,7 @@ export default function (world) {
     for (const [g, m, sx, sy] of [[c.trunk, F.bark, 6, 2.9], [c.needles, F.needles, 2.8, 2.9]]) { const q = new THREE.Mesh(g, m); q.position.set(p.x, p.y, p.z); q.scale.set(sx, sy, sx); q.userData.shared = true; q.castShadow = true; group.add(q); }
   });
   put(75120, (K, at) => {
-    const s = 75110, R = rng(5);
+    const s = 75110, R = rng(5); lot(K, at, 75026, 75168, -1, 1, 8);
     for (let k = 0; k < 9; k++) { const v = s + k * 6.5; local(K, at, v, at_(v, -1, 5.2), .05, Math.PI); car(K, 0, 0, 0, ['#e8e8e4', '#2b2f36', '#a8342c', '#8d9399', '#31507a'][R() * 5 | 0]); }
     beside(K, at, 75230, -1, 17, 0); K.box(-8, 8, -5, .1, -7, 2, '#8f8b80'); K.box(-7, 7, .1, 3.6, -6, -1, '#b7ad9a'); for (let x = -6; x < 6; x += 2.4) K.box(x, x + 1.4, 1, 2.6, -1, -.92, '#2c3a44'); hip(K, -7.4, 7.4, -6.4, -.6, 3.6, 2, '#5b4a3a'); plaque(K, -2.4, 2.4, 2.8, 3.6, -.85, '塔塔加遊客中心', '#6a3a28');
   });
