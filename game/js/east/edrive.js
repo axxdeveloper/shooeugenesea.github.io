@@ -1,6 +1,7 @@
 import { clamp, lerp, STAGES } from '../track.js';
 import { makeVehicle } from '../cars.js';
 import { grip } from './etrack.js';
+import { ram, part } from '../handling.js';
 
 const brake = v => Math.min(16 + .0044 * v * v, 50), drive = (v, boost) => Math.min(10.8 + .0024 * v * v, 938 * (boost ? 1.4 : 1) / Math.max(v, 8)), DRAG = .00113;
 const MIX = [['sedan', .48], ['suv', .24], ['van', .18], ['truck', .1]];
@@ -104,7 +105,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         const braking = want < r.v - .5;
         r.boost = !braking && !ease && !r.ft && r.hold <= 0 && r.ers > (r.boost ? 0 : .25) && r.v > 15 && want > r.v + (r.boost ? .5 : 4);
         r.ers = r.boost ? Math.max(0, r.ers - dt / 7) : Math.min(1, r.ers + dt / 90 + (braking ? dt / 14 : 0));
-        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * r.launch - DRAG * r.v * r.v - 9.8 * course.slope(r) - bend * .05;
+        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * r.launch - DRAG * r.v * r.v - 14.7 * course.slope(r) - bend * .05;
         r.v = Math.max(0, r.v + Math.max(-brake(r.v) * dt, Math.min(want - r.v, acc * dt)));
         const max = Math.min(6.4, .3 + r.v * .28), vt = r.hold > 0 ? 0 : lateral(r, p, max);
         r.vd += clamp((vt - r.vd) * 8, -18, 18) * dt;
@@ -112,17 +113,15 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         for (const o of near) {
           const w = wide(o) + .1, e = o.s - r.s;
           if (Math.abs(e) < long(o) - .15 && Math.abs(o.d - d) < w && Math.abs(o.d - d) < Math.abs(o.d - r.d)) { d = Math.abs(o.d - r.d) < w ? r.d : o.d + Math.sign(r.d - o.d) * w; r.vd = 0; }
-          if (e > 0 && Math.abs(o.d - d) < w - .1) { const room = e - long(o) - .1; if (room < m) { m = Math.max(0, room); r.v = Math.max(0, Math.min(r.v, o.dir < 0 ? 0 : o.v), r.v - 60 * dt); } }
+          if (o.dir < 0 || o === G && r.ghost > 0) continue;
+          if (e > 0 && Math.abs(o.d - d) < w - .1) { const room = e - long(o) - .1; if (room < m) { m = Math.max(0, room); r.v = Math.max(0, Math.min(r.v, o.v), r.v - 60 * dt); } }
         }
         r.stuck = G.mode === 'race' && r.v < 4 && r.hold <= 0 && G.t > 8 ? r.stuck + dt : 0;
         r.d = clamp(d, T.lo(r.s) + .7, T.hi(r.s) - .7); course.move(r, m); r.d = clamp(r.d, T.lo(r.s) + .7, T.hi(r.s) - .7); r.s = Math.min(r.s, T.length - 10); course.sync(r);
         if (!r.ft && r.c >= G.end) r.ft = G.t + G.over;
-        const ds = r.c - G.c, dd = r.d - G.d;
-        if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95) {
-          G.shake = Math.max(G.shake, .4); burst('hit', .35, .3);
-          if (Math.abs(dd) > 1.1) { const q = Math.sign(dd); G.vd = -q * 4; r.vd = q * 4; if (Math.abs(dd) < 1.6) r.d = clamp(r.d + q * 8 * dt, T.lo(r.s) + .7, T.hi(r.s) - .7); }
-          else if (ds > 0) { r.v = Math.max(r.v, Math.min(G.v * .96, r.v + 40 * dt)); G.v = Math.max(Math.min(G.v, r.v * .92), G.v - 70 * dt); course.move(G, ds - 5.35); }
-          else { r.v = Math.max(Math.min(r.v, G.v * .92), r.v - 70 * dt); course.move(r, -Math.max(0, 5.35 + ds)); }
+        const ds = r.c - G.c, dd = r.d - G.d, [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_);
+        if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) {
+          const kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 4 : 3); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .35, .3); if (ds < 0) r.v *= .94; }
         }
       }
       const o = r.car; course.pose(r, 0, r.d, P); const rel = r.c - G.c; if (Math.abs(rel) > 1500) continue;
@@ -138,17 +137,16 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const rel = c.s - G.s, far = Math.abs(rel) > 170;
       if (rel < -140 || rel > 2400 || bannedAt(c.s + c.dir * 6) || far && c.dir < 0 && T.oneway(c.s)) { c.on = false; c.g.visible = false; c.wait = .5 + Math.random() * 3; continue; }
       let want = Math.min(c.cruise, Math.sqrt(7 / Math.max(Math.abs(T.curve(clamp(c.s + 25 * c.dir, 0, T.length))), 1e-4)));
-      for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 70 && Math.abs(o.d - c.d) < wide(o) + .3) want = 0; continue; } const e = (o.s - c.s) * c.dir; if (e > 0 && e < 8 + c.v * 1.2 + (o.dir ? 0 : 6) && Math.abs(o.d - c.d) < wide(o)) want = Math.min(want, o.v * .9, (e - long(o)) * 1.2); }
+      for (const o of [...cars, ...rivals, G]) { if (o === c || o.on === false) continue; if ((o.dir ?? 1) !== c.dir) { const e = (o.s - c.s) * c.dir; if (!o.dir && e > 0 && e < 90 && Math.abs(o.d - c.d) < wide(o) + .8) want = Math.min(want, 7), c.give = 2; continue; } const e = (o.s - c.s) * c.dir; if (e > 0 && e < 8 + c.v * 1.2 + (o.dir ? 0 : 6) && Math.abs(o.d - c.d) < wide(o)) want = Math.min(want, o.v * .9, (e - long(o)) * 1.2); }
       c.v += clamp(want - c.v, -9 * dt, 3 * dt); c.v = Math.max(0, c.v); c.s += c.v * dt * c.dir / Math.max(.5, 1 - (c.d - T.axis(c.s)) * T.curve(c.s));
-      const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.d += clamp((pull ? (c.dir > 0 ? T.width(c.s) - .5 : .5) : T.laneD(c.s, lane, c.dir)) - c.d, -1.2 * dt, 1.2 * dt);
+      const lane = Math.min(c.lane, T.laneCount(c.s) - 1), pull = lane === (c.dir > 0 ? T.laneCount(c.s) - 1 : 0) && [G, ...rivals].some(r => r.on !== false && (c.s - r.s) * c.dir > -6 && (c.s - r.s) * c.dir < (c.dir > 0 ? 90 : 180)); c.give -= dt; const give = c.dir < 0 && c.give > 0; c.d += clamp((give ? c.W / 2 - .4 : pull ? (c.dir > 0 ? T.width(c.s) - .5 : .5) : T.laneD(c.s, lane, c.dir)) - c.d, (give ? -3 : -1.2) * dt, (give ? 3 : 1.2) * dt);
       c.g.visible = c.s > 0 && c.s < T.length - 5 && !(G.mode === 'menu' && c.dir > 0 && Math.abs(c.s - G.s) < 40); if (!c.g.visible) continue;
       T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z); c.g.rotation.set(Math.atan((T.roadY(Math.min(T.length, c.s + 4)) - T.roadY(Math.max(0, c.s - 4))) / 8) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0), 0, 'YXZ');
       const now = c.s - G.s, L = long(c), wd = wide(c), dd = c.d - G.d; c.hit -= dt;
-      if (go && Math.abs(now) < L && Math.abs(dd) < wd) {
-        const head = c.dir < 0 && Math.abs(dd) < wd * .8, fresh = c.hit <= 0; c.hit = 2; if (fresh) { G.hits++; burst('hit', .9, .5); G.shake = head ? 1.2 : .6; }
-        if (Math.abs(dd) > wd * .6 || Math.abs(now) < L * .5) { G.vd = -Math.sign(dd || 1) * 6; G.d = clamp(G.d - Math.sign(dd || 1) * (wd - Math.abs(dd) + .05), T.lo(G.s), T.hi(G.s)); if (fresh) G.v *= head ? .4 : .85; }
-        else if (now > 0) { if (fresh) G.v = head ? G.v * .3 : Math.min(G.v, c.v + 4); G.v = Math.min(G.v, head ? 8 : c.v + 2); course.move(G, -(L - now)); }
-        else c.s = G.s - L;
+      const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
+      if (go && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
+        const kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', .9, .5); G.shake = kind === 'head' ? 1.2 : .5; }
+        if (c.dir < 0) c.give = 4;
       } else if (go && !c.seen && now < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.3 && G.v - c.v * c.dir > 25) { G.near++; const add = gap < .5 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .5) toast('極限超車', `電池 +${add * 100 | 0}%`, .7); } }
     }
   }
@@ -160,14 +158,10 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     },
     aim(side) { const s = Math.min(T.length - 1, G.s + 13); return T.pos(s, lerp(side + T.axis(s) - T.axis(G.s), T.lineD(s), .45), {}); },
     slide(dt) {
-      const k = T.curve(G.s), vc = T.vturn(G.s) * 1.08, over = G.v - vc, wall = G.d < T.lo(G.s) || G.d > T.hi(G.s);
+      const k = T.curve(G.s), vc = T.vturn(G.s) * 1.08, over = G.drift.on || G.drift.rec ? 0 : G.v - vc; G.wide = 0;
       if (over > 0 && Math.abs(k) >= 1 / 160) {
-        G.v -= Math.min(over * .15, 2) * dt; G.vd -= Math.sign(k) * Math.min(over, 20) * .6 * dt;
-        if (wall && over > 15 && Math.abs(G.vd) > 7 && !(G.stun > 0 || G.weak > 0)) { G.v = Math.min(G.v * .15, 3); G.vd = (G.d < T.axis(G.s) ? 1 : -1) * 4; G.shake = 1.2; G.stun = 1.5; G.weak = 2; burst('hit', .9, .5); }
+        G.wide = clamp((over - 2) / 8, 0, 1) * .8; G.v -= Math.min(over * .15, 2) * dt; G.vd -= Math.sign(k) * Math.min(over, 20) * .6 * dt;
       }
-      if (G.stun > 0) { G.stun -= dt; G.v = Math.min(G.v, 9, G.pv + 5 * dt); G.vd += Math.sin(G.stun * 14) * G.stun * 7 * dt; G.shake = Math.max(G.shake, .3 * G.stun); }
-      else if (G.weak > 0) { G.weak -= dt; const f = Math.max(0, G.weak) / 2; if (G.v > G.pv) G.v -= (G.v - G.pv) * .9 * f; G.vd -= (G.vd - G.pvd) * .7 * f; }
-      G.pv = G.v; G.pvd = G.vd;
     },
     lamps: null,
   };

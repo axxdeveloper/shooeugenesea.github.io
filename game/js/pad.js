@@ -54,7 +54,7 @@ export class Pad {
     p.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {});
   }
   focus(dx, dy) {
-    const root = this.setup ? $('#padmap') : !$('#sights').hidden ? $('#sights') : !$('#mid').hidden ? $('#mid') : $('#menu');
+    const root = $('#fb:not([hidden])') ?? (this.setup ? $('#padmap') : !$('#sights').hidden ? $('#sights') : !$('#mid').hidden ? $('#mid') : $('#menu'));
     const all = [...root.querySelectorAll('button, a[href]')].filter(e => e.getClientRects().length && !e.closest('[hidden]'));
     let at = all.includes(document.activeElement) ? document.activeElement : null;
     if (!at) at = all.find(e => e.id === 'quick' || e.id === 'b1') ?? all[0];
@@ -64,7 +64,7 @@ export class Pad {
     }
     if (!at) return; document.querySelector('.pf')?.classList.remove('pf'); at.classList.add('pf'); at.focus(); at.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return at;
   }
-  back() { if (this.setup) return this.close(); if (!$('#sights').hidden) return $('#sightback').click(); if (this.o.mode() === 'pause') return this.o.resume(); if (this.o.mode() === 'done') $('#b3').click(); }
+  back() { if ($('#fb:not([hidden])')) return $('#fbx').click(); if (this.setup) return this.close(); if (!$('#sights').hidden) return $('#sightback').click(); if (this.o.mode() === 'pause') return this.o.resume(); if (this.o.mode() === 'done') $('#b3').click(); }
   poll() {
     const now = performance.now(); if (this.noteT && now > this.noteT) $('#padnote').hidden = true, this.noteT = 0;
     let p = this.pad; if (this.index !== null && (!p || p.id !== this.id)) { this.disconnect(); p = null; }

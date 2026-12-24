@@ -73,12 +73,13 @@ export class ETrack {
   speeds() {
     const n = this.n, turn = new Float64Array(n);
     for (let i = 0; i < n; i++) { const k = Math.max(Math.abs(this.kl[i]), Math.abs(this.k[i]) * .72); let v = 95; for (let t = 0; t < 3; t++) v = Math.min(95, Math.sqrt(grip(v) * 1.18 / Math.max(k, 1e-5))); turn[i] = v; }
+    this.v0 = turn.slice(); for (let i = 0; i < n; i++) turn[i] = Math.min(95, Math.max(turn[i] * 1.2, 31.5));
     const v = turn.slice(); for (let i = n - 2; i >= 0; i--) { const g = (this.ry[i + 1] - this.ry[i]) / this.step; v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * this.step * Math.max(6, .55 * brake(v[i + 1]) + 9.8 * g))); }
     this.vt = turn; this.vl = v;
   }
   boards() {
     this.warn = []; let last = -1e9;
-    for (let i = 40; i < this.n - 20; i++) { const v = this.vt[i]; if (v > 23 || v > this.vt[i - 1] || v > this.vt[i + 1]) continue; let q = i; while (q > i - 30 && this.vt[q] < v * 1.3) q--; if (q === i - 30) continue; const s = Math.max(20, q * this.step - 45); if (s - last < 90) continue; last = s; this.warn.push({ s, at: i * this.step, v: Math.max(20, Math.floor(v * 3.6 / 5) * 5), dir: Math.sign(this.k[i]) || 1 }); }
+    for (let i = 40; i < this.n - 20; i++) { const v = this.v0[i]; if (v > 23 || v > this.v0[i - 1] || v > this.v0[i + 1]) continue; let q = i; while (q > i - 30 && this.v0[q] < v * 1.3) q--; if (q === i - 30) continue; const s = Math.max(20, q * this.step - 45); if (s - last < 90) continue; last = s; this.warn.push({ s, at: i * this.step, v: Math.max(20, Math.floor(v * 3.6 / 5) * 5), dir: Math.sign(this.k[i]) || 1 }); }
   }
   signs(j) {
     const posts = [...j.kmPosts].sort((a, b) => a.s - b.s).filter((p, i, a) => !i || p.s - a[i - 1].s > 100);

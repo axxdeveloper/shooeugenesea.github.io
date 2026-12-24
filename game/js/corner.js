@@ -6,7 +6,7 @@ export const corner = (G, T, course) => {
   let b = G.br, lead = 0, from = 0, to = 0, step = 0, turn, curl, hair = Infinity;
   if (!b) { const a = course.next(G.s); if (a && a.s0 - G.s < 600) b = a, lead = a.s0 - G.s; }
   if (b) { step = b.step; from = lead ? 0 : G.u; to = b.kind === 'off' ? Math.min(b.fin, b.L) : b.L; turn = b.turn; curl = b.k; }
-  else if (T.vt) { step = T.step; from = G.s; to = Math.min(T.length - step, G.s + 600); turn = T.vt; curl = T.k; hair = 28; }
+  else if (T.vt) { step = T.step; from = G.s; to = Math.min(T.length - step, G.s + 600); turn = T.vt; curl = T.k; hair = 36; }
   else return out;
   let slack = Infinity, seen = null;
   for (let i = Math.floor(from / step); i * step <= to; i++) {
