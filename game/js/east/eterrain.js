@@ -3,7 +3,7 @@ import { clamp, lerp, smooth, noise } from '../track.js';
 import { landMaterial } from '../relief.js';
 import { height, cAt, coarseH, tiles, CX, CZ, CC, CNX, CNZ, FC, N } from './erelief.js';
 import { F } from './etrack.js';
-import { C, CENTRAL, SUHUA } from './cfg.js';
+import { C, CENTRAL, SOUTH, SUHUA } from './cfg.js';
 
 export const CELL = FC, MID = FC * N, SUB = 24, COARSE = 6;
 export const key = (i, j) => (i + 8192) * 16384 + j + 8192;
@@ -109,7 +109,7 @@ export class ETerrain {
   }
   raw(x, z) { let h = height(x, z); for (const f of this.world.shapers) h = f(x, z, h); return h; }
   surface(x, z, list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC)))) {
-    const T = this.T, q = this.q; let h = this.raw(x, z), sink = 1e9, sy = 0, up = 1e9, lo = -1e9, tl = -1e9, ty = NaN, amin = 1e9, near = 1e9, deck = -1e9;
+    const T = this.T, q = this.q; let h = this.raw(x, z), sink = 1e9, sy = 0, up = 1e9, lo = -1e9, tl = -1e9, ty = NaN, amin = 1e9, near = 1e9, deck = -1e9, am = 1e9, ay = 0, lid = 1e9;
     if (list) for (let m = 0; m < list.length; m++) {
       const i = list[m], j = i + 1 < T.n ? i + 1 : i, ax = T.x[i], az = T.z[i], dx = T.x[j] - ax, dz = T.z[j] - az;
       let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -121,10 +121,13 @@ export class ETerrain {
       if (f & F.tunnel && !(f & F.shed)) { const v = y + 8.5 - Math.max(0, a - 9) * .6; if (v > tl) tl = v; if (dist < half + 2.6 && !(C && ty > y)) ty = y; continue; }
       if (a < amin) amin = a;
       if (f & F.bridge) { const v = y - 3.4 + Math.max(0, a - 2) * 1.2; if (v < up) up = v; continue; }
+      if (a < am) am = a, ay = y; if (a < 1.5 && y < lid) lid = y;
       const e = a > 2.4 ? a - 2.4 : 0, hw = this.wall[i], cut = Math.min(e * 2.2, hw) + Math.max(0, e - hw / 2.2) * .9, flat = Math.min(.85, e * .3) + Math.max(0, a - 24) * .6, u = y - .55 + cut + (flat - cut) * this.open[right ? 1 : 0][i], l = y - .7 - Math.max(0, a - .5) * 1.35; if (u < up) up = u; if (l > lo) lo = l;
     }
     const base = h;
     h = Math.max(h, lo, tl); if (h > up) h = up;
+    if (SOUTH && am < 30 && am <= amin) h = Math.max(h, ay - .7 - Math.max(0, am - .5) * 1.35);
+    if (SOUTH && h > lid - .55) h = lid - .55;
     if (sink < 1e8) h = lerp(Math.min(h, sy - 90), h, smooth(45, 70, sink));
     if (amin > 40 && amin < 1e8 && sink > 45) h = lerp(h, Math.max(base, tl), smooth(40, 58, amin));
     if (near > 7 && near < 58) h += (noise(x / 9, z / 9) - .5) * Math.min(2.2, (near - 7) * .07) * (1 - smooth(40, 58, near));
@@ -194,7 +197,7 @@ export class ETerrain {
     return out.sort((a, b) => a.d - b.d);
   }
   farMesh() {
-    const central = CENTRAL, B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
+    const central = CENTRAL || SOUTH, B = 4, bx = (CNX - 1) / B | 0, bz = (CNZ - 1) / B | 0, step = new Uint8Array(bx * bz), T = this.T;
     const roadAt = new Map(); for (let i = 0; i < T.n; i += 20) { const k = key(Math.floor(T.x[i] / (B * CC)), Math.floor(T.z[i] / (B * CC))); (roadAt.get(k) ?? roadAt.set(k, []).get(k)).push(i); }
     const H = (i, j) => { const x = CX + i * CC, z = CZ + j * CC; let h = cAt(i, j); const a = Math.floor(x / (B * CC)), b = Math.floor(z / (B * CC)); for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const k of roadAt.get(key(a + u, b + v)) ?? []) if (Math.abs(T.x[k] - x) < 700 && Math.abs(T.z[k] - z) < 700) h = Math.min(h, T.ry[k] - 30); return h; };
     for (let J = 0; J < bz; J++) for (let I = 0; I < bx; I++) { let lo = 1e9, hi = -1e9; for (let j = 0; j <= B; j++) for (let i = 0; i <= B; i++) { const h = cAt(I * B + i, J * B + j); lo = Math.min(lo, h); hi = Math.max(hi, h); } let d = 9; const x = Math.floor((CX + (I + .5) * B * CC) / (B * CC)), z = Math.floor((CZ + (J + .5) * B * CC) / (B * CC)); for (let u = -12; u <= 12 && d > 1; u++) for (let v = -12; v <= 12; v++) if (roadAt.has(key(x + u, z + v))) d = Math.min(d, Math.max(Math.abs(u), Math.abs(v)) < 7 ? 1 : 2); step[J * bx + I] = hi - lo < 7 ? 4 : d === 9 ? 4 : d; }

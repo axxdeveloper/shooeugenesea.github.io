@@ -140,7 +140,7 @@ function rockTex() {
   rock.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(rock.canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
-const cliffMat = () => {
+export const cliffMat = () => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: THREE.DoubleSide, envMapIntensity: .7 }), uRock = { value: rockTex() };
   m.onBeforeCompile = s => {
     s.uniforms.uRock = uRock;

@@ -4,7 +4,7 @@ import { height } from '../east/erelief.js';
 import { GORGE, inGorge } from './config.js';
 import { getFlora } from './flora.js';
 
-const STEP = 10, ROWS = 27, SOLID = ['天祥隧道', '布洛灣隧道'], POCK = [171450, 172750];
+const STEP = 10, ROWS = 27, SOLID = ['天祥隧道', '布洛灣隧道'], CONCRETE = ['秀富隧道'], POCK = [171450, 172750];
 
 const grain = () => {
   const N = 256, d = new Float32Array(N * N * 4), R = rng(17), lat = n => { const g = Float32Array.from({ length: n * n }, () => R()); return (x, y) => { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), at = (s, t) => g[(t % n) * n + s % n]; return lerp(lerp(at(i, j), at(i + 1, j), p), lerp(at(i, j + 1), at(i + 1, j + 1), p), q); }; };
@@ -14,30 +14,37 @@ const grain = () => {
 };
 
 const marble = (tex, glow) => {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, flatShading: true, side: THREE.DoubleSide, envMapIntensity: .55, emissive: glow ? '#1d1a16' : '#000000' });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, flatShading: !!glow, side: THREE.DoubleSide, envMapIntensity: .55, emissive: glow ? '#1d1a16' : '#000000' });
   m.customProgramCacheKey = () => 'marble' + glow; m.defines = { ...m.defines, GLOW: glow ? 1 : 0 };
   m.onBeforeCompile = s => {
     s.uniforms.uGrain = { value: tex };
-    s.vertexShader = 'attribute vec3 aw; varying vec3 vAw;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vAw = aw;');
-    s.fragmentShader = `varying vec3 vAw; uniform sampler2D uGrain; float hb = 0.;
+    s.vertexShader = 'attribute vec3 aw; varying vec3 vAw, vGn;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vAw = aw; vGn = normal;');
+    s.fragmentShader = `varying vec3 vAw, vGn; uniform sampler2D uGrain; float hb = 0.;
 ` + s.fragmentShader.replace('#include <color_fragment>', `
-{ vec3 gn = normalize(cross(dFdx(vAw), dFdy(vAw))), wt = pow(abs(gn), vec3(4.)); wt /= wt.x + wt.y + wt.z;
+{
+#if GLOW
+  vec3 gn = normalize(cross(dFdx(vAw), dFdy(vAw))),
+#else
+  vec3 gn = normalize(vGn),
+#endif
+  wt = pow(abs(gn), vec3(4.)); wt /= wt.x + wt.y + wt.z;
 #define TRI(sx, sy, o) (texture2D(uGrain, vAw.zy / vec2(sx, sy) + o).r * wt.x + texture2D(uGrain, vAw.xy / vec2(sx, sy) + o).r * wt.z + texture2D(uGrain, vAw.xz / vec2(sx, sx) + o).r * wt.y)
   float big = TRI(256., 128., 0.), mid = TRI(64., 64., .37), fine_ = TRI(8., 16., .61), grit = TRI(2., 2., .2), fold = TRI(128., 256., .71);
   float leaf = TRI(2., 2., .13), sprig = TRI(8., 8., .5);
 #if GLOW
   float a = TRI(8., 8., .15), b = TRI(32., 16., .8), k = TRI(2., 2., .4);
   float sv_ = TRI(16., 8., .3) - .5, seam = smoothstep(.05 + fwidth(sv_) * 2., .0, abs(sv_)) * .55;
-  diffuseColor.rgb = mix(vec3(.07, .068, .058), vec3(.3, .285, .245), smoothstep(.3, .72, a * .7 + mid * .3)) * (.62 + .76 * k) * (.75 + .5 * b) * (1. - .5 * seam) * (1. - .75 * max(0., vColor.b));
-  hb = a * .07;
+  diffuseColor.rgb = mix(vec3(.07, .068, .058), vec3(.3, .285, .245), smoothstep(.3, .72, a * .7 + mid * .3)) * (.62 + .76 * k) * (.75 + .5 * b) * (1. - .5 * seam) * (1. - .75 * max(0., vColor.b)) * (1. + 1.1 * max(0., -vColor.b));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .195, .18) * (.6 + .7 * k + .35 * mid) * (1. - .75 * max(0., vColor.b)) * (1. + 1.1 * max(0., -vColor.b)), step(.5, vColor.g));
+  hb = a * mix(.07, .02, step(.5, vColor.g));
 #else
   float pol = max(0., -vColor.b), shade = max(0., vColor.b);
-  float y = vAw.y + (big - .5) * 26. + (mid - .5) * 9. + (fold - .5) * 16. + (fine_ - .5) * 2.6;
+  float y = vAw.y + sin((vAw.x + vAw.z) * .02454) * 26. + (big - .5) * 26. + (mid - .5) * 9. + (fold - .5) * 16. + (fine_ - .5) * 2.6;
   float band = sin(y * .5) * .5 + sin(y * .171 + 1.7) * .42 + sin(y * 1.29 + mid * 17.) * .26;
-  vec3 c = mix(vec3(.3, .298, .282), vec3(.13, .138, .146), smoothstep(-.3, .7, band));
+  vec3 c = mix(vec3(.28, .294, .304), vec3(.125, .14, .155), smoothstep(-.3, .7, band));
   c = mix(c, vec3(.55, .54, .505), smoothstep(.55, .9, -band) * smoothstep(.3, .65, big + (mid - .5) + pol * .2));
-  c = mix(c, vec3(.045, .052, .058), smoothstep(.09, .0, abs(band - .18)) * .4);
-  c = mix(c, vec3(.62, .6, .56), smoothstep(.06, .0, abs(sin(y * .83 + big * 21.) * .5 + mid - .5)) * .25);
+  c = mix(c, vec3(.045, .052, .058), smoothstep(.09, .0, abs(band - .18)) * .2);
+  c = mix(c, vec3(.62, .6, .56), smoothstep(.06, .0, abs(sin(y * .83 + big * 21.) * .5 + mid - .5)) * .12);
   c = mix(c, vec3(.2, .16, .12), smoothstep(.42, .75, TRI(128., 64., .55)) * .45 * (1. - pol));
   c = mix(c, vec3(.31, .19, .09), smoothstep(.62, .82, TRI(64., 128., .2)) * .55 * (1. - pol));
   float streak = smoothstep(.54, .8, TRI(8., 128., .9)) * (1. - wt.y);
@@ -45,7 +52,8 @@ const marble = (tex, glow) => {
   float crack = smoothstep(.035, .0, abs(TRI(16., 128., .45) + (fine_ - .5) * .12 - .5)) * (1. - wt.y);
   float joint = smoothstep(.09, .0, abs(fract((y + (sprig - .5) * 3.) / 7.3) - .5)) * smoothstep(.35, .6, big + sprig - .5);
   c *= (1. - .55 * crack) * (1. - .34 * joint) * (.9 + .2 * grit) * (.86 + .28 * fine_) * (.84 + .32 * mid);
-  c *= vec3(1.02, 1., .96);
+  c *= mix(vec3(.91, .96, 1.04), vec3(1.17, 1.14, 1.07), smoothstep(.32, .68, big * .55 + fold * .45));
+  c = mix(c, vec3(.6, .59, .55) * (.85 + .3 * fine_), smoothstep(.55, .75, fold + (mid - .5) * .5) * .6 * (1. - pol));
   float hole = 0., lip = 0.;
   if (vColor.g > .5) { float h = wt.x > wt.z ? vAw.z : vAw.x, yy = vAw.y + (TRI(32., 32., .66) - .5) * 4.5, row = floor(yy / 3.6), u = h / 3.4 + fract(row * .437) + (mid - .5) * .8, col = floor(u);
     float r1 = fract(sin(col * 41.3 + row * 289.1) * 43758.5), r2 = fract(r1 * 13.7), r3 = fract(r1 * 71.3);
@@ -58,14 +66,20 @@ const marble = (tex, glow) => {
   c = mix(c, mix(vec3(.006, .016, .006), vec3(.085, .14, .036), clamp(leaf * 2.2 - .6 + (sprig - .5) * 1.2, 0., 1.)) * (.7 + .6 * mid), veg);
   c = mix(c, c * 1.22 + .035, pol);
   diffuseColor.rgb = c * mix(.86, .4, shade);
-  hb = (fine_ * .4 + sin(y * .5) * .1 - crack * .6 - joint * .4 - hole * 1.2 + veg * sprig * .5) * .11;
+  hb = (fine_ * .4 + sin(y * .5) * .1 - crack * .6 - joint * .4 - hole * 1.2 + veg * sprig * .5) * .08;
 #endif
- }`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if GLOW\n totalEmissiveRadiance += diffuseColor.rgb * max(0., -vColor.b) * .5;\n#endif').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection; normal = normalize(abs(det) * normal - sign(det) * (dFdx(hb) * r1 + dFdy(hb) * r2)); }`);
   };
   return m;
 };
 
+const painted = (g, at) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) c.push(...at(i)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
+const stripes_ = () => {
+  const p = [], c = [], n = 6;
+  for (const x of [-.53, .53]) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (const [upper, tri] of [[0, [[0, 0], [1, 0], [0, 1]]], [1, [[1, 0], [1, 1], [0, 1]]]]) for (const [u, v] of x < 0 ? tri : [tri[0], tri[2], tri[1]]) p.push(x, (j + v) / n, (i + u) / n - .5), c.push(...((i + j + upper >> 1) % 2 ? [.012, .012, .012] : [.85, .5, .02]));
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+};
 const waterMat = (tex, time) => {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .2, metalness: 0, side: THREE.DoubleSide, envMapIntensity: .8 });
   m.customProgramCacheKey = () => 'liwu';
@@ -110,6 +124,7 @@ export default function (world) {
   const time = { value: 0 }, water = waterMat(tex, time), F = getFlora();
   const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, flatShading: true }), shingle = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, flatShading: true, side: THREE.DoubleSide });
   const boulder = new THREE.IcosahedronGeometry(1, 1), block = new THREE.BoxGeometry(1, 1, 1, 3, 6, 3).translate(0, .5, 0);
+  const column = painted(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0).toNonIndexed(), () => [.36, .35, .32]), hazard = stripes_();
   { const p = boulder.attributes.position, R = rng(29), seen = new Map(), col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); let j = seen.get(k); if (!j) seen.set(k, j = [.7 + R() * .55, R()]); p.setXYZ(i, p.getX(i) * j[0], p.getY(i) * j[0] * .9, p.getZ(i) * j[0]); const v = .78 + .2 * Math.sin((p.getY(i) + p.getX(i) * .4) * 7) * .7 + (j[1] - .5) * .2; col.set([v, v, v * .97], i * 3); } boulder.setAttribute('color', new THREE.BufferAttribute(col, 3)); boulder.computeVertexNormals(); }
   { const p = block.attributes.position, R = rng(3), seen = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(2)).join(); let j = seen.get(k); if (!j) seen.set(k, j = [(R() - .5) * .34, (R() - .5) * .06, (R() - .5) * .3]); p.setXYZ(i, p.getX(i) + j[0], p.getY(i) + j[1], p.getZ(i) + j[2]); } block.computeVertexNormals(); block.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3), 3)); block.setAttribute('aw', new THREE.Float32BufferAttribute(Float32Array.from(p.array, (v, i) => v * (i % 3 === 1 ? 5.6 : 2.6)), 3)); }
   const a0 = GORGE[0] - 300, n = Math.ceil((Math.min(T.length, GORGE[1] + 300) - a0) / STEP) + 1;
@@ -250,9 +265,9 @@ export default function (world) {
     const tun = list.map(s => covered(s) || covered(clamp(s + 3.9, 0, T.length - 1)));
     if (tun.some(Boolean)) {
       const tunnel = s => T.gorgeTunnels.find(t => s >= t.s0 - 6 && s <= t.s1 + 6), open = s => { const t = tunnel(s); return t && !SOLID.includes(t.name) ? T.valley(s) : 0; };
-      const arch = (s, side) => { const W = T.width(s), j = (k, v) => (noise(s / 2.6, k * 7.7 + side) - .45) * v; return [[1.9 + j(1, .9), -.4], [2.2 + j(6, 1.5), 1], [2.3 + j(2, 1.9), 2.4], [1.9 + j(3, 1.6), 4.5], [.6 + j(7, 1.4), 5.6 + j(8, 1)], [-W * .12, 6.2 + j(9, 1.3)], [-W * .26, 6.4 + j(4, 1.7)], [-W * .38, 6.8 + j(10, 1.3)], [-W * .5 - .02, 6.85 + j(5, 1.7)]]; };
+      const built = s => CONCRETE.includes(tunnel(s)?.name), arch = (s, side) => { const W = T.width(s), rough = built(s) ? .12 : 1, j = (k, v) => (noise(s / 2.6, k * 7.7 + side) - .45) * v * rough; return [[1.9 + j(1, .9), -.4], [2.2 + j(6, 1.5), 1], [2.3 + j(2, 1.9), 2.4], [1.9 + j(3, 1.6), 4.5], [.6 + j(7, 1.4), 5.6 + j(8, 1)], [-W * .12, 6.2 + j(9, 1.3)], [-W * .26, 6.4 + j(4, 1.7)], [-W * .38, 6.8 + j(10, 1.3)], [-W * .5 - .02, 6.85 + j(5, 1.7)]]; };
       for (const side of [-1, 1]) {
-        dark.grid(list.map((s, i) => { if (!tun[i]) return null; const pts = arch(s, side), from = open(s) === side ? 3 : 0, Y = T.roadY(s); const t = tunnel(s), mouth = t ? 1 - smooth(2, 34, Math.min(s - t.s0, t.s1 - s)) : 0; return pts.slice(from).map(([e, y]) => V(s, dOf(s, side, e), Y + y, y * 3 + e * 4, 0, 0, mouth)); }), side > 0);
+        dark.grid(list.map((s, i) => { if (!tun[i]) return null; const pts = arch(s, side), from = open(s) === side ? 3 : 0, Y = T.roadY(s); const t = tunnel(s), mouth = t ? 1 - smooth(2, 34, Math.min(s - t.s0, t.s1 - s)) : 0, lit = open(s) === side ? [0, 0, 0, -.55, -.4, -.2, -.05, 0, 0] : open(s) ? [-.2, -.25, -.22, -.12, -.04, 0, 0, 0, 0] : null; return pts.slice(from).map(([e, y], k) => V(s, dOf(s, side, e), Y + y, y * 3 + e * 4, 0, built(s) ? 1 : 0, lit ? lit[k + from] : mouth)); }), side > 0);
         dark.grid(list.map((s, i) => { if (!tun[i] || open(s) !== side) return null; const Y = T.roadY(s), j = (noise(s / 2.2, side * 13) - .5) * .5; return [V(s, dOf(s, side, 1.95), Y - .5, 0), V(s, dOf(s, side, 1.95), Y + .5 + j, 1), V(s, dOf(s, side, 2.7), Y + .7 + j, 2), V(s, dOf(s, side, 2.9), Y - 2, 3)]; }), side > 0);
       }
       yield;
@@ -265,8 +280,11 @@ export default function (world) {
       }), false);
       for (const side of [-1, 1]) {
         const boxes = [];
-        for (let s = Math.ceil(a / 11) * 11; s < b; s += 11) if (covered(s) && open(s) === side) boxes.push([s, dOf(s, side, 2.55), T.roadY(s) - .4, 1.5, 5.6, 2.6 + noise(s / 9, 1) * 3.4, 0]);
+        for (let s = Math.ceil(a / 9) * 9; s < b; s += 9) if (covered(s) && open(s) === side && !built(s)) boxes.push([s, dOf(s, side, 2.45), T.roadY(s) - .4, 1, 5.6, 1 + noise(s / 9, 1) * 1.1, 0]);
         const m = q.inst(block, inner, boxes); if (m) m.userData.shared = true;
+        const posts = [], boards = [], white = new THREE.Color(1, 1, 1);
+        for (let s = Math.ceil(a / 6) * 6; s < b; s += 6) if (covered(s) && open(s) === side && built(s)) posts.push([s, dOf(s, side, 2.3), T.roadY(s) - .4, .9, 6, 1.1, 0, white]), boards.push([s, dOf(s, side, 2.3), T.roadY(s) + .1, .9, 1.7, 1.1, 0, white]);
+        for (const [geo, l] of [[column, posts], [hazard, boards]]) { const post = q.inst(geo, stone, l); if (post) post.userData.shared = true; }
       }
       for (const t of T.gorgeTunnels) for (const [s, face] of [[t.s0, 1], [t.s1, -1]]) {
         if (s < s0 || s >= s1 || !covered(clamp(s + face * 3, 0, T.length - 1))) continue;

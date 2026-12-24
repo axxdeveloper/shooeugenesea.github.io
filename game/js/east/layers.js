@@ -7,6 +7,7 @@ import marks from './marks-e.js';
 import gorge from '../central/gorge.js';
 import scenery from '../central/scenery.js';
 import suhua from './suhua.js';
-import { CENTRAL, SUHUA } from './cfg.js';
+import { CENTRAL, SOUTH, SUHUA } from './cfg.js';
+import southScenery from '../south/scenery.js';
 
-export const extras = CENTRAL ? [tunnel, verge, towns, gorge, scenery] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];
+export const extras = SOUTH ? [tunnel, verge, towns, southScenery] : CENTRAL ? [tunnel, verge, towns, gorge, scenery] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

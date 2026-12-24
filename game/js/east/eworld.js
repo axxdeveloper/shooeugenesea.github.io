@@ -6,6 +6,7 @@ import { night } from '../relief.js';
 import { ETerrain, CELL, key } from './eterrain.js';
 import { F } from './etrack.js';
 import { extras } from './layers.js';
+import { C } from './cfg.js';
 import { barriers, barrierKind } from './barrier.js';
 import * as furniture from './furniture.js';
 
@@ -32,7 +33,7 @@ const merge = g => {
 };
 export class EWorld {
   constructor(scene, T) {
-    this.scene = scene; this.T = T; this.layers = []; this.shapers = []; this.paint = []; this.chunks = new Map(); this.builds = []; this.ctx = null; this.last = 0; this.ms = [];
+    this.scene = scene; this.T = T; this.layers = []; this.shapers = []; this.paint = []; this.chunks = new Map(); this.builds = []; this.warmAt = C?.WARM; this.ctx = null; this.last = 0; this.ms = [];
     for (const f of extras) f(this);
     T.kindOf = (s, side) => barrierKind(this, s, side); this.land = new ETerrain(scene, T, this); this.lampsets = [];
     this.cells = []; for (let i = 0; i * CH < T.length; i++) { const set = new Set(); for (let s = i * CH; s <= Math.min(T.length, (i + 1) * CH); s += 20) { const k = Math.min(T.n - 1, s / 5 | 0), x = T.x[k], z = T.z[k]; for (let a = Math.floor((x - 150) / CELL); a <= Math.floor((x + 150) / CELL); a++) for (let b = Math.floor((z - 150) / CELL); b <= Math.floor((z + 150) / CELL); b++) if (this.land.level.has(key(a, b))) set.add(key(a, b)); } this.cells.push([...set]); }
@@ -78,7 +79,7 @@ export class EWorld {
     const wear = (s, d) => { const t = .95 + .1 * Math.sin(s / 17 + d * 2.3) * Math.sin(s / 41 - d) - .07 * Math.exp(-((Math.abs(((d / 3.4) % 1 + 1) % 1 - .5) - .26) ** 2) / .01); return [t, t, t * .985]; };
     strip(s => { const w = W(s), L = T.axis(s), y = Y(s); return [[-SHOULDER, y - .01, HARD], [0, y, HARD], [0, y, wear(s, 0)], [L / 2, y, wear(s, L / 2)], [L, y, wear(s, L)], [(L + w) / 2, y, wear(s, (L + w) / 2)], [w, y, wear(s, w)], [w, y, HARD], [w + SHOULDER, y - .01, HARD]]; }, M.road);
     const line = (d, w, m, on, a, b) => strip(s => on && !on(s) ? null : [[d(s) - w / 2, Y(s) + .02], [d(s) + w / 2, Y(s) + .02]], m, { a, b });
-    const two = s => !T.oneway(s);
+    const two = s => !T.oneway(s) && !C?.PLAIN?.(s);
     line(() => .18, .14, M.white, two); line(s => W(s) - .18, .14, M.white);
     line(() => .25, .14, M.yellow, s => T.oneway(s));
     for (const e of [-.14, .14]) line(s => T.axis(s) + e, .11, M.yellow, two);

@@ -1,7 +1,7 @@
 export const GORGE = [163720, 180780];
 export const inGorge = s => s > GORGE[0] && s < GORGE[1];
 export const DATA = { json: 'central/central.json', bin: 'central/central.bin', relief: 'central/relief_central.bin' };
-export const META = { key: 'central.', title: 'F1 中橫公路大賽', sub: '東勢到太魯閣 181 公里；遊戲路線，不是行車導航；谷關到德基實際不開放一般車輛', fullName: '全程 東勢 → 太魯閣', fullKm: '181 km', endName: '太魯閣' };
+export const META = { key: 'central.', title: 'F1 中橫公路大賽', sub: '181 公里；谷關到德基實際不開放一般車', fullName: '全程 東勢 → 太魯閣', fullKm: '181 km', endName: '太魯閣' };
 export const BLURB = ['客庄果園，沿大甲溪入山', '峽谷初現，谷關溫泉', '臨37便道，水壩與崩塌地', '爬升到德基水庫', '水庫上游的高山果園', '梨山果園與松林', '針葉林、雲霧、連續彎', '關原雲海與髮夾彎，碧綠神木', '長下坡穿林', '隧道群，大理石現身', '九曲洞大理石峽谷', '燕子口、長春祠，太魯閣牌樓'];
 export const REGIONS = [[0, 'c-hakka', '東勢-白冷'], [22, 'c-valley', '谷關峽谷'], [33.2, 'c-lin37', '臨37便道'], [60.3, 'c-deji', '德基水庫'], [79.5, 'c-lishan', '梨山'], [95.8, 'c-alpine', '合歡高山'], [123.5, 'c-descent', '碧綠-洛韶'], [147.9, 'c-upper', '洛韶-天祥'], [163.3, 'c-gorge', '太魯閣峽谷']];
 export const DAY = [[0, .1], [60, .22], [100, .16], [125, .25], [163, .4], [181.3, .55]];
@@ -52,6 +52,7 @@ export const LAKE = { from: 59700, to: 66800, dam: 130, y: T => T.roadY(60205) -
 export const SHEDS = [[37900, 38020], [45560, 45640], [52000, 52090]];
 export const SCREES = [[38030, 38200, 0], [42300, 42480, 0], [45650, 45760, 0], [52100, 52260, 0], [55400, 55520, 0], [116850, 116990, 0], [169860, 170080, 0]];
 export const ORCHARDS = [[6000, 21000, .3], [63500, 69500, .6], [73500, 79100, .8], [80500, 89000, .75]];
+export const WARM = [108600, 178200, 20400, 37800, 165000, 172000, 123500, 160300];
 export const SPLITS = [[14400, '和合'], [39600, '馬陵'], [66400, '佳陽'], [88980, '合歡溪'], [112500, '關原'], [128535, '慈恩'], [137410, '新白楊'], [155720, '西寶']];
 export const VILLAGES = [[107900, 108090], [66140, 66520], [79040, 79210], [79560, 79880]];
 export const WALLS = [[105900, 106120, 'slope'], [106300, 106420, 'slope'], [79180, 79345, 'low'], [79560, 79760, 'stone']];

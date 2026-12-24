@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { townAt } from './towns.js';
 import { noise } from '../track.js';
-import { C } from './cfg.js';
+import { C, CENTRAL } from './cfg.js';
 import { M } from '../world.js';
 import { MATS } from './eworld.js';
 
@@ -31,13 +31,14 @@ export function barrierKind(world, s, side, ground) {
   if (T.inShed(s)) return 'shed';
   if (T.onBridge(s)) return 'bridge';
   if (CLOSED.some(q => q[2] === side && s >= q[0] && s <= q[1])) return 'closed';
+  const own = C?.rail?.(world, s, side); if (own) return own;
   if (C?.inGorge(s)) return T.valley?.(s) !== side ? 'shoulder' : s > 171300 && s < 172900 ? 'open' : 'rail';
-  if (C && s > 45000 && s < 95800 && T.valley?.(s) === side && (townAt(s) ?? 'farm') === 'farm') return 'moss';
-  if (C && s > 95800 && s < 123500 && T.valley?.(s) === side && noise(s / 220, 3.3) > .56) return 'jersey';
-  const zone = C && T.region(s).id;
+  if (CENTRAL && s > 45000 && s < 95800 && T.valley?.(s) === side && (townAt(s) ?? 'farm') === 'farm') return 'moss';
+  if (CENTRAL && s > 95800 && s < 123500 && T.valley?.(s) === side && noise(s / 220, 3.3) > .56) return 'jersey';
+  const zone = CENTRAL && T.region(s).id;
   if (zone === 'c-alpine' && (townAt(s) ?? 'farm') === 'farm') return 'rust';
   if (zone === 'c-lin37' && T.coast(s).sign === side) return 'curb';
-  if (C && T.valley?.(s) === side && [20380, 34780, 44915].some(b => s > b - 240 && s < b + 90)) return 'rail';
+  if (CENTRAL && T.valley?.(s) === side && [20380, 34780, 44915].some(b => s > b - 240 && s < b + 90)) return 'rail';
   if (world.seaWall?.(s, side)) return s > 150000 && s < 166000 ? 'parapet' : 'seawall';
   if ((townAt(s) ?? 'farm') !== 'farm') return 'town';
   const e = T.barrier(s, side).e, d = side > 0 ? T.width(s) + e + 3.5 : -e - 3.5;
