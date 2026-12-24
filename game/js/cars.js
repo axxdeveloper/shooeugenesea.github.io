@@ -22,7 +22,7 @@ const variant = (type, c, u) => {
   if (type === 'van') return u < (FARM ? .55 : ROUTE ? .35 : .16) ? 'pickup' : u < (FARM ? .8 : .62) ? 'mpv' : 'van';
   if (type === 'truck') return u < .18 ? 'tank' : u < (ROUTE ? .65 : .45) ? 'dump' : 'box';
   if (type === 'trailer') return u < .2 ? 'tanker' : 'container';
-  return u < (HILL ? .85 : ROUTE ? .4 : .55) ? 'coach' : 'bus';
+  return u < (ROUTE === 'yangjin' ? .08 : HILL ? .85 : ROUTE ? .4 : .55) ? 'coach' : 'bus';
 };
 const cache = {};
 export function makeVehicle(type, r) {

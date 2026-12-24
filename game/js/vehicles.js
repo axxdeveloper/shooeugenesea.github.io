@@ -560,7 +560,7 @@ const MAX = 640, M = new THREE.Matrix4(), L = new THREE.Matrix4(), Q = new THREE
 const SHIRTS = ['#c25a44', '#2f5f8a', '#d9a62c', '#48705a', '#33353b', '#e3e1da'], HELMETS = ['#e8e8e4', '#1b1d21', '#c0392b', '#2b5ea8', '#e0a526'], BODIES = ['#e4e5e2', '#22252a', '#b4352c', '#3a78b0', '#8a8f94'];
 function riders(scene, T, G, route, cars) {
   const kinds = ['central', 'wuling'].includes(route) ? ['motor', 'scooter', 'bicycle', 'bicycle', 'motor', 'bicycle'] : ['scooter', 'scooter', 'motor', 'scooter', 'motor', 'scooter'];
-  const made = new Map(), P = {}, list = route && T.width ? kinds.map((kind, i) => ({ kind, i, s: -1e9, v: 0, d: 0, off: 0, dir: i % 3 === 2 ? -1 : 1, g: null })) : [];
+  const made = new Map(), P = {}, list = route && route !== 'guo5' && T.width ? kinds.map((kind, i) => ({ kind, i, s: -1e9, v: 0, d: 0, off: 0, dir: i % 3 === 2 ? -1 : 1, g: null })) : [];
   G.riders = list;
   return (dt, O, m, out) => {
     for (const c of list) {

@@ -12,7 +12,7 @@ export const earth = () => {
   return earthM = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 };
 
-const TONE = { wuling: [.7, 1.1], ali: [.66, 1.14], south: [.7, 1.12], central: [.7, 1.1] };
+const TONE = { guo5: [.72, 1.08], yangjin: [.7, 1.08], wuling: [.7, 1.1], ali: [.66, 1.14], south: [.7, 1.12], central: [.7, 1.1] };
 export function grade(route) {
   const [keep, warm] = TONE[route];
   THREE.ShaderChunk.opaque_fragment = `if (outgoingLight.g > outgoingLight.r && outgoingLight.g > outgoingLight.b && outgoingLight.r > outgoingLight.b * .9) {

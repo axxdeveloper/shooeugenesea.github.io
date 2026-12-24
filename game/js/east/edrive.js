@@ -1,4 +1,5 @@
 import { weather } from '../weather.js';
+import { C } from './cfg.js';
 import { clamp, lerp, STAGES } from '../track.js';
 import { makeVehicle } from '../cars.js';
 import { driver, cruising, bendSpeed, pedal, steerTo, wobble } from '../drivers.js';
@@ -6,7 +7,7 @@ import { latMax, grade, pull, brakeMax, powerAt, DRAGK, COUPE, BL, BW, TOPV } fr
 import { ram, part, shove, pace } from '../handling.js';
 
 const brake = brakeMax, drive = powerAt, DRAG = DRAGK;
-const MIX = [['sedan', .48], ['suv', .24], ['van', .18], ['truck', .1]];
+const MIX = C?.TRAFFIC ?? [['sedan', .48], ['suv', .24], ['van', .18], ['truck', .1]];
 const pick = () => { let r = Math.random(); for (const [t, w] of MIX) if ((r -= w) < 0) return t; return 'sedan'; };
 const long = o => ((o.L || BL) + BL) / 2, wide = o => ((o.W || BW) + BW) / 2;
 export const DRIFT = .16, AUTH = .5;
@@ -23,19 +24,30 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   const meet = (s, v, dir) => { const t0 = T.at(clock, G.s); let lo = G.s, hi = Math.min(T.length, dir > 0 ? G.s + 6000 : s); for (let n = 0; n < 18; n++) { const m = (lo + hi) / 2, t = T.at(clock, m) - t0; if (m < s + dir * v * t) lo = m; else hi = m; } return lo; };
   const open = (a, b) => { for (let s = Math.min(a, b); s <= Math.max(a, b) + 5; s += 5) if (bannedAt(s)) return false; return true; };
   const dens = () => G.density ?? 1, spread = () => 1 / clamp(dens() || 1, .5, 1.45);
-  const fits = (s, v, dir, self) => s > 200 && s < T.length - 200 && open(s, meet(s, v, dir) + (dir > 0 ? 220 : -60)) && cars.every(o => o === self || !o.on || (o.dir === dir ? Math.abs(o.s - s) > 110 * spread() : Math.abs(meet(o.s, o.v, o.dir) - meet(s, v, dir)) > 90 * spread()));
+  const fits = (s, v, dir, self) => s > 200 && s < T.length - 200 && open(s, meet(s, v, dir) + (dir > 0 ? 220 : -60)) && cars.every(o => o === self || !o.on || (o.dir === dir ? Math.abs(o.s - s) > (C?.GAP ?? 110) * spread() : Math.abs(meet(o.s, o.v, o.dir) - meet(s, v, dir)) > 90 * spread()));
   const place = (c, first) => {
     for (let t = 0; t < 8; t++) {
       const k = clamp(spread(), .7, 2);
-      const s = G.s + (c.dir > 0 ? (first ? 220 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = 12 + Math.random() * 7;
+      const s = G.s + (c.dir > 0 ? (first ? C?.CARS ? 80 : 220 : C?.CARS ? 450 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = (C?.PACE ?? 12) + Math.random() * 7;
       if (!fits(s, v, c.dir, c)) continue;
       Object.assign(c, { s, v, cruise: v * c.drv.pace, on: true, lv: 0, ax: 0, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
     }
     c.on = false; c.g.visible = false; c.wait = 1 + Math.random() * 3;
   };
+  let flock = null;
+  const flocks = () => {
+    const P = C?.PLAN; if (!P || G.s < P.from - P.ahead || G.s > P.to) return false;
+    const k = Math.floor(G.s / P.every); if (k === flock) return true;
+    for (const at of flock === null ? [G.s + 230, G.s + 230 + P.every] : [G.s + P.ahead]) {
+      const free = cars.filter(c => c.dir > 0 && (!c.on || c.s < G.s - 25 || c.s > G.s + 2600)).slice(0, P.group.length);
+      free.forEach((c, i) => { const [lane, off] = P.group[i], s = at + off; if (s > P.to + 200) return; Object.assign(c, { s, v: P.v, cruise: P.v, on: true, lv: 0, ax: 0, hit: 0, wreck: null, lane, seen: false }); c.d = T.laneD(s, lane, 1); });
+    }
+    flock = k; return true;
+  };
   const reset = () => {
+    flock = null;
     for (const c of cars) scene.remove(c.g); cars.length = 0;
-    const n = Math.round(9 * dens()), along = Math.round(n * 4 / 9);
+    const n = Math.round((C?.CARS ?? 9) * dens()), along = C?.CARS ? n : Math.round(n * 4 / 9);
     for (let i = 0; i < n; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
   };
   const obstacles = self => {
@@ -144,8 +156,9 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   }
   function traffic(dt, O) {
     const go = G.mode === 'race';
+    if (C?.PLAN) flocks();
     for (const c of cars) {
-      if (!c.on) { c.g.visible = false; if ((c.wait -= dt) < 0 && !(c.dir < 0 && T.oneway(G.s))) place(c, false); continue; }
+      if (!c.on) { c.g.visible = false; if ((c.wait -= dt) < 0 && !(c.dir < 0 && T.oneway(G.s)) && !(C?.PLAN && flocks())) place(c, false); continue; }
       const rel = c.s - G.s, unseen = rel < -30 || rel > 450;
       if (rel < -160 || rel > 2400 || unseen && (bannedAt(c.s + c.dir * 6) || c.dir < 0 && T.oneway(c.s))) { c.on = false; c.g.visible = false; c.wait = .5 + Math.random() * 3; continue; }
       if (!c.wreck) {

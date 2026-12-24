@@ -30,7 +30,7 @@ export function barrierKind(world, s, side, ground) {
   const T = world.T;
   if (T.inTunnel(s)) return 'tunnel';
   if (T.inShed(s)) return 'shed';
-  if (T.onBridge(s)) return 'bridge';
+  if (T.onBridge(s)) return C?.deck?.(s, side) ?? 'bridge';
   if (CLOSED.some(q => q[2] === side && s >= q[0] && s <= q[1])) return 'closed';
   const own = C?.rail?.(world, s, side); if (own) return own;
   if (C?.inGorge(s)) return T.valley?.(s) !== side ? 'shoulder' : s > 171300 && s < 172900 ? 'open' : 'rail';
@@ -125,6 +125,10 @@ export function barriers(world, q) {
         solid([[0, -.02], [0, .55], [.28, .55], [.28, -.02]], M.conc);
         line([[.14, 1.02], [.14, 1.14]], M.steel);
         each(3, .14, .5, .08, .62, '#a9b0b3');
+      } else if (kind === 'deck') {
+        solid([[0, -.02], [0, .28], [.3, .28], [.3, -.02]], M.conc);
+        line([[.14, .66], [.14, .76]], M.steel); line([[.14, .96], [.14, 1.04]], M.steel);
+        each(3, .12, .28, .07, .74, '#a9b0b3');
       } else if (kind === 'seawall') solid([[0, -.15], [0, .75], [.16, .75], [.54, -1.8]], M.conc);
       else if (kind === 'parapet') {
         line([[0, -.15], [0, .26]], MATS.verge, DARK);

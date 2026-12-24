@@ -152,10 +152,11 @@ export class EWorld {
         const hole = new THREE.Path(); arch(s).forEach(([d, y], k) => hole[k ? 'lineTo' : 'moveTo'](d - w / 2, Math.max(-1, y - Y(s)))); sh.holes.push(hole);
         const cv = [], ci = [];
         for (let d = -10, k = 0; d <= w + 10.01; d += (w + 20) / 16, k++) {
-          const P = T.pos(s + face * 5, d, {}), top = Math.max(Y(s) + 9.6, this.land.surface(P.x, P.z).h + .3), foot = Math.abs(d - w / 2) < w / 2 + 5.9 ? Y(s) + 9.3 : Y(s) - 1.5, p = at(s + face * .35, d, foot);
+          const P = T.pos(s + face * 5, d, {}), dome = C?.MOUND ? Y(s) + lerp(9.6, -1.5, clamp((Math.abs(d - w / 2) - w / 2 - 1) / 9, 0, 1)) : Y(s) + 9.6, top = Math.max(dome, this.land.surface(P.x, P.z).h + .3), foot = Math.abs(d - w / 2) < w / 2 + 5.9 ? Y(s) + 9.3 : Y(s) - 1.5, p = at(s + face * .35, d, foot);
           cv.push(p.x, p.y, p.z, p.x, p.y + top - foot, p.z); if (k) face > 0 ? ci.push(2 * k - 2, 2 * k, 2 * k - 1, 2 * k, 2 * k + 1, 2 * k - 1) : ci.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k, 2 * k - 1, 2 * k + 1);
         }
-        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cv, 3)); cg.setIndex(ci); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cv.map((v, k) => k % 3 === 1 ? 1 : 0), 3)); q.group.add(new THREE.Mesh(cg, MATS.hill));
+        const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cv, 3)); cg.setIndex(ci); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cv.map((v, k) => k % 3 === 1 ? 1 : 0), 3)); if (C?.MOUND) { cg.setAttribute('uv', new THREE.Float32BufferAttribute(cv.flatMap((v, k) => k % 3 ? [] : [k / 12, cv[k + 1] / 3]), 2)); cg.setAttribute('color', new THREE.Float32BufferAttribute(cv.flatMap((v, k) => k % 3 ? [] : GROWN), 3)); }
+        q.group.add(new THREE.Mesh(cg, C?.MOUND ? earth() : MATS.hill));
         const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), M.conc), p = at(s, w / 2); m.position.set(p.x, p.y, p.z); m.rotation.y = -p.h; m.receiveShadow = true; q.group.add(m);
         const plate = tools.panel(Math.min(7, w * .7), 1.1, '#d9d4c4', (x, a, c) => { x.fillStyle = '#26221c'; tools.fit(x, t.name ?? '隧道', a / 2, c * .54, a - 60, c * .62, 900); });
         const n = at(s - face * .15, w / 2); plate.position.set(n.x, n.y + 7.6, n.z); plate.rotation.y = -n.h + (face > 0 ? 0 : Math.PI); q.group.add(plate);

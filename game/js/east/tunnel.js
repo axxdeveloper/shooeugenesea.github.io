@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { C } from './cfg.js';
 import { clamp, smooth, rng } from '../track.js';
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -62,7 +63,7 @@ export default function (world) {
     const VS = [0, .11, .22, .28, .35, .42, .5, .58, .65, .72, .78, .89, 1];
     const base = Math.floor(s0 / 800) * 800;
     strip(s => T.inTunnel(s) && !T.gorge(s) ? arch(s, .06) : null, linM, { uv: (s, d, y) => { const a = arch(s, .06); let k = 0, best = 1e9; a.forEach((p, i) => { const e = Math.abs(p[0] - d) + Math.abs(p[1] - y); if (e < best) best = e, k = i; }); return [(s - base) / 8, VS[k]]; } });
-    const fl = strip(s => T.inTunnel(s) ? [[-.75, Y(s) + .036], [W(s) / 2, Y(s) + .036], [W(s) + .75, Y(s) + .036]] : null, floM, { uv: (s, d) => [(d + .75) / (W(s) + 1.5), (s - base) / 8] });
+    const fl = !C?.LIT && strip(s => T.inTunnel(s) ? [[-.75, Y(s) + .036], [W(s) / 2, Y(s) + .036], [W(s) + .75, Y(s) + .036]] : null, floM, { uv: (s, d) => [(d + .75) / (W(s) + 1.5), (s - base) / 8] });
     if (fl) { fl.renderOrder = 2; fl.receiveShadow = false; }
     const dl = [], dr = [];
     for (let s = Math.ceil(s0 / 4) * 4; s < s1; s += 4) if (T.inTunnel(s)) { dl.push([s, -1.06, Y(s) + .17, 1, 1, 1, 0, amber]); dr.push([s, W(s) + 1.06, Y(s) + .17, 1, 1, 1, 0, pale]); }
@@ -136,7 +137,7 @@ export default function (world) {
       if (!hooked) {
         hooked = true; st.scene.add(lamp); baseExpo = st.renderer.toneMappingExposure;
         const prev = st.scene.onBeforeRender;
-        st.scene.onBeforeRender = (...a) => { prev?.(...a); const sky = st.sky; dim(sky.sun, 'intensity', 'sun', 1 - .93 * k); dim(sky.hemi, 'intensity', 'hemi', 1 - .55 * k); dim(st.scene, 'environmentIntensity', 'env', 1 - .7 * k); };
+        st.scene.onBeforeRender = (...a) => { prev?.(...a); const sky = st.sky; dim(sky.sun, 'intensity', 'sun', 1 - .93 * k); dim(sky.hemi, 'intensity', 'hemi', 1 + (C?.LIT ? .7 : -.55) * k); dim(st.scene, 'environmentIntensity', 'env', 1 - (C?.LIT ? .15 : .7) * k); };
         expo = baseExpo;
       }
       const target = baseExpo * (inside ? 1.32 : 1); expo += (target - expo) * (1 - Math.exp(-(dt || .016) * 1.3)); if (Math.abs(expo - baseExpo) < .004 && !inside) expo = baseExpo; st.renderer.toneMappingExposure = expo;

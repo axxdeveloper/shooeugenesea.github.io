@@ -88,13 +88,13 @@ export class ETrack {
     for (const q of STAGES) ic.push([q[1], q[3], '']); ic.sort((a, b) => a[0] - b[0]); this.ic = ic.filter((q, i) => !i || q[0] - ic[i - 1][0] > 250 || q[1] !== ic[i - 1][1]);
   }
   ref(s) { const r = this.data.refs; let v = r[0].ref; for (const q of r) if (q.s <= s) v = q.ref; const l = v.split(';'); return l.find(q => /^(8|9|11|26)/.test(q)) ?? l[0]; }
-  roadName(s) { return '台' + this.ref(s) + '線'; }
+  roadName(s) { return C?.ROADNAME ?? '台' + this.ref(s) + '線'; }
   realKm(s) {
     const p = this.kmPts; let lo = 0, hi = p.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; if (p[m].s <= s) lo = m; else hi = m - 1; }
     const a = p[lo], b = p[lo + 1]; if (b && s >= a.s && Math.abs(b.km - a.km - (b.s - a.s) / 1000) < 1.5) return a.km + (b.km - a.km) * (s - a.s) / (b.s - a.s);
     const q = b && b.s - s < Math.abs(s - a.s) ? b : a; return Math.max(0, q.km + (s - q.s) / 1000);
   }
-  label(s) { return `${this.roadName(s)} ${C ? '東行' : '南下'} ${this.realKm(s).toFixed(1)}K`; }
+  label(s) { if (C?.LABEL) return C.LABEL(s, this); return `${this.roadName(s)} ${C ? C.HEADING ?? '東行' : '南下'} ${this.realKm(s).toFixed(1)}K`; }
   region(s) { const list = C?.REGIONS ?? REGIONS; let r = list[0]; for (const q of list) if (s >= q[0] * 1000) r = q; return { id: r[1], name: r[2], s0: r[0] * 1000 }; }
   gorge(s) { return !!C && C.inGorge(s); }
   shore(s) { if (C) return { type: 'none', other: 'none', mix: 0 }; let i = 0; while (i < SHORES.length - 1 && s >= SHORES[i + 1][0] * 1000) i++; const a = SHORES[i][0] * 1000, b = (SHORES[i + 1]?.[0] ?? 447.1) * 1000, prev = s - a < 600 && i, next = b - s < 600 && i < SHORES.length - 1; return { type: SHORES[i][1], other: prev ? SHORES[i - 1][1] : next ? SHORES[i + 1][1] : null, mix: prev ? .5 - (s - a) / 1200 : next ? .5 - (b - s) / 1200 : 0 }; }
