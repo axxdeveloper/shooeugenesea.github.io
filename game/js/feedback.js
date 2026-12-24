@@ -1,4 +1,4 @@
-const FORM = { id: '', entry: '' };
+const FORM = { id: '1FAIpQLSdP9WKOcD4KjHYDobf0kRTfMdL-lxkpU97XBStGFHdpVgrIFw', entry: '391928681' };
 const TAGS = ['好玩', '太難', '太簡單', '會卡頓', '操控不順', '聲音', '風景', '其他'], GAP = 30000;
 const CSS = `#fb{position:fixed;left:0;right:0;top:0;height:100%;z-index:36;display:flex;align-items:center;justify-content:center;background:#04110bd9;padding:calc(8px + var(--st)) calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl))}
 #fb *{touch-action:pan-y}#fb form{display:flex;flex-direction:column;width:min(520px,100%);max-height:100%;padding:10px 14px;text-align:center}#fbb{flex:0 1 auto;min-height:0;overflow-y:auto;padding:3px}#fb h2{margin:0;font-size:22px}
@@ -18,7 +18,7 @@ export function feedback(info) {
   const box = $('#fb'), text = $('#fbm'), note = $('#fbn'), go = $('#fbgo'), starred = [...$('#fbs').children], tagged = [...$('#fbt').children];
   const paint = () => starred.forEach((b, i) => { b.classList.toggle('on', i < stars); b.setAttribute('aria-pressed', i < stars); });
   const fit = () => { const v = window.visualViewport; if (!v || box.hidden) return; box.style.height = v.height + 'px'; box.style.top = v.offsetTop + 'px'; box.classList.toggle('kb', document.activeElement === text && v.height < 430); };
-  const open = e => { from = e?.currentTarget ?? null; context = [...info(), rate()].join('・'); $('#fbi').textContent = '一併送出：' + context; box.classList.remove('done'); note.textContent = ''; go.textContent = '送出'; $('#fbx').textContent = '取消'; box.hidden = false; paint(); fit(); $('#fbx').focus(); };
+  const open = e => { from = e?.currentTarget ?? null; const q = info(rate()); context = q.data; $('#fbi').textContent = '一併送出：' + q.line; box.classList.remove('done'); note.textContent = ''; go.textContent = '送出'; $('#fbx').textContent = '取消'; box.hidden = false; paint(); fit(); $('#fbx').focus(); };
   const close = () => { box.hidden = true; box.classList.remove('kb'); text.blur(); if (from?.getClientRects().length) from.focus(); };
   const clear = () => { stars = 0; text.value = ''; tagged.forEach(b => b.setAttribute('aria-pressed', 'false')); paint(); };
   const done = () => { clear(); box.classList.add('done'); box.classList.remove('kb'); note.textContent = '已送出，謝謝'; $('#fbx').textContent = '關閉'; $('#fbx').focus(); };
@@ -36,8 +36,10 @@ export function feedback(info) {
     } catch { note.textContent = '沒有送出去，文字還在。請檢查網路後再試一次'; go.textContent = '再試一次'; }
     clearTimeout(timer); busy = false; go.disabled = false;
   };
-  starred.forEach((b, i) => b.onclick = () => { stars = stars === i + 1 ? 0 : i + 1; paint(); });
-  for (const b of tagged) b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true');
+  const EMPTY = '請先給星星、選標籤或寫幾個字', filled = () => { if (note.textContent === EMPTY) note.textContent = ''; };
+  starred.forEach((b, i) => b.onclick = () => { stars = stars === i + 1 ? 0 : i + 1; paint(); filled(); });
+  for (const b of tagged) b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); filled(); };
+  text.addEventListener('input', filled);
   box.querySelector('form').onsubmit = send; $('#fbx').onclick = close;
   box.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && !e.isComposing) close(); });
   text.addEventListener('focus', () => setTimeout(fit)); text.addEventListener('blur', () => setTimeout(fit, 150));

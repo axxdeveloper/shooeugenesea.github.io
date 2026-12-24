@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Tilt, SENS } from './tilt.js';
 import { Pad } from './pad.js';
 import { feedback } from './feedback.js';
+import { recorder } from './report.js';
 import { Sound } from './engine.js';
 import { NICKS, roll } from './names.js';
 import { stats } from './stats.js';
@@ -76,7 +77,7 @@ const closures = E ? null : new Closures(scene, T, course);
 const DENSITY = [0, .4, 1, 1.7], DENSITYN = ['無', '少', '一般', '多']; let traffic_ = clamp(store.get('density', 2) | 0, 0, 3);
 const GRID_E = 2.4, G = window.__game = { mode: 'menu', stage: 0, s: 3000, d: 5, v: 60, vd: 0, t: 0, ers: 1, cam: store.get('view3', 0), shake: 0, start: 0, end: 0, full: false, T, near: 0, hits: 0, auto: false, ax: 0, ay: 0, br: null, u: 0, c: 0, drift: makeDrift(), eng: makeEngine() }; G.course = course;
 const key = {}, KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' }; G.key = key; G.closures = closures;
-const fb = feedback(() => [$('#routes a.on b')?.textContent ?? '', G.mode === 'menu' ? '選單' : G.quick ? '快速賽' : G.full ? '全程' : `${STAGES[G.stage][2]} → ${STAGES[G.stage][3]}`, isPhone() ? '手機' : '電腦', VIEW_NAMES[G.cam]]);
+let rec = null; const fb = feedback(fps => rec.info(fps));
 addEventListener('keydown', e => {
   if (fb.open) return;
   if (KEYS[e.code]) touched = false, gamepad.drop();
@@ -358,11 +359,11 @@ let hudT = 0, lastAt = -1, passAt = -9; function hud(dt) {
   const split = !X && !G.br && G.s > SPLIT - 2000 && G.s < SPLIT; if (split) { const m = SPLIT - G.s; el.nx.textContent = '右側車道 ↗ 五楊高架'; el.nk.textContent = m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m'; }
   $('#next').classList.toggle('far', !(G.br || (side ? (out ? G.end - G.c : area.s0 - G.s) : (n ? n[0] : T.length) - G.s) < 1000));
 }
-const mid = (h, p, b1, f1, b2, f2) => { $('#final').replaceChildren(); $('#mid h2').textContent = h; $('#mid p').textContent = p; $('#b1').textContent = b1; $('#b1').onclick = f1; $('#b2').textContent = b2 || ''; $('#b2').hidden = !b2; $('#b2').onclick = f2; $('#level0').hidden = true; $('#fb1').hidden = !fb.on || G.mode !== 'pause' && G.mode !== 'done'; $('#mid').hidden = false; $('#b1').focus(); };
+const mid = (h, p, b1, f1, b2, f2) => { $('#final').replaceChildren(); $('#mid h2').textContent = h; $('#mid p').textContent = p; $('#b1').textContent = b1; $('#b1').onclick = f1; $('#b2').textContent = b2 || ''; $('#b2').hidden = !b2; $('#b2').onclick = f2; $('#level0').hidden = true; $('#fb1').hidden = !fb.on || !['pause', 'done', 'crash'].includes(G.mode); $('#mid').hidden = false; $('#b1').focus(); };
 $('#b3').onclick = () => menu();
 const peek = k => () => { const c = document.body.classList; if (!isPhone()) return; c.toggle(k); c.remove(k === 'board' ? 'bigmap' : 'board'); hudT = 0; if (G.mode === 'pause') table.radar(G); }; $('#radar').onclick = peek('bigmap'); $('#rank').onclick = peek('board');
 function begin(stage, full = false, res, tour, quick, via) {
-  unWay(); G.card = !!via && !E; table.map.key = '';
+  unWay(); G.card = !!via && !E; table.map.key = ''; rec?.reset();
   audio(); release(); startTilt(); G.crashFx.reset(); G.from = null; if (X) STAGES.length && (stage = Math.min(stage, STAGES.length - 1)); G.tour = tour; G.quick = quick; Object.assign(G, { drift: makeDrift(), eng: makeEngine(), knock: 0, rev: false, rv: 0, still: 0, slip: 0, stage, full, start: tour ?? (res ? res.s : STAGES[stage][0]), t: res ? res.t : 0, v: 0, vd: 0, ax: 0, ay: 0, d: LANE * 1.5, ers: .6, shake: 0, near: 0, hits: 0, ft: 0, over: 0, rail: 0, held: 0, boost: false, mode: 'count', stun: 0 }); if (fresh) fresh = false, names(res?.n); beeped = 0; G.spent = false; wake(); G.began = performance.now(); document.activeElement?.blur(); document.body.classList.remove('board', 'bigmap'); toastT = 0; hudT = 0; lastAt = -1; passAt = -9; before.o = null; sparks.forEach(p => p.l = 0); rivals.forEach(r => Object.assign(r, { pv: 0, ax: 0, spin: 0 })); meter.start(); gov.rest(2); if (X) course.race(), X.start(stage), G.end = STAGES[full ? STAGES.length - 1 : stage][1]; else { course.set(tour ? false : store.get('rest', true)); course.race(ramps.on[stage], ramps.off[full ? 12 : G.via ? 1 : stage]); T.closed = full ? ramps.off.slice(0, 12).map(r => r.s0) : null; Object.assign(G, tour ? { end: course.goal, br: null, u: 0, s: tour, d: LANE * 1.5 } : { end: course.goal, br: ramps.on[stage], u: START_U, d: ramps.on[stage].d0 + GRID_E }); course.sync(G); }
   if (tour && X) G.s = tour, G.d = T.axis(tour) + 2.1, course.sync(G); steer = 0; gear = 1; cam.fov = 58; G.c0 = tour ? G.c : full ? course.of(STAGES[0][0]) : X ? course.of(STAGES[stage][0]) : G.c; lampLights(!X && (full || STAGES[stage][1] > T.length * .9)); if (G.card) setWay(true);
   if (quick) G.end = course.of(tour + quick);
@@ -387,6 +388,7 @@ async function warmUp() {
 }
 const lampLights = on => sky.pool.forEach(l => l.visible = on);
 const sights = G.sights = E ? E.SIGHTS : listSights(T);
+rec = recorder({ G, T, course, crash, sights, national: !E, params: () => ({ title: $('#routes a.on b')?.textContent ?? '', route: ROUTE || 'national', phone: isPhone(), menu: G.mode === 'menu', state: { pause: '暫停中', done: '完賽', crash: '撞毀', race: '比賽中', count: '起跑前' }[G.mode] ?? G.mode, cam: G.cam, view: VIEW_NAMES[G.cam], level, levelName: LEVELS[level], handling: handle, handlingName: HANDLING[handle] }) });
 const tourOf = q => { const i = Math.max(0, STAGES.findIndex(([a, b]) => q.s >= a && q.s < b)), [a, b] = STAGES[i]; return [i, Math.round(clamp(q.s - 1500, Math.max(300, S0 + 30), b - 600))]; };
 $('#see').onclick = () => { const list = $('#sightlist'); list.replaceChildren(...sights.map(q => { const [i, at] = tourOf(q), l = document.createElement('li'); for (const [t, v] of [['b', q.name], ['span', `${placeAt(T, q.s, '')} ${Math.round(T.realKm?.(q.s) ?? (q.s - S0) / 1000)}K，${q.side}側`], ['small', `${STAGES[i][2]} → ${STAGES[i][3]}${q.note ? '。' + q.note : ''}`], ['button', '從這裡出發']]) { const e = document.createElement(t); e.textContent = v; if (t === 'button') e.onclick = () => { $('#sights').hidden = true; begin(i, false, null, at); }; l.append(e); } return l; })); $('#sights').hidden = false; $('#sightback').focus(); };
 $('#sightback').onclick = () => { $('#sights').hidden = true; };
@@ -464,6 +466,6 @@ const fork = () => { const was = G.ls, way = cross(G), say = G.mode === 'race';
 };
 G.step = dt => { clock += dt; const real = dt; if (G.mode === 'crash') dt = crash.tick(dt); else if (G.mode === 'count') G.from = null; if (G.mode === 'race' && G.from == null) G.from = G.c;
   if (G.mode !== 'pause') { tiltStep(); if (G.mode === 'count') { cd -= dt; if (cd <= 0) { G.mode = 'race'; toast('出發', '', .8); tone(1320, .55); } } else if (G.mode !== 'crash') drive(dt); if (!X && (G.mode === 'race' || G.mode === 'done')) fork(); lights();
-    G.s = Math.min(G.s, T.length - 60); if (G.mode === 'menu' && G.s > S1 - Math.min(3000, SPAN / 4)) { G.s = S0 + Math.min(5200, SPAN / 3); G.br = null; } course.sync(G); course.pose(G, 0, G.d, O); if (X) X.traffic(dt, O), X.race(dt, rivalsOn, O, sky); else traffic(dt), race(dt); crash.step(dt, real), crash.draw(dt); sparkle(dt); thrill(dt); limitFeel(dt); fx.update(dt); } view(dt, clock); world.update(G.s, O); closures?.update(G, O); sky.update(T.day?.(G.s) ?? lerp(.07, 1, G.s / T.length), clock, T.at(T.gy, G.s) - O.y); sky.pool.forEach((l, i) => { const s = Math.floor((G.s - 20) / 40) * 40 + 20 + i * 40, p = T.pos(Math.min(s, T.length - 1), T.width(s) + .8, {}); l.position.set(p.x - O.x, p.y - O.y + 9, p.z - O.z); l.intensity = sky.night * 300 * (T.lit(s) ? 1 : 0); }); hud(dt); };
+    G.s = Math.min(G.s, T.length - 60); if (G.mode === 'menu' && G.s > S1 - Math.min(3000, SPAN / 4)) { G.s = S0 + Math.min(5200, SPAN / 3); G.br = null; } course.sync(G); course.pose(G, 0, G.d, O); if (X) X.traffic(dt, O), X.race(dt, rivalsOn, O, sky); else traffic(dt), race(dt); crash.step(dt, real), crash.draw(dt); sparkle(dt); thrill(dt); limitFeel(dt); fx.update(dt); } view(dt, clock); world.update(G.s, O); closures?.update(G, O); sky.update(T.day?.(G.s) ?? lerp(.07, 1, G.s / T.length), clock, T.at(T.gy, G.s) - O.y); sky.pool.forEach((l, i) => { const s = Math.floor((G.s - 20) / 40) * 40 + 20 + i * 40, p = T.pos(Math.min(s, T.length - 1), T.width(s) + .8, {}); l.position.set(p.x - O.x, p.y - O.y + 9, p.z - O.z); l.intensity = sky.night * 300 * (T.lit(s) ? 1 : 0); }); hud(dt); rec?.step(real); };
 const frame = now => { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); if (!G.manual) gamepad.poll(); if (!G.manual && !G.warm && !lost) { G.step(dt); draw(); } const live = G.mode !== 'pause' && !G.warm && !G.manual && !document.hidden; if (live) gov.frame(raw); else gov.rest(); if (fps) meter.frame(raw, live && (G.mode === 'race' || G.mode === 'count'), ratio); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
 G.render = draw; G.info = renderer.info; G.loaded = loaded; G.cam3 = cam; G.world = world; G.stages = STAGES; G.ready = true;
