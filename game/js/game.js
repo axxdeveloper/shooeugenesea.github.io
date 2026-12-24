@@ -1,5 +1,5 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
-export const QUICK = { ali: { s: 22400, len: 4200, title: '隙頂雲海茶園' }, west: { s: 125200, len: 7600, title: '火炎山下坡到后里' }, east: { s: 153600, len: 5200, title: '清水斷崖' }, nine: { s: 47000, len: 4600, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 5200, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
+export const QUICK = { wuling: { s: 48720, len: 4000, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4200, title: '隙頂雲海茶園' }, west: { s: 125200, len: 7600, title: '火炎山下坡到后里' }, east: { s: 153600, len: 5200, title: '清水斷崖' }, nine: { s: 47000, len: 4600, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 5200, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
 export const skill = (r, level, east) => {
   if (east) {
     const [corner, launch, ers] = [[.885, .9, 0], [.97, .975, .45], [1.015, 1, .8]][level];

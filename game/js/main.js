@@ -24,7 +24,7 @@ import { entryHud } from './entry.js';
 import { Governor, Meter } from './perf.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
 const fmt = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
-const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
+const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
 const T = E ? await E.loadTrack(ROUTE) : new Track(await (await fetch('route.json')).json()), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
 const [S0, S1] = T.span ?? [0, T.length], SPAN = S1 - S0;
 const WIDE = [.6, .7], AUTH = E?.AUTH ?? .4, DRIFT = E?.DRIFT ?? .28, FULL = (T.key ?? '') + (EAST ? 'full' : 'full.g');
@@ -240,6 +240,7 @@ const pilot = () => { // attract mode and tests
 // F1-like figures: 800 kg, 750 kW, downforce that grows with speed squared (all in m/s and m/s2).
 const TOP = 105, DRAFT = .9, drafts = (o, others) => o.v > 45 && others.some(q => q !== o && !q.br && !o.br && q.c - o.c > 6 && q.c - o.c < 45 && Math.abs(q.d - o.d) < 1.2), DRAG = .00113, drive_ = (v, boost) => Math.min(10.8 + .0024 * v * v, 938 * (boost ? 1.4 : 1) / Math.max(v, 8)), brake_ = v => Math.min(16 + .0044 * v * v, 50), grip_ = v => Math.min(19 + .0037 * v * v, 48);
 let steer = 0, toastT = 0; const toast = (a, b = '', t = 1.4) => { const m = $('#msg'); m.textContent = a; const s = document.createElement('small'); s.textContent = b; m.append(s); m.classList.add('on'); toastT = t; };
+G.say = toast;
 const reverseStops = m => {
   if (G.br ? G.u - m < 1 : G.s - m < 60 || course.areas.some(a => G.s >= a.s1 && G.s - m < a.s1 + 1)) return true;
   return [...cars, ...rivals].some(o => { if (o.on === false || o.g && !o.g.visible) return false; const e = G.c - (o.c ?? course.of(o.s)); return e > 0 && e < long(o) + .2 + m && Math.abs(o.d - G.d) < wide(o) - .1; });

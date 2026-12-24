@@ -10,6 +10,7 @@ import suhua from './suhua.js';
 import { ROUTE, SUHUA } from './cfg.js';
 import southScenery from '../south/scenery.js';
 import aliScenery from '../ali/scenery.js';
+import wulingScenery from '../wuling/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];
