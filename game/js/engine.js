@@ -76,6 +76,15 @@ export class Sound {
     if (near !== !!this.near) { this.near = near; if (near) this.all.connect(this.echo); this.ramp(this.echo.gain, near ? .24 : 0, .13); this.echoEnd = t + 1.5; }
     if (!near && this.echoEnd && t > this.echoEnd) this.all.disconnect(this.echo), this.echoEnd = 0;
   }
+  hush() {
+    const still = p => { p.cancelScheduledValues(0); p.value = 0; };
+    for (const row of this.layers) for (const l of row) l.gain.forEach(g => still(g.gain));
+    for (const g of [this.intake.gain, this.pipe.gain, this.whistle.gain, this.tyre.gain, this.wind, this.whine, this.crack]) still(g.gain);
+    for (const q of this.rivals) still(q.gain.gain), q.id = null;
+    for (const w of Object.values(this.wet)) this.all.disconnect(w.tap), w.conv.disconnect(), w.out.disconnect();
+    if (this.near || this.echoEnd) this.all.disconnect(this.echo);
+    still(this.echo.gain); this.cut.gain.cancelScheduledValues(0); this.cut.gain.value = 1; this.wet = {}; this.cover = null; this.near = false; this.echoEnd = 0;
+  }
   update(s) {
     const t = this.ac.currentTime, dt = clamp(t - (this.at ?? t), 0, .1); this.at = t;
     const p = this.p, on = s.on, rev = clamp((s.rpm - .2) / .8, 0, 1), fire = p.fire[0] * (p.fire[1] / p.fire[0]) ** rev, throttle = clamp(s.throttle, 0, 1), v = s.speed, ease = k => 1 - Math.exp(-dt * k);
