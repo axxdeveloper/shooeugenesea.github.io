@@ -115,6 +115,7 @@ function templates() {
 
 const FAR = { tree: 'far', canopy: 'far', tall: 'far', casuarina: 'far', hibiscus: 'far', bamboo: 'far', coconut: 'farpalm', betel: 'farpalm', treefern: 'farpalm', banana: 'mound', shrub: 'mound', pandanus: 'mound', grass: 'farlow' };
 
+const PALE = new THREE.Color('#e6e2b8');
 const foliageMat = tex => {
   const m = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42, emissive: '#5c7a38', emissiveMap: tex });
   if (CENTRAL) m.color.setRGB(.66, .72, .7), m.emissive.set('#34482c');
@@ -215,7 +216,7 @@ const SCARS = [99200, 118400, 155300, 159760, 162235, 163700];
 const TALL = new Set(['tree', 'canopy', 'tall', 'casuarina', 'hibiscus', 'bamboo', 'coconut', 'betel', 'treefern', 'far']);
 
 export default function (world) {
-  const T = world.T, tpl = templates(), tex = atlas(), leafM = foliageMat(tex), hard = hardAtlas(); hard.wrapS = THREE.RepeatWrapping;
+  const T = world.T, tpl = templates(), tex = atlas(), leafM = foliageMat(tex), vineM = foliageMat(tex), hard = hardAtlas(); hard.wrapS = THREE.RepeatWrapping;
   const hardM = new THREE.MeshStandardMaterial({ map: hard, vertexColors: true, roughness: .92, side: THREE.DoubleSide }), rockM = cliffMat(); grime(hardM, .08);
   const shadeM = new THREE.MeshBasicMaterial({ map: shadeTex(), blending: THREE.MultiplyBlending, premultipliedAlpha: true, transparent: true, depthWrite: false, fog: false, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   shadeM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = mix(vec3(1.), diffuseColor.rgb, vColor.r);'); };
@@ -238,7 +239,7 @@ export default function (world) {
   });
 
   function* build(q) {
-    const { s0, s1, at, group } = q, near = new Bag(), far = new Bag(), stuff = new Bag(), detail = [], R = rng(q.i * 2713 + 17), reg = id((s0 + s1) / 2);
+    const { s0, s1, at, group } = q, near = new Bag(), hang = new Bag(), far = new Bag(), stuff = new Bag(), detail = [], R = rng(q.i * 2713 + 17), reg = id((s0 + s1) / 2);
     let t = performance.now(); const tick = () => performance.now() - t > 2.8;
     const Y = s => T.roadY(s), W = s => T.width(s), edge = (s, side, e) => side > 0 ? W(s) + e : -e, P = {};
     const solid = s => !T.inTunnel(s) && !T.inShed(s);
@@ -440,7 +441,7 @@ export default function (world) {
     for (const tn of T.tunnels) if (!tn.shed) for (const [m, face] of [[tn.s0, 1], [tn.s1, -1]]) {
       if (m < s0 || m >= s1) continue;
       for (let i = 0; i < 90; i++) { const s = m + face * (.8 + R() * 14), d = -7 + R() * (W(m) + 14), inside = d > -2.5 && d < W(m) + 2.5, y = Y(s) + (inside ? 8.8 + (s - m) * face * .06 : lerp(5, -.5, smooth(1.5, 7, d < 0 ? -d : d - W(m)))); if (inside && (s - m) * face < 2.6) continue; const beyond = d < 0 ? -d : d - W(m); if (!inside && (beyond < 4.5 || q.ground(s, d) < y - 2.5)) continue; const l = at(s, d, inside ? y : Math.min(y, q.ground(s, d) + .3)), a = R() * TAU, kind = R() < .6 ? 'shrub' : 'mound', k = kind === 'shrub' ? 1 + R() * .7 : .6 + R() * .4, tint = tintAt(s, .85); near.add(tpl[kind][R() * 3 | 0], l.x, l.y, l.z, Math.cos(a), Math.sin(a), k, k, ...tint); far.add(tpl.mound[R() * 3 | 0], l.x, l.y, l.z, Math.cos(a), Math.sin(a), k * .6, k * .6, ...tint); }
-      for (let d = -.5; d <= W(m) + .5; d += 1.3) { const l = at(m - face * .12, d, Y(m) + 9.7), a = l.h; near.add(tpl.vine[R() * 3 | 0], l.x, l.y, l.z, face * Math.sin(a), -face * Math.cos(a), .8, .4 + R() * .45, ...tintAt(m, .9)); }
+      for (let d = -.5; d <= W(m) + .5; d += 1.3) { const l = at(m - face * .12, d, Y(m) + 9.7), a = l.h; hang.add(tpl.vine[R() * 3 | 0], l.x, l.y, l.z, face * Math.sin(a), -face * Math.cos(a), .8, .4 + R() * .45, ...tintAt(m, .9)); }
     }
     yield; t = performance.now();
 
@@ -532,17 +533,18 @@ export default function (world) {
       if (m) { m.receiveShadow = false; m.renderOrder = 1; detail.push(m); }
     }
     yield; yield* trim(near, q.origin); yield; const nm = near.mesh(leafM); yield; yield* trim(far, q.origin); yield; const fm = far.mesh(leafM); yield; const hm = stuff.mesh(hardM);
-    for (const m of [nm, fm, hm]) if (m) { m.updateMatrix(); group.add(m); }
+    yield* trim(hang, q.origin); const vm = hang.mesh(vineM);
+    for (const m of [nm, fm, hm, vm]) if (m) { m.updateMatrix(); group.add(m); }
     if (hm) hm.receiveShadow = true;
     if (hm) detail.push(hm);
-    chunks.set(q.i, { nm, fm, detail, s0, s1 }); if (nm) nm.visible = false;
+    chunks.set(q.i, { nm, fm, vm, detail, s0, s1 }); if (nm) nm.visible = false; if (vm) vm.visible = false;
   }
 
   world.layers.push({
     build,
     update(dt, st) {
-      leafM.emissiveIntensity = 1 - st.night * .85;
-      for (const c of chunks.values()) { const ahead = c.s0 - st.s, near = ahead < 230 && st.s - c.s1 < 60; if (c.nm) c.nm.visible = near; if (c.fm) c.fm.visible = !near; const close = ahead < 450 && st.s - c.s1 < 120; for (const m of c.detail) m.visible = close; }
+      leafM.emissiveIntensity = 1 - st.night * .85; vineM.emissiveIntensity = 1 + st.night * 1.5; vineM.emissive.copy(leafM.emissive).lerp(PALE, st.night); vineM.alphaTest = .42 - st.night * .2;
+      for (const c of chunks.values()) { const ahead = c.s0 - st.s, near = ahead < 230 && st.s - c.s1 < 60; if (c.nm) c.nm.visible = near; if (c.vm) c.vm.visible = near; if (c.fm) c.fm.visible = !near; const close = ahead < 450 && st.s - c.s1 < 120; for (const m of c.detail) m.visible = close; }
     },
     drop(q) { chunks.delete(q.i); },
   });

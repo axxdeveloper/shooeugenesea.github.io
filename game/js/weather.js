@@ -68,7 +68,7 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
   const clip = (near, far) => { scene.fog.near = wrote.near = Math.min(scene.fog.near, near); scene.fog.far = wrote.far = Math.min(scene.fog.far, far); };
   const far0 = cam.far, base = [M.road, M.road2].map(m => ({ m, color: m.color.clone(), rough: m.roughness })), P = {}, Q = {}, fwd = new THREE.Vector3(), v = new THREE.Vector3(), move = new THREE.Vector3(), fog = new THREE.Color();
   const cap = { value: 1e3 };
-  for (const m of [M.road, M.road2]) { m.onBeforeCompile = s => { s.uniforms.uCap = cap; s.fragmentShader = 'uniform float uCap;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float lum_ = dot(outgoingLight, vec3(.2126, .7152, .0722));\n if (lum_ > uCap) outgoingLight = mix(outgoingLight, vec3(lum_), .6) * ((uCap + (lum_ - uCap) * .08) / lum_);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'roadcap'; m.needsUpdate = true; }
+  for (const m of [M.road, M.road2]) { m.onBeforeCompile = s => { s.uniforms.uCap = cap; s.fragmentShader = 'uniform float uCap;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float lum_ = dot(outgoingLight, vec3(.2126, .7152, .0722));\n if (lum_ > uCap) outgoingLight *= (uCap * (2.3 - 1.3 * exp((uCap - lum_) / (1.3 * uCap)))) / lum_;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'roadcap'; m.needsUpdate = true; }
   const geo = new THREE.BufferGeometry(), sgeo = new THREE.BufferGeometry();
   for (const [name, a, k] of [['position', sp, 3], ['tint', sc, 3], ['size', ss, 1], ['streak', sk, 1]]) sgeo.setAttribute(name, new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage));
   const GREY = new THREE.Color(), SKY = new THREE.Color(), HOR = new THREE.Color();
