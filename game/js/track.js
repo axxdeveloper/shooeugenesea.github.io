@@ -21,8 +21,8 @@ export class Track {
   constructor(r) {
     this.step = r.step; this.x = r.x; this.z = r.z; this.n = r.x.length; this.length = (this.n - 1) * r.step;
     this.areas = []; this.hl = r.hl; this.hr = r.hr; this.ic = r.ic;
-    const at = name => r.ic.find(q => q[1].startsWith(name))?.[0]; const cuts = NAMES.map(([m], i) => i === 0 ? 0 : i === NAMES.length - 1 ? this.length - 170 : at(m)); STAGES.length = 0; NAMES.slice(0, -1).forEach(([m, t], i) => STAGES.push([cuts[i], cuts[i + 1], m, NAMES[i + 1][0], t]));
-    const E0 = this.e0 = cuts[1], E1 = this.e1 = cuts[2], n = this.n, lanes = new Float64Array(n), drop = new Float64Array(n), up = new Float64Array(n);
+    const at = name => r.ic.find(q => q[1].startsWith(name))?.[0]; const cuts = NAMES.map(([m], i) => i === 0 ? 0 : i === NAMES.length - 1 ? this.length - 170 : at(m + '交流道') ?? at(m)); STAGES.length = 0; NAMES.slice(0, -1).forEach(([m, t], i) => STAGES.push([cuts[i], cuts[i + 1], m, NAMES[i + 1][0], t]));
+    const E0 = this.e0 = at('機場系統'), E1 = this.e1 = at('楊梅端'), n = this.n, lanes = new Float64Array(n), drop = new Float64Array(n), up = new Float64Array(n);
     let prev = 3;
     r.seg.forEach((g, k) => {
       const a = g[0], b = k + 1 < r.seg.length ? r.seg[k + 1][0] : n, elev = a * r.step < E1 && a * r.step >= E0 - 100;
@@ -100,9 +100,9 @@ export class Track {
     return h * smooth(0, 11, e) * (1 - smooth(60, 150, e));
   }
   // 1 inside the flat ground of a service area, fading to 0 around it
-  flat(s, d) { let v = 0; if (d > 0) for (const a of this.areas) if (s > a.sMin - 130 && s < a.sMax + 130) v = Math.max(v, smooth(a.sMin - 120, a.sMin - 30, s) * (1 - smooth(a.sMax + 30, a.sMax + 120, s)) * (1 - smooth(a.dMax + 25, a.dMax + 120, d))); return v; }
-  onLoop(s, d, m = 8.6) { if (d < this.width(s) + 2.6) return false; for (const a of this.areas) if (s > a.sMin && s < a.sMax) { const p = this.pos(s, d); if (a.dist(p.x, p.z) < m) return true; } return false; }
-  blocked(s, d) { return d > this.width(s) + 4.4 && this.areas.some(a => s > a.sMin - 25 && s < a.sMax + 25 && d < a.dMax + 45); }
+  flat(s, d) { let v = 0; if (d > 0) for (const a of this.areas) if (!a.ramp && s > a.sMin - 130 && s < a.sMax + 130) v = Math.max(v, smooth(a.sMin - 120, a.sMin - 30, s) * (1 - smooth(a.sMax + 30, a.sMax + 120, s)) * (1 - smooth(a.dMax + 25, a.dMax + 120, d))); return v; }
+  onLoop(s, d, m = 8.6) { if (d < this.width(s) + 2.6) return false; for (const a of this.areas) if (!a.ramp && s > a.sMin && s < a.sMax) { const p = this.pos(s, d); if (a.dist(p.x, p.z) < m) return true; } return false; }
+  blocked(s, d) { return d > this.width(s) + 4.4 && this.areas.some(a => !a.ramp && s > a.sMin - 25 && s < a.sMax + 25 && d < a.dMax + 45); }
   ground(s, d) { const v = this.base(s, d) + this.berm(s, d), f = this.flat(s, d); return f ? lerp(v, this.at(this.gy, s), f) : v; }
   // Viaducts beside the at-grade mainline: [inner edge, outer edge, absolute deck height, extra upper level], or null.
   deckR(s) { const k = smooth(this.e0 - 150, this.e0 - 1500, s); if (k < .15) return null; const w = this.width(s) + 8.5 + 15 * (1 - smooth(250, 800, s)); return [w, w + 11.5, this.roadY(s) - this.at(this.up, s) + 4 + 9 * k]; }
@@ -146,5 +146,5 @@ export function river(x, z) {
   for (const r of RIVERS) if (x > r.box[0] && x < r.box[1] && z > r.box[2] && z < r.box[3]) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1), e = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t), h = r.w / 2 * (.8 + .4 * noise(x / 400, z / 400)); if (e < h + 90) v = Math.max(v, 1 - smooth(h - 40, h + 90, e)); }
   return v;
 }
-const NAMES = [['三重', '從上匝道併入平面主線，穿過五股、林口、桃園'], ['機場系統', '開上五楊高架，桃園與中壢上空'], ['楊梅', '回到平面，跨過頭前溪'], ['新竹系統', '竹苗丘陵，跨過中港溪'], ['頭屋', '爬上全線最高點'], ['三義', '長下坡進台中盆地'], ['台中', '王田彎道進彰化'], ['埔鹽系統', '中沙大橋跨濁水溪'], ['虎尾', '雲嘉平原全油門'], ['嘉義', '水田與檳榔樹'], ['下營系統', '午後的台南'], ['仁德', '夕陽在右手邊'], ['岡山', '入夜進港都'], ['高雄端', '']];
+const NAMES = [['三重', '從三和路上交流道，五股、泰山高架旁'], ['桃園', '開上五楊高架，桃園與中壢上空'], ['湖口', '工業區出發，跨過頭前溪'], ['頭份', '竹苗丘陵'], ['頭屋', '爬上全線最高點'], ['三義', '木雕街出發，長下坡進台中盆地'], ['台中', '臺灣大道出發，王田彎道進彰化'], ['員林', '中沙大橋跨濁水溪'], ['虎尾', '雲嘉平原全油門'], ['嘉義', '水田與檳榔樹'], ['麻豆', '文旦鄉到台南'], ['仁德', '夕陽在右手邊'], ['岡山', '入夜進港都'], ['高雄端', '']];
 export const STAGES = [];

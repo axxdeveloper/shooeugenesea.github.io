@@ -124,7 +124,7 @@ export class Terrain {
   }
   tile(i, j) {
     const T = this.T, v = [], n = [], u = [], w = [], ix = [], x0 = i * TS, z0 = j * TS, hs = new Float32Array((N + 3) * (N + 3)), at = (a, b) => hs[(b + 1) * (N + 3) + a + 1];
-    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) hs[(b + 1) * (N + 3) + a + 1] = Math.min(T.surface(x0 + a * FC, z0 + b * FC), lid(T, x0 + a * FC, z0 + b * FC) - .5);
+    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) hs[(b + 1) * (N + 3) + a + 1] = Math.min(T.surface(x0 + a * FC, z0 + b * FC), lid(T, x0 + a * FC, z0 + b * FC) - .5, T.floor?.(x0 + a * FC, z0 + b * FC) ?? Infinity);
     for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
       const x = x0 + a * FC, z = z0 + b * FC, p = at(a + 1, b) - at(a - 1, b), q = at(a, b + 1) - at(a, b - 1), l = Math.hypot(p, 2 * FC, q);
       v.push(a * FC, at(a, b), b * FC); n.push(-p / l, 2 * FC / l, -q / l); u.push(x, z); w.push(...T.land(x, z, height(x, z), height, FC));
@@ -134,7 +134,7 @@ export class Terrain {
     let seed = (i * 73856093 ^ j * 19349663) >>> 0; const R = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296, houses = [], crowns = [], D = new THREE.Object3D();
     for (let k = 0; k < 900; k++) {
       const a = R() * N, b = R() * N, c = (Math.floor(b) * (N + 1) + Math.floor(a)) * 4, field = w[c], town = w[c + 1], wood = w[c + 2], x = x0 + a * FC, z = z0 + b * FC;
-      if (w[c + 3] > .1) continue; const q = T.near(x, z); if (q.dist < 480 || hides(T, x, z, height(x, z) + 9)) continue;
+      if (w[c + 3] > .1) continue; const q = T.near(x, z); if (q.dist < 480 || T.town?.(x, z) || hides(T, x, z, height(x, z) + 9)) continue;
       const fa = Math.floor(a), fb = Math.floor(b), ta = a - fa, tb = b - fb, y = (at(fa, fb) * (1 - ta) + at(fa + 1, fb) * ta) * (1 - tb) + (at(fa, fb + 1) * (1 - ta) + at(fa + 1, fb + 1) * ta) * tb;
       if (R() < town) for (let e = 0; e < 3; e++) houses.push([x + (R() - .5) * 46, y - .8, z + (R() - .5) * 46, 8 + R() * 14, field < .25 && R() < .04 * town ? 26 + R() * 30 : 4 + R() * (field > .45 ? 4 : 9), 7 + R() * 9, R() < .7 ? 0 : R() * 3, WALLS[R() * WALLS.length | 0]]);
       else if (R() < wood * .45 + .3) { const n = wood > .4 ? 1 : 3, ang = R() < .5 ? 0 : 1.571; for (let e = 0; e < n; e++) { const s = (wood > .4 ? 5.5 : 3) + R() * 3.5; crowns.push([x + (field > .4 ? Math.cos(ang) * e * 8 : (R() - .5) * 40), y - 1.5, z + (field > .4 ? Math.sin(ang) * e * 8 : (R() - .5) * 40), s, s * (wood > .4 ? .55 + R() * .35 : .8 + R() * .6), s, R() * 6, LEAVES[R() * LEAVES.length | 0]]); } }
