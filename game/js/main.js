@@ -292,7 +292,7 @@ function traffic(dt) {
     if (c.dir > 0 && G.mode === 'race' && !G.br && same(G, c)) {
       const L = (c.L + (G.Lp ?? BL)) / 2, wd = (c.W + (G.Wp ?? BW)) / 2 - .15, dd = c.d - G.d;
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
-      const push = G.acc ? 0 : shove(G, c, rel, dd, L, dt); if (push) c.s += push, c.d += c.wreck ? 0 : (dd < 0 ? -3 : 3) * dt;
+      const push = G.acc ? 0 : shove(G, c, rel, dd, L, dt); if (push) c.s += push, c.d += c.wreck && c.v >= 3 ? 0 : (dd < 0 ? -3 : 3) * dt;
       if (!G.acc && Math.abs(rel) < L && Math.abs(dd) < wd && !(c.ghost > 0)) {
         const kind = ram(G, c, rel, dd, wd, lo_, hi_, false); if (kind) { if (G.sim) G.real.rr += c.away * .3; G.hits++; c.cool = 2.5; burst('hit', .9, .5, c.heavy ? 'truck' : 'car'); if (!c.wreck) c.spinV = -c.away * (c.heavy ? .3 : 1.2); G.shake = Math.max(G.shake, kind === 'rear' ? .9 : .4); if (kind === 'rear' && G.mode === 'race') { toast('碰撞', COUPE ? '' : '電池歸零'); G.ers = 0; } }
         c.seen = true;

@@ -1,7 +1,7 @@
 import { BW } from './grip.js';
 import * as THREE from 'three';
 
-export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
+export const LIMIT = { over: [260, 230, 150], medium: 25, heavy: 60, roll: 75, retire: 95, grace: 3, slow: .8, panel: 1.4, accident: [160, 120, 60], rear: [190, 160, 80], rival: [160, 130, 80], twist: [.25, .35, .8], ease: [2.1, 1.8, 1.25], wall: [46, 56], wallSim: [40, 50], wallSpeed: 14, push: .3 };
 const MASS = { player: 800, rival: 800, sedan: 1400, suv: 2000, van: 2000, truck: 15000, trailer: 15000, bus: 15000 };
 const NAME = { sedan: '轎車', suv: '休旅車', van: '廂型車', truck: '大貨車', trailer: '聯結車', bus: '客運', rival: '賽車' };
 const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
@@ -69,7 +69,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       self.impacts.push({ kind, type, dv, off, t: G.t });
       const crashed = self.over(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, v * 3.6);
       if (!crashed && dv < LIMIT.medium) return false;
-      const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : LIMIT.accident)[G.level ?? 1] && self.loses();
+      const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : kind === 'rear' ? LIMIT.rear : LIMIT.accident)[G.level ?? 1] && self.loses();
       const share = MASS.player / (MASS.player + (MASS[type] ?? 1400)), gain = closing * share * (1 - .6 * off) * 1.2, heavy = o.heavy, strong = dv >= LIMIT.heavy, small = TALL[type];
       if (kind === 'head') { G.v = Math.max(Math.min(v, 12), v - dv / 3.6); o.v = Math.max(0, ov - gain); }
       else if (rival) { const both = (v + ov) / 2, part = closing * .06; G.v = both - part; o.v = both + part; }

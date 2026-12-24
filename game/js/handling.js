@@ -72,10 +72,11 @@ export function ram(G, o, rel, dd, width, lo, hi, head) {
     o.touch = G.t; G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return kind;
     const imp = Math.max(0, v - o.v); G.v = v - Math.max(imp * .56, v * .02); o.v += imp * .56; return kind;
   }
-  o.ghost = .9; o.away = away; o.touch = G.t;
-  if (!fresh) return null;
+  const solid = !o.car && rel > BL * .45 && Math.abs(dd) < width * .8 && !(head && o.v > 4 && !o.wreck);
+  o.ghost = solid ? 0 : .9; o.away = solid ? 0 : away; o.touch = G.t;
+  if (!fresh) { if (solid) G.v = Math.min(G.v, Math.max(o.v, 4)); return null; }
   G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return o.away = 0, kind;
-  G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 1.5 : 3);
+  G.vd = solid ? 0 : away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 1.5 : 3);
   if (kind === 'side') G.v = v * .94;
   else if (kind === 'head') G.v = Math.max(v * .45, Math.min(v, 17));
   else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * (o.heavy ? .9 : .75), .08, .5)); o.v += imp * (o.heavy ? .15 : .3); }
