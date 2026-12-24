@@ -158,7 +158,8 @@ export class ETerrain {
     if (/xindian|pinglin|hualien|dulan/.test(id) && a < 220) town = flat * (T.zone(s).b) * (1 - smooth(120, 220, a));
     wood = clamp(1 - field - town, 0, 1) * (.35 + .65 * smooth(.04, .3, slope));
     const open = 1 - smooth(1, 9, a); wood *= 1 - .6 * open; field *= 1 - .7 * open;
-    if (slope > .75) { water = -smooth(.75, 1.6, slope) * (/qingshui|suao|nanao|sanxian/.test(id) ? 1 : /nine|beiyi|pinglin|xindian/.test(id) ? .35 : .6) * (a < 45 ? 1 : .6); wood *= 1 + water * .5; }
+    const cliff = C && !T.gorge?.(s) ? 1.25 : .75;
+    if (slope > cliff) { water = -smooth(cliff, cliff + .85, slope) * (/qingshui|suao|nanao|sanxian/.test(id) ? 1 : /nine|beiyi|pinglin|xindian/.test(id) ? .35 : .6) * (a < 45 ? 1 : .6); wood *= 1 + water * .5; }
     if (h < 3.2 && /pebble|sandspit|reef|platform|seawall|bay/.test(T.shore(s).type)) water = Math.max(water, 1);
     if (h < -.5) water = 2;
     const w = [field, town, wood, water]; for (const f of this.world.paint) f(w, x, z, h, slope, s); return w;
@@ -209,7 +210,7 @@ export class ETerrain {
         const edge = i === 0 ? [I - 1, J, gj, 1] : i === k ? [I + 1, J, gj, 1] : j === 0 ? [I, J - 1, gi, 0] : j === k ? [I, J + 1, gi, 0] : null;
         if (edge && edge[0] >= 0 && edge[1] >= 0 && edge[0] < bx && edge[1] < bz) { const [ei, ej, g, vert] = edge, os = step[ej * bx + ei], r = g % os; if (r) h = vert ? H(gi, gj - r) * (1 - r / os) + H(gi, gj - r + os) * (r / os) : H(gi - r, gj) * (1 - r / os) + H(gi - r + os, gj) * (r / os); }
         const real = cAt(gi, gj), slope = Math.hypot(cAt(gi + 1, gj) - cAt(gi - 1, gj), cAt(gi, gj + 1) - cAt(gi, gj - 1)) / (2 * CC);
-        if (real < 0) C.copy(sea); else C.copy(real < 90 && slope < .08 ? plain : low).lerp(high, central ? smooth(700, 2300, real) : smooth(150, 900, real)).lerp(rock, central ? smooth(.85, 1.35, slope) : smooth(.6, 1, slope)).multiplyScalar(.82 + .36 * noise(x / 900, z / 900));
+        if (real < 0) C.copy(sea); else C.copy(real < 90 && slope < .08 ? plain : low).lerp(high, central ? smooth(700, 2300, real) : smooth(150, 900, real)).lerp(rock, central ? smooth(1.25, 1.9, slope) : smooth(.6, 1, slope)).multiplyScalar(.82 + .36 * noise(x / 900, z / 900));
         v.push(x, h, z); c.push(C.r, C.g, C.b);
       }
       for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const a = m + j * (k + 1) + i, b = a + 1, d = a + k + 1; ix.push(a, d, b, b, d, d + 1); }

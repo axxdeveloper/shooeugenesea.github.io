@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { townAt } from './towns.js';
-import { noise } from '../track.js';
+import { noise, clamp } from '../track.js';
 import { C, CENTRAL } from './cfg.js';
 import { M } from '../world.js';
 import { MATS } from './eworld.js';
@@ -21,7 +21,7 @@ const boardMat = (label = '封閉', bg = '#c4231c', w = 256) => {
 };
 
 let stripeM;
-const stripes = () => { if (stripeM) return stripeM; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#e2b31c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#1b1b19'; for (let i = -64; i < 128; i += 32) { x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 16, 64); x.lineTo(i + 80, 0); x.lineTo(i + 64, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.2, 1.6); return stripeM = new THREE.MeshStandardMaterial({ map: t, roughness: .8, side: THREE.DoubleSide }); };
+export const stripes = () => { if (stripeM) return stripeM; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#e2b31c'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#1b1b19'; for (let i = -64; i < 128; i += 32) { x.beginPath(); x.moveTo(i, 64); x.lineTo(i + 16, 64); x.lineTo(i + 80, 0); x.lineTo(i + 64, 0); x.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3.2, 1.6); return stripeM = new THREE.MeshStandardMaterial({ map: t, roughness: .8, side: THREE.DoubleSide }); };
 
 let mossM;
 const mossy = () => { if (mossM) return mossM; const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#8b8a7e'; x.fillRect(0, 0, 256, 64); for (let i = 0; i < 1500; i++) { const h = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1, k = Math.abs(Math.sin(i * 78.233) * 24634.6345) % 1; x.fillStyle = i % 5 < 2 ? `rgba(72,${78 + h * 30},50,${.12 + k * .28})` : i % 5 < 4 ? `rgba(48,46,38,${k * .35})` : `rgba(190,188,172,${k * .4})`; x.beginPath(); x.ellipse(h * 256, k < .5 ? k * 26 : k * 64, 1 + k * 7, 1 + h * 4, 0, 0, 7); x.fill(); } for (let i = 0; i < 256; i += 64) { x.fillStyle = 'rgba(30,28,22,.5)'; x.fillRect(i, 0, 2, 64); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return mossM = new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide }); };
@@ -34,6 +34,9 @@ export function barrierKind(world, s, side, ground) {
   if (CLOSED.some(q => q[2] === side && s >= q[0] && s <= q[1])) return 'closed';
   const own = C?.rail?.(world, s, side); if (own) return own;
   if (C?.inGorge(s)) return T.valley?.(s) !== side ? 'shoulder' : s > 171300 && s < 172900 ? 'open' : 'rail';
+  const lift = o => { const e = T.barrier(s, side).e, at = v => { const d = side > 0 ? T.width(v) + e + o : -e - o; return (ground ? ground(v, d) : world.groundY(T.pos(v, d, {}))) - T.roadY(v); }; return [at(clamp(s - 12, 0, T.length - 1)), at(s), at(clamp(s + 12, 0, T.length - 1))].sort((a, b) => a - b)[1]; };
+  const need = C && (townAt(s) ?? 'farm') === 'farm' && !world.seaWall?.(s, side) ? verge(T, s, side, lift(3.5), lift(8), noise) : null;
+  if (need === 'none' || need === 'ditch') return need;
   if (CENTRAL && s > 45000 && s < 95800 && T.valley?.(s) === side && (townAt(s) ?? 'farm') === 'farm') return 'moss';
   if (CENTRAL && s > 95800 && s < 123500 && T.valley?.(s) === side && noise(s / 220, 3.3) > .56) return 'jersey';
   const zone = CENTRAL && T.region(s).id;
@@ -44,7 +47,7 @@ export function barrierKind(world, s, side, ground) {
   if ((townAt(s) ?? 'farm') !== 'farm') return C ? 'ditch' : 'town';
   const e = T.barrier(s, side).e, d = side > 0 ? T.width(s) + e + 3.5 : -e - 3.5;
   const rise = (ground ? ground(s, d) : world.groundY(T.pos(s, d, {}))) - T.roadY(s);
-  if (C) return verge(T, s, side, rise, noise);
+  if (need) return need;
   if (rise > 1.3) return 'cut';
   if (rise < -.8 || T.curve(s) * side < -1 / 90 || T.coast(s).sign === side && T.coast(s).dist < 120) return 'rail';
   return 'post';
@@ -63,7 +66,7 @@ export function barriers(world, q) {
       if (p && p.kind === kind && a - p.b < .01) p.b = b; else runs.push({ kind, a, b });
     }
     for (const { kind, a, b } of runs) {
-      if (!kind) continue;
+      if (!kind || kind === 'none') continue;
       const line = (rows, mat, color) => strip(s => rows.map(([o, y]) => [d(s, o), Y(s) + y, color]), mat, { a, b, uv: (s, x, y) => [s / 4, (x + y) / 3] });
       const each = (step, o, y, w, h, c) => { for (let s = Math.ceil(a / step) * step; s < b; s += step) posts.push([s, d(s, o), Y(s) + y, w, h, w, 0, c]); };
       const solid = (rows, mat, color) => {

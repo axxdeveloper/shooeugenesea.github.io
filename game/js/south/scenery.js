@@ -403,7 +403,7 @@ export default function (world) {
       yield;
     }
 
-    const free = (s, d, r) => { if (d < 0 && s > 111650 && s < 111870 || s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = world.land.meshY(p.x, p.z) ?? world.land.surface(p.x, p.z).h; return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
+    const free = (s, d, r) => { if (world.lot?.(s, d) || d < 0 && s > 111650 && s < 111870 || s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = world.land.meshY(p.x, p.z) ?? world.land.surface(p.x, p.z).h; return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
     const trees = F.conifers.map(() => []), snags = [], fruit = [];
     let count = 0;
     for (let s = s0; s < s1; s += 4.4) {

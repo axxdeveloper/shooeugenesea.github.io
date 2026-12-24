@@ -196,7 +196,7 @@ export default function (world) {
       const ramp = smooth(151500, 163000, s), grow = smooth(0, .12, noise(s / 130, side * 5.5) - (.78 - ramp * .5)); if (grow <= .02) return null;
       const W = T.width(s), Y = T.roadY(s), at = e => side > 0 ? W + e : -e; T.pos(s, at(14), P); const rise = height(P.x, P.z) - Y; if (rise < 2.5) return null;
       const h = Math.min(4 + ramp * 30, rise * 1.6) * grow, lim = limit(s, side), j = (k, v) => (noise(s / 9, k * 3.3 + side) - .5) * v;
-      return [[1.95, -.6], [2.2 + j(1, .8), h * .12], [2.6 + j(2, 2), h * .35], [3.3 + j(3, 3), h * .6], [3.6 + j(4, 3.6), h * .85], [5 + j(5, 3), h], [9, h * .8], [15, Math.min(h * .6, rise)]].map(([e, y], k) => { e = Math.max(1.95, Math.min(e, lim)); T.pos(s, at(e), P); return [P.x - o.x, Y + y - o.y, P.z - o.z, 0, 0, k > 4 ? 1 : .25 + (1 - ramp) * .5, 0, clamp(j(k, 1.4), 0, .5), P.x - ox, Y + y, P.z - oz]; });
+      return [[1.95, -.6], [2.2 + j(1, .8), h * .12], [2.6 + j(2, 2), h * .35], [3.3 + j(3, 3), h * .6], [3.6 + j(4, 3.6), h * .85], [5 + j(5, 3), h], [9, h * .8], [15, Math.min(h * .6, rise)]].map(([e, y], k) => { e = Math.max(1.95, Math.min(e, lim)); T.pos(s, at(e), P); return [P.x - o.x, Y + y - o.y, P.z - o.z, 0, 0, k > 1 ? 1 : .55 + (1 - ramp) * .45, 0, clamp(j(k, 1.4), 0, .5), P.x - ox, Y + y, P.z - oz]; });
     }), side < 0);
     const m = bag.mesh(rock); if (m) group.add(m); yield;
   }
@@ -213,7 +213,7 @@ export default function (world) {
       const Y = T.roadY(s); let [e, y] = p[r]; const lim = limit(s, side); if (e > lim) e = y !== null && y > 9 ? lim + (e - lim) * .04 : lim;
       const d = dOf(s, side, e);
       if (y === null) { T.pos(s, d, P); y = Math.max(height_(P.x, P.z) - Y, 40); }
-      const bare = bareAt(s), veg = r >= 24 ? 1 : lerp(r >= 19 ? .9 : r >= 13 ? .7 : r >= 9 ? .4 : r >= 6 ? .14 : 0, r >= 19 ? .55 : r >= 15 ? .25 : 0, bare), pock = s > POCK[0] && s < POCK[1] && y < 55 ? 1 : 0;
+      const bare = bareAt(s), veg = r >= 24 ? 1 : lerp(r >= 9 ? 1.25 : r >= 6 ? 1 : r >= 3 ? .65 : r >= 2 ? .25 : 0, r >= 19 ? .55 : r >= 15 ? .25 : 0, bare), pock = s > POCK[0] && s < POCK[1] && y < 55 ? 1 : 0;
       return V(s, d, Y + y, y + e * .35 + Y, veg, pock, y < -1 && get(river[side > 0 ? 1 : 0], s) > .5 ? -smooth(-1, -5, y) : p[r][2] ?? 0);
     };
     const water_ = s => T.roadY(s) - get(dep, s) + .35;
@@ -228,8 +228,8 @@ export default function (world) {
       const near = a + Math.round((s - a) / 3) * 3, p = prof(near > b ? b : near, side), lim = limit(s, side), bare = bareAt(s);
       for (let t = 0; t < 3; t++) {
         const r = 7 + (R() * R() * 17 | 0), [e0, y0] = p[r], [e1, y1] = p[r + 1], f = R(); if (y0 === null || y1 === null) continue;
-        const ledge = e1 - e0 > 1.8, clump = noise(s / 23, (y0 + side * 50) / 17); if (clump < (ledge ? .44 : .6) + bare * .14) continue;
-        const e = lerp(e0, e1, f), y = lerp(y0, y1, f); if (y < (bare > .5 ? 22 : 9) || e < 2.4 || e > lim - .5 || covered(s) && y < 20) continue;
+        const ledge = e1 - e0 > 1.8, clump = noise(s / 23, (y0 + side * 50) / 17); if (clump < (ledge ? .44 : .6) + bare * .26 - .12) continue;
+        const e = lerp(e0, e1, f), y = lerp(y0, y1, f); if (y < (bare > .5 ? 22 : 5) || e < 2.4 || e > lim - .5 || covered(s) && y < 20) continue;
         const size = .7 + R() * R() * 2.4; bushes.push([s + R() * 1.7, dOf(s, side, e - size * .1), T.roadY(s) + y - size * .5, size, size * (.7 + R() * .6), size, R() * 6.3, green()]);
       }
     }
@@ -265,7 +265,7 @@ export default function (world) {
     const tun = list.map(s => covered(s) || covered(clamp(s + 3.9, 0, T.length - 1)));
     if (tun.some(Boolean)) {
       const tunnel = s => T.gorgeTunnels.find(t => s >= t.s0 - 6 && s <= t.s1 + 6), open = s => { const t = tunnel(s); return t && !SOLID.includes(t.name) ? T.valley(s) : 0; };
-      const built = s => CONCRETE.includes(tunnel(s)?.name), arch = (s, side) => { const W = T.width(s), rough = built(s) ? .12 : 1, j = (k, v) => (noise(s / 2.6, k * 7.7 + side) - .45) * v * rough; return [[1.9 + j(1, .9), -.4], [2.2 + j(6, 1.5), 1], [2.3 + j(2, 1.9), 2.4], [1.9 + j(3, 1.6), 4.5], [.6 + j(7, 1.4), 5.6 + j(8, 1)], [-W * .12, 6.2 + j(9, 1.3)], [-W * .26, 6.4 + j(4, 1.7)], [-W * .38, 6.8 + j(10, 1.3)], [-W * .5 - .02, 6.85 + j(5, 1.7)]]; };
+      const built = s => { const t = tunnel(s); return !!t && (CONCRETE.includes(t.name) || !!t.shed && t.name !== '九曲洞隧道'); }, arch = (s, side) => { const W = T.width(s), rough = built(s) ? .12 : 1, j = (k, v) => (noise(s / 2.6, k * 7.7 + side) - .45) * v * rough; return [[1.9 + j(1, .9), -.4], [2.2 + j(6, 1.5), 1], [2.3 + j(2, 1.9), 2.4], [1.9 + j(3, 1.6), 4.5], [.6 + j(7, 1.4), 5.6 + j(8, 1)], [-W * .12, 6.2 + j(9, 1.3)], [-W * .26, 6.4 + j(4, 1.7)], [-W * .38, 6.8 + j(10, 1.3)], [-W * .5 - .02, 6.85 + j(5, 1.7)]]; };
       for (const side of [-1, 1]) {
         dark.grid(list.map((s, i) => { if (!tun[i]) return null; const pts = arch(s, side), from = open(s) === side ? 3 : 0, Y = T.roadY(s); const t = tunnel(s), mouth = t ? 1 - smooth(2, 34, Math.min(s - t.s0, t.s1 - s)) : 0, lit = open(s) === side ? [0, 0, 0, -.55, -.4, -.2, -.05, 0, 0] : open(s) ? [-.2, -.25, -.22, -.12, -.04, 0, 0, 0, 0] : null; return pts.slice(from).map(([e, y], k) => V(s, dOf(s, side, e), Y + y, y * 3 + e * 4, 0, built(s) ? 1 : 0, lit ? lit[k + from] : mouth)); }), side > 0);
         dark.grid(list.map((s, i) => { if (!tun[i] || open(s) !== side) return null; const Y = T.roadY(s), j = (noise(s / 2.2, side * 13) - .5) * .5; return [V(s, dOf(s, side, 1.95), Y - .5, 0), V(s, dOf(s, side, 1.95), Y + .5 + j, 1), V(s, dOf(s, side, 2.7), Y + .7 + j, 2), V(s, dOf(s, side, 2.9), Y - 2, 3)]; }), side > 0);
@@ -282,7 +282,7 @@ export default function (world) {
         const boxes = [];
         for (let s = Math.ceil(a / 9) * 9; s < b; s += 9) if (covered(s) && open(s) === side && !built(s)) boxes.push([s, dOf(s, side, 2.45), T.roadY(s) - .4, 1, 5.6, 1 + noise(s / 9, 1) * 1.1, 0]);
         const m = q.inst(block, inner, boxes); if (m) m.userData.shared = true;
-        const posts = [], boards = [], white = new THREE.Color(1, 1, 1);
+        const posts = [], white = new THREE.Color(1, 1, 1), boards = boxes.map(b => [b[0], dOf(b[0], side, 2.3), T.roadY(b[0]) + .1, .9, 1.5, 1.1, 0, white]);
         for (let s = Math.ceil(a / 6) * 6; s < b; s += 6) if (covered(s) && open(s) === side && built(s)) posts.push([s, dOf(s, side, 2.3), T.roadY(s) - .4, .9, 6, 1.1, 0, white]), boards.push([s, dOf(s, side, 2.3), T.roadY(s) + .1, .9, 1.7, 1.1, 0, white]);
         for (const [geo, l] of [[column, posts], [hazard, boards]]) { const post = q.inst(geo, stone, l); if (post) post.userData.shared = true; }
       }

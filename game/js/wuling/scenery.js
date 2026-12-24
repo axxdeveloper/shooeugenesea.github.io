@@ -143,7 +143,7 @@ export default function (world) {
   });
   put(45605, (K, at) => {
     const s = 45605; beside(K, at, s, 1, 9, .05);
-    K.box(-13, 13, -12, 0, -5, 4, '#b9b4a8'); for (let i = 0; i < 8; i++) { const a = -.62 + i * .155, b = a + .155, q = t => [Math.sin(t) * 18, 16 - Math.cos(t) * 18]; const [x0, z0] = q(a), [x1, z1] = q(b); K.quad([x0, 0, z0], [x1, 0, z1], [x1, 2.2, z1], [x0, 2.2, z0], '#1c1d20'); K.quad([x1, 0, z1 - .3], [x0, 0, z0 - .3], [x0, 2.2, z0 - .3], [x1, 2.2, z1 - .3], '#1c1d20'); }
+    K.box(-13, 13, -12, 0, -5, 4, '#b9b4a8'); for (let i = 0; i < 8; i++) { const a = -.62 + i * .155, b = a + .155, q = t => [Math.sin(t) * 18, 16 - Math.cos(t) * 18]; const [x0, z0] = q(a), [x1, z1] = q(b); K.quad([x0, .5, z0], [x1, .5, z1], [x1, 2.2, z1], [x0, 2.2, z0], '#6b717c'); K.quad([x1, .5, z1 - .3], [x0, .5, z0 - .3], [x0, 2.2, z0 - .3], [x1, 2.2, z1 - .3], '#6b717c'); K.quad([x0, 0, z0 + .03], [x1, 0, z1 + .03], [x1, .5, z1 + .03], [x0, .5, z0 + .03], '#9a968a'); K.quad([x1, 0, z1 - .33], [x0, 0, z0 - .33], [x0, .5, z0 - .33], [x1, .5, z1 - .33], '#9a968a'); K.quad([x0, 2.2, z0], [x1, 2.2, z1], [x1, 2.2, z1 - .3], [x0, 2.2, z0 - .3], '#c9c5b8'); }
     plaque(K, -6.2, 1.2, .7, 1.7, -1.65, '合歡山國際暗空公園', '#1c1d20'); plaque(K, 2.4, 5.6, .7, 2, -1.3, '鳶峰', '#1c1d20', '#e0b23a');
     for (let x = -12.6; x <= 12.6; x += 1.4) K.box(x - .06, x + .06, 0, 1.2, -4.8, -4.68, '#eef0ee'); K.box(-12.8, 12.8, 1.15, 1.28, -4.85, -4.65, '#eef0ee');
   });
@@ -217,7 +217,7 @@ export default function (world) {
     }
   }
 
-  const free = (s, d, r) => { if (s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = meshAt(p.x, p.z); return Math.abs(y - T.roadY(s)) > 60 ? null : y; };
+  const free = (s, d, r) => { if (world.lot?.(s, d) || s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = meshAt(p.x, p.z); return Math.abs(y - T.roadY(s)) > 60 ? null : y; };
   const lods = new Set();
 
   function* plants(q) {

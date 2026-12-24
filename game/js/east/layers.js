@@ -8,9 +8,10 @@ import gorge from '../central/gorge.js';
 import scenery from '../central/scenery.js';
 import suhua from './suhua.js';
 import { ROUTE, SUHUA } from './cfg.js';
+import hamlet from './hamlet.js';
 import southScenery from '../south/scenery.js';
 import aliScenery from '../ali/scenery.js';
 import wulingScenery from '../wuling/scenery.js';
 
 const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery] }[ROUTE];
-export const extras = own ? [tunnel, verge, towns, ...own] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];
+export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

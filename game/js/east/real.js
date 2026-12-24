@@ -24,24 +24,25 @@ export function grade(route) {
 export function opened(world) {
   const T = world.T, seen = new Map(), P = {}, view = T.view;
   const drop = (s, side) => { const k = (s / 20 | 0) * side; let v = seen.get(k); if (v === undefined) { const y = T.roadY(s), W = T.width(s); v = Math.min(...[25, 45, 70].map(e => { T.pos(s, side > 0 ? W + e : -e, P); return world.land.surface(P.x, P.z).h - y; })); seen.set(k, v); } return v; };
-  T.view = (s, side) => view?.(s, side) || drop(s, side) < -12 && noise(s / 110, side * 6.7 + 3) < .66;
+  T.view = (s, side) => view?.(s, side) || drop(s, side) < -18 && noise(s / 110, side * 6.7 + 3) < .5;
 }
 
-export function verge(T, s, side, rise, noisy) {
+export function verge(T, s, side, rise, far, noisy) {
   if (rise > 1.3) return 'ditch';
-  if (T.valley?.(s) !== side && rise >= -.8) return T.curve(s) * side < -1 / 60 ? 'posts' : 'ditch';
-  if (T.curve(s) * side < -1 / 45) return 'rail';
+  const drop = Math.max(-rise, -far / 1.7), bend = T.curve(s) * side;
+  if (drop < 1.5) return bend < -1 / 45 ? 'posts' : 'none';
+  if (drop < 4) return bend < -1 / 80 ? 'rail' : noisy(s / 240, side * 2.3 + 11) > .55 ? 'posts' : 'none';
+  if (bend < -1 / 60) return 'rail';
   if (noisy(s / 240, side * 2.3 + 11) > .47) return 'low';
-  return rise < -.8 && noisy(s / 170, side + 5) > .62 ? 'rail' : 'posts';
+  return noisy(s / 170, side + 5) > .62 ? 'rail' : 'posts';
 }
 
 export function centre(T, s) {
   if (!C) return 'double';
   const wd = T.wd[Math.max(0, Math.min(T.n - 1, Math.round(s / T.step)))];
-  if (wd <= 60) return 'none';
-  if (wd >= 100) return 'double';
+  if (wd > 60 || wd <= 45) return 'double';
   const at = Math.floor(s / 500);
   let bends = 0;
   for (let i = 0; i < 25; i++) if (Math.abs(T.curve(Math.min(T.length - 1, at * 500 + i * 20))) > 1 / 70) bends++;
-  return bends > 5 || noise(at * .73, 9.1) > .62 ? 'double' : 'dash';
+  return bends > 5 ? 'none' : 'dash';
 }

@@ -7,7 +7,7 @@ import { ETerrain, CELL, key } from './eterrain.js';
 import { F } from './etrack.js';
 import { extras } from './layers.js';
 import { C, ROUTE } from './cfg.js';
-import { barriers, barrierKind } from './barrier.js';
+import { barriers, barrierKind, stripes } from './barrier.js';
 import * as furniture from './furniture.js';
 import { grade, opened, centre, earth } from './real.js';
 import { getFlora } from '../central/flora.js';
@@ -157,11 +157,12 @@ export class EWorld {
       strip(s => [[edge(s, -open, 1.2), Y(s) - .5], [edge(s, -open, 1.2), Y(s) + 5.4]], MATS.lining, { a, b, shadow: true });
       strip(s => { const y = Y(s), l = edge(s, -open, 1.5), r = edge(s, open, 1.5); return [[l, y + 5.4], [r, y + 5.4], [r, y + 6.1], [l, y + 6.1], [l, y + 5.4]]; }, M.conc, { a, b, shadow: true });
       inst(unitC, M.conc, [[a + 2.5, edge(a + 2.5, open, 1.36), Y(a + 2.5) - .5, .5, 6, .5]], true);
+      if (C) inst(unitC, stripes(), [[a + 2.5, edge(a + 2.5, open, 1.36), Y(a + 2.5), .54, 1.1, .54]]);
     }
   }
   drop(c) {
     for (const l of this.layers) l.drop?.(c.info);
-    this.scene.remove(c.info.group); c.info.group.traverse(m => { if (m.isInstancedMesh) { m.dispose(); if (!m.userData.shared) m.geometry.dispose(); } else if (m.isMesh && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } });
+    this.scene.remove(c.info.group); c.info.group.traverse(m => { if (m.isInstancedMesh) { m.dispose(); if (!m.userData.shared) m.geometry.dispose(); } else if ((m.isMesh || m.isLine) && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } });
   }
   reset() { for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); this.builds.length = 0; }
   chunk(i) {

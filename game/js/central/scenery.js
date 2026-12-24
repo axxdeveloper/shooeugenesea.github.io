@@ -57,6 +57,7 @@ export default function (world) {
 
   const basins = BASINS.map(([s, e, depth, name]) => { const side = sideOf(s), W = T.width(s), wide = 30, c = T.pos(s, side > 0 ? W + e + wide : -e - wide, {}), h = T.heading(s); return { s, side, e, wide, depth, name, x: c.x, z: c.z, y: T.roadY(s) - depth, fx: Math.sin(h), fz: -Math.cos(h) }; });
   for (const b of basins) world.shapers.push((x, z, h) => { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx) > 200 || Math.abs(dz) > 200) return h; const along = dx * b.fx + dz * b.fz, across = dx * b.fz - dz * b.fx, r = Math.hypot(along / 150, across / (b.wide + 14)); if (r >= 1.3) return h; const w = (1 - smooth(.8, 1.3, r)) * smooth(7, 17, T.near(x, z).dist); return lerp(h, Math.min(h, b.y - 7), w); });
+  world.shapers.push((x, z, h) => { const q = T.near(x, z); if (q.dist > 70 || q.s < 95800 || q.s > 123500 || T.onBridge(q.s)) return h; const f = T.roadY(q.s) - 1.5 - Math.max(0, q.dist - 16) * .3; if (h >= f) return h; return lerp(h, f, (1 - smooth(42, 70, q.dist)) * smooth(95800, 96400, q.s) * (1 - smooth(122900, 123500, q.s))); });
   const resortRiver = s => s >= RESORT[0] - 150 && s < RESORT[1] + 150;
   world.shapers.push((x, z, h) => { const q = T.near(x, z); if (q.dist > 110 || !resortRiver(q.s)) return h; const p = T.pos(q.s, 0, P), d = (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h), side = sideOf(RESORT[0]), e = side > 0 ? d - T.width(q.s) : -d; if (e < 16) return h; const w = smooth(16, 30, e) * (1 - smooth(85, 105, e)) * smooth(RESORT[0] - 150, RESORT[0], q.s) * (1 - smooth(RESORT[1], RESORT[1] + 150, q.s)); return lerp(h, Math.min(h, T.roadY(q.s) - 13), w); });
 
@@ -65,14 +66,15 @@ export default function (world) {
     if (resortRiver(s) && side === sideOf(RESORT[0]) && noise(s / 60, 3.1) < .72) return true;
     if (s > 163320 && s < 163520 && side !== sideOf(s)) return true;
     if (s > 59950 && s < 60300 && side === -1) return true;
-    if (side === -1 && (s > 112740 && s < 112930 || s > 123300 && s < 123500)) return true;
-    if (side === sideOf(s) && (s > 108750 && s < 109900 || s > 112900 && s < 113450 || s > 118600 && s < 120100)) return noise(s / 70, 4.4) < .7;
+    if (side === -1 && (s > 112885 && s < 112945 || s > 123300 && s < 123500)) return true;
+    if (side === sideOf(s) && (s > 108750 && s < 109900 || s > 112900 && s < 113450 || s > 118600 && s < 120100)) return noise(s / 70, 4.4) < .5;
     if (side === 1 && s > 79190 && s < 79430) return true;
     if (s > 107860 && s < 108110) return noise(s / 30, side) < .8;
     if (s > LAKE.from && s < LAKE.to && side === -1 && noise(s / 90, 7.7) < .66) return true;
     return side === 1 && s > 178200 && s < 178560;
   };
-  const view = T.view; T.view = (s, side) => view?.(s, side) || clear(s, side);
+  const alpine = s => s > 95800 && s < 123500;
+  const view = T.view; T.view = (s, side) => (alpine(s) ? side === T.valley(s) && noise(s / 90, side * 8.2) < .36 : view?.(s, side)) || clear(s, side);
   const orchard = (s, side) => { const z = within(ORCHARDS, s); return z && noise(s / 140, side * 3.3 + 40) < z[2] ? z : null; };
   const scree = (s, side) => SCREES.find(z => s >= z[0] && s < z[1] && side === (z[2] || -sideOf(s)));
   T.bare = (s, side) => !!orchard(s, side) || !!scree(s, side) || (resortRiver(s) || !!within(VILLAGES, s)) && noise(s / 45, side * 2.7) < .72;
@@ -203,9 +205,9 @@ export default function (world) {
     K.box(-9, 9, 4.6, 5.0, -3, 5, '#f4f4f0'); K.box(-9.05, 9.05, 5, 5.55, -3.05, 5.05, '#1c4f9c'); K.box(-9.05, 9.05, 5.55, 5.9, -3.05, 5.05, '#d2261e');
     for (const x of [-4, 0, 4]) { K.box(x - .4, x + .4, 0, 1.6, .6, 1.4, '#d2261e'); K.box(-.3 + x, .3 + x, .9, 1.4, 1.4, 1.46, '#22262a'); }
     K.box(-11, 4, 0, 3.6, -8, -5, '#d9d8d0'); for (let x = -10; x < 3; x += 2.4) K.box(x, x + 1.5, 1.2, 2.6, -4.98, -4.9, '#384a55'); K.box(-11.3, 4.3, 3.6, 3.95, -8.3, -4.7, '#8a8f92');
-    K.box(9.6, 11.8, 0, 13, -.4, .4, '#8a3a2c'); for (let y = 13; y < 17; y += 1.3) K.cyl(10.7, 0, y, y + .2, .9, .9, '#b9bcc0', 6); K.box(10.55, 10.85, 13, 17.4, -.15, .15, '#8d9092'); plaque(K, 9.75, 11.65, 8.6, 11.6, .45, '關原', '#7a3326');
+    K.box(9.6, 11.8, 0, 13, -.4, .4, '#8a3a2c'); for (let y = 13; y < 17; y += 1.3) K.cyl(10.7, 0, y, y + .2, .9, .9, '#b9bcc0', 6); K.box(10.55, 10.85, 13, 17.4, -.15, .15, '#8d9092'); plaque(K, 10.05, 11.35, 9, 9.9, .45, '關原', '#7a3326');
   });
-  put(112840, (K, at) => { local(K, at, 112840, T.width(112840) + 2.6, 0, 0); for (const x of [-1.5, 1.5]) K.box(x - .12, x + .12, -1, 6, -.12, .12, '#8d9092'); K.box(-1.9, 1.9, 6, 9.4, -.2, .2, '#1c4f9c'); K.box(-1.9, 1.9, 4.8, 6, -.2, .2, '#d2261e'); plaque(K, -1.7, 1.7, 7, 8.8, .25, '關原', '#1c4f9c'); });
+  put(112840, (K, at) => { local(K, at, 112840, T.width(112840) + 2.6, 0, 0); for (const x of [-.5, .5]) K.box(x - .07, x + .07, -1, 2.6, -.07, .07, '#8d9092'); K.box(-.75, .75, 3, 4.5, -.12, .12, '#1c4f9c'); K.box(-.75, .75, 2.5, 3, -.12, .12, '#d2261e'); plaque(K, -.6, .6, 3.45, 4.15, .16, '關原', '#1c4f9c'); });
   put(123480, (K, at) => {
     const s = 123480; local(K, at, s, -8.5, 0);
     K.cyl(0, 0, -8, 4, 3.4, 2.3, '#6b4a34', 11); K.cyl(0, 0, 4, 26, 2.3, 1.1, '#765238', 11);
@@ -294,17 +296,21 @@ export default function (world) {
       yield;
     }
 
-    const R = rng(q.i * 523 + 11), trees = F.conifers.map(() => []), snags = [], fruit = [];
+    const R = rng(q.i * 523 + 11), trees = F.conifers.map(() => []), snags = [], fruit = [], scrub = [];
     const tint = () => { const v = .62 + R() * .5; return new THREE.Color(v * (.85 + R() * .25), v, v * (.85 + R() * .3)); };
-    const free = (s, d, r) => { if (s < 0 || s > T.length - 1 || !open(s) || T.gorge(s) || world.townAt?.(s) && world.townAt(s) !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = world.land.meshY(p.x, p.z) ?? world.land.surface(p.x, p.z).h; return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
+    const free = (s, d, r) => { if (world.lot?.(s, d) || s < 0 || s > T.length - 1 || !open(s) || T.gorge(s) || world.townAt?.(s) && world.townAt(s) !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = world.land.meshY(p.x, p.z) ?? world.land.surface(p.x, p.z).h; return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
     let count = 0;
     for (let s = s0; s < s1; s += 4.4) {
       const k = s / 1000, high = smooth(76, 92, k) * (1 - smooth(132, 150, k)), fir = smooth(95, 104, k) * (1 - smooth(118, 128, k));
       if (high > 0) for (const side of [-1, 1]) {
         if (orchard(s, side) || scree(s, side)) continue;
         const wall = walls(s, side);
-        for (let n = 0; n < 3; n++) if (R() < high * (.3 + .6 * noise(s / 90, side * 7 + n))) {
-          const e = (wall ? 7 : 3.6) + R() * R() * (n === 2 ? 120 : 46), d = at_(s, side, e), y = free(s + R() * 4, d, 3); if (y === null) continue;
+        if (alpine(s)) for (let n = 0; n < 2; n++) {
+          const e = (wall ? 6 : 2.4) + R() * (n ? 12 : 4), d = at_(s, side, e), v = s + R() * 4, y = free(v, d, 2), size = .8 + R() * 1.3; if (y === null || y - T.roadY(s) > 25 || y - T.roadY(s) < -25 || T.view(s, side) && y + size > T.roadY(s) + .8) continue;
+          scrub.push([v, d, y - .3, size, size * (.7 + R() * .6), size, R() * 6.3, tint().multiplyScalar(.8)]);
+        }
+        for (let n = 0; n < (fir > .5 ? 5 : 3); n++) if (R() < high * (.3 + .6 * noise(s / 90, side * 7 + n))) {
+          const e = (wall ? 7 : 3.6) + R() * R() * (n === 2 ? 120 : n > 2 ? 24 : 46), d = at_(s, side, e), y = free(s + R() * 4, d, 3); if (y === null) continue;
           const roll = R(), v = roll < .12 + fir * .2 ? 0 : roll < .5 ? 1 : roll < .78 ? 2 : 3, size = (.5 + R() * .7) * (e < 8 ? .62 : 1);
           if (T.view(s, side) && y + F.conifers[v].height * size > T.roadY(s) + 1) continue;
           if (R() < .06 + fir * .05) snags.push([s, d, y - .3, size, size, size, R() * 6.3]); else trees[v].push([s + R() * 2, d, y - .3, size, size * (.8 + R() * .5), size, R() * 6.3, tint()]);
@@ -318,7 +324,7 @@ export default function (world) {
       lods.add({ group, s: (s0 + s1) / 2, near, far });
       yield;
     }
-    { const m = q.inst(F.snag, F.bark, snags); if (m) m.userData.shared = true; }
+    for (const [geo, mat, l] of [[F.snag, F.bark, snags], [F.shrub, F.leaves, scrub]]) { const m = q.inst(geo, mat, l); if (m) m.userData.shared = true; }
 
     for (const z of ORCHARDS) {
       if (s1 <= z[0] || s0 >= z[1]) continue;

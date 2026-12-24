@@ -165,9 +165,10 @@ float kn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
   float scar = clamp(-vColor.g * 1.5, 0., 1.);
   if (scar > 0.) c = mix(c, vec3(.62, .54, .42) * max(.3, 1. + (texture2D(uRock, p / 5.1).r - .5) * 2.4 + (grain - .5) * 1.2), smoothstep(0., .5, scar + (patchy - .5)));
   float leaf = texture2D(uRock, p / 6.7).g, sprig = texture2D(uRock, q / 17. + .43).g;
+  float vb = vColor.b + ${C ? '.55' : '0.'} * step(.05, vColor.b);
   float moss = smoothstep(.55, .75, kn(vec2(p.x / 3.1, p.y / 5.) + 3.) * .6 + block * .4) * smoothstep(.3, .9, vColor.b + .25);
   c = mix(c, vec3(.07, .1, .025) * (.2 + 2. * grain), moss * .6 * (1. - scar));
-  float veg = smoothstep(.62 - vColor.b * .34, .7 - vColor.b * .34, (kn(vec2(p.x / 6., p.y / 3.2)) * .65 + kn(p / 1.9) * .35) * .7 + leaf * .45 - .08) * (1. - scar);
+  float veg = smoothstep(.62 - vb * .34, .7 - vb * .34, (kn(vec2(p.x / 6., p.y / 3.2)) * .65 + kn(p / 1.9) * .35) * .7 + leaf * .45 - .08) * (1. - scar);
   vec3 green = mix(vec3(.01, .024, .004), vec3(.17, .26, .06), clamp(leaf * .75 + sprig * .55 - .2, 0., 1.));
   c = mix(c, green, veg);
   vec2 g = vec2(p.x + p.y * .58, p.x - p.y * .58) / .34, gw = fwidth(g), ln = smoothstep(vec2(.43), vec2(.49), abs(fract(g) - .5));

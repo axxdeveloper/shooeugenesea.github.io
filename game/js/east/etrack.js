@@ -18,7 +18,7 @@ export class ETrack {
     this.x = acc(i16(), j.x0); this.z = acc(i16(), j.z0); this.ry = acc(i16(), j.y0); const wd = u8(); this.lanesAll = u8(); this.flags = u8(); if (n & 1) o++; this.k = i16().map(v => v / 1e4);
     this.gy = this.ry.map(v => v - .6); this.areas = []; this.key = 'east.'; this.title = 'F1 東部公路大賽'; this.sub = '新店到楓港 447 公里，北宜、蘇花、台11、南迴'; this.fullName = '全程 新店 → 楓港'; this.fullKm = '447 km'; this.endName = '楓港';
     if (C) Object.assign(this, C.META);
-    this.tunnels = j.tunnels.filter(t => !(t.len < 45 && t.maxCover < 6)); this.bridges = j.bridges; this.gorgeTunnels = [];
+    this.tunnels = j.tunnels.filter(t => !(t.len < 45 && t.maxCover < 6)); this.bridges = j.bridges; this.places = j.places; this.gorgeTunnels = [];
     for (const t of j.tunnels) if (!this.tunnels.includes(t)) for (let i = t.s0 / 5 | 0; i <= t.s1 / 5 && i < n; i++) this.flags[i] &= ~(F.tunnel | F.shed);
     if (C) {
       this.gorgeTunnels = this.tunnels.filter(t => C.inGorge((t.s0 + t.s1) / 2)); this.tunnels = this.tunnels.filter(t => !this.gorgeTunnels.includes(t));

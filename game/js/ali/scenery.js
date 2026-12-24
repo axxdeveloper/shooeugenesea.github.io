@@ -251,7 +251,7 @@ export default function (world) {
     }
   }
 
-  const free = (s, d, r) => { if (s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = meshAt(p.x, p.z); return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
+  const free = (s, d, r) => { if (world.lot?.(s, d) || s < 0 || s > T.length - 1 || !open(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null; const p = T.pos(s, d, {}); if (world.roadDist(p.x, p.z) < r) return null; const y = meshAt(p.x, p.z); return Math.abs(y - T.roadY(s)) > 70 ? null : y; };
 
   function* forest(q) {
     const { s0, s1 } = q; if (s1 < CEDAR[0] || s0 > PINE[1]) return;
