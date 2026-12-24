@@ -1,4 +1,4 @@
-import { hides } from './landmarks.js';
+import { hides, lid } from './landmarks.js';
 import * as THREE from 'three';
 const raw = await (await fetch('relief.bin')).blob(), buf = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
 const len = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
@@ -124,7 +124,7 @@ export class Terrain {
   }
   tile(i, j) {
     const T = this.T, v = [], n = [], u = [], w = [], ix = [], x0 = i * TS, z0 = j * TS, hs = new Float32Array((N + 3) * (N + 3)), at = (a, b) => hs[(b + 1) * (N + 3) + a + 1];
-    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) hs[(b + 1) * (N + 3) + a + 1] = T.surface(x0 + a * FC, z0 + b * FC);
+    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) hs[(b + 1) * (N + 3) + a + 1] = Math.min(T.surface(x0 + a * FC, z0 + b * FC), lid(T, x0 + a * FC, z0 + b * FC) - .5);
     for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
       const x = x0 + a * FC, z = z0 + b * FC, p = at(a + 1, b) - at(a - 1, b), q = at(a, b + 1) - at(a, b - 1), l = Math.hypot(p, 2 * FC, q);
       v.push(a * FC, at(a, b), b * FC); n.push(-p / l, 2 * FC / l, -q / l); u.push(x, z); w.push(...T.land(x, z, height(x, z), height, FC));

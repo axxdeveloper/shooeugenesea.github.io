@@ -47,7 +47,7 @@ const lihpao = function* (g, o, T, tools) {
   p.push(cyl(7, 7, 8, 0, hub, 0, white, 16, 0, Math.PI / 2));
   for (const x of [-7, 7]) { for (const z of [-26, 26]) { p.push(tube([x * 2.2, 0, z], [x * .65, hub, z * .04], 1.1, blue, 8)); } for (let k = 1; k < 5; k++) { const t = k / 5, X = lerp(x * 2.2, x * .65, t), Z = lerp(26, 1, t); p.push(tube([X, hub * t, -Z], [X, hub * t, Z], .4, blue), tube([X, hub * t, -Z], [lerp(x * 2.2, x * .65, t - .2), hub * (t - .2), lerp(26, 1, t - .2)], .3, blue)); } }
   yield;
-  const wheel = mesh(g, p, floodlit); wheel.position.y = 6;
+  const wheel = mesh(g, p, floodlit); wheel.position.y = 6; wheel.userData.main = true; if (o.v) wheel.rotation.y = Math.atan2(-o.v[1], o.v[0]);
   yield;
   const q = [], Rn = rng(41), pastel = ['#e8a9a0', '#efd79a', '#f0b9c4', '#e9dcc4', '#c7d6c0', '#e2946f'];
   for (let i = 0; i < 34; i++) { const x = (Rn() - .5) * 150, z = (Rn() - .5) * 300, w = 14 + Rn() * 18, d = 12 + Rn() * 16, h = 9 + Rn() * 12, y = height(o.x + x, o.z + z) - o.y; if (Math.abs(z) < 45 && Math.abs(x) < 25) continue; const c = pastel[i % 6]; q.push(box(w, h, d, x, y + h / 2, z, c), box(w + .6, .9, d + .6, x, y + h, z, '#f4efe2')); for (let k = -w / 2 + 2; k < w / 2 - 1; k += 3.4) for (let f = 2.5; f < h - 1; f += 3.6) q.push(box(1.5, 1.9, d + .2, x + k, y + f, z, '#44566a')); q.push(cyl(.1, Math.min(w, d) * .66, 5, x, y + h + 2.9, z, '#5c7488', 4)); if (i % 5 === 0) q.push(cyl(4, 4.6, h + 9, x + w / 2, y + (h + 9) / 2, z, c, 12), dome(4.6, x + w / 2, y + h + 9, z, '#3f7f96', 1.3), cyl(.1, .5, 4, x + w / 2, y + h + 16, z, '#e8c25a', 6)); }
@@ -62,7 +62,7 @@ const towers = (seed, n, rx, rz, h0, h1, cols, stepped) => function* (g, o, T) {
   for (let i = 0; i < n; i++) { if (i && i % 6 === 0 && p.length) { mesh(g, p); p = []; yield; } const x = (R() - .5) * rx, z = (R() - .5) * rz, q = T.near(o.x + x, o.z + z); if (q.dist < 140) continue; const h = h0 + R() ** 1.6 * (h1 - h0), w = 18 + R() * 12, y = height(o.x + x, o.z + z) - o.y - 2, c = cols[R() * cols.length | 0], ry = R() < .5 ? 0 : .4; block(p, x, z, y, w, h, w * (.6 + R() * .3), c, R() < .5 ? '#4d6478' : '#5a6468', ry); if (stepped && R() < .5) block(p, x, z, y + h, w * .55, h * .14, w * .4, c, '#4d6478', ry); }
   if (p.length) mesh(g, p);
 };
-const hospital = (g, o) => { const p = [], y = height(o.x, o.z) - o.y - 2; for (const [x, z, w, h, d] of [[-55, -40, 62, 62, 24], [30, -40, 62, 62, 24], [-12, 40, 110, 40, 30], [85, 35, 34, 52, 30], [-100, 50, 40, 30, 36]]) block(p, x, z, y, w, h, d, '#e6dccb', '#51626c'); p.push(box(40, 3, .5, -55, y + 58, -27.8, '#2e7d4f'), box(40, 3, .5, 30, y + 58, -27.8, '#2e7d4f')); mesh(g, p); };
+const hospital = (g, o) => { const p = [], y = height(o.x, o.z) - o.y - 2; for (const [x, z, w, h, d] of [[-24, -20, 38, 116, 22], [24, -20, 38, 116, 22], [0, 20, 84, 52, 26], [50, 14, 18, 70, 24], [-50, 14, 18, 44, 26]]) block(p, x, z, y, w, h, d, '#e6dccb', '#51626c'); for (const x of [-24, 24]) p.push(box(30, 7, .6, x, y + 110, -31.6, '#2e7d4f'), box(3, 11, .7, x, y + 99, -31.7, '#c8362c'), box(11, 3, .7, x, y + 99, -31.7, '#c8362c')); mesh(g, p); if (o.v) g.rotation.y = Math.atan2(-o.v[0], -o.v[1]); };
 const fabs = (g, o, T) => {
   const p = [], R = rng(77);
   for (let i = 0; i < 16; i++) { const x = (i % 4 - 1.5) * 190 + R() * 40, z = (Math.floor(i / 4) - 1.5) * 150 + R() * 30, q = T.near(o.x + x, o.z + z); if (q.dist < 180) continue; const w = 110 + R() * 50, d = 70 + R() * 30, h = 26 + R() * 16, y = height(o.x + x, o.z + z) - o.y - 3, c = ['#e6e8ea', '#d3d8dc', '#c9d2d6', '#eceae4'][i % 4];
@@ -75,23 +75,25 @@ const fabs = (g, o, T) => {
 };
 const buddha = (g, o) => {
   let top = 0; for (let a = -200; a <= 200; a += 50) for (let b = -200; b <= 200; b += 50) top = Math.max(top, height(o.x + a, o.z + b)); const p = [], y = top - o.y, k = '#2f2a27';
-  p.push(cyl(18, 44, top - height(o.x, o.z) + 8, 0, y - (top - height(o.x, o.z)) / 2 - 4, 0, '#3c5328', 14), cyl(15, 17, 7, 0, y + 3.5, 0, '#b9b2a4', 8), cyl(11, 13, 4, 0, y + 9, 0, '#7b3f30', 8));
+  const hill = [cyl(18, 44, top - height(o.x, o.z) + 8, 0, y - (top - height(o.x, o.z)) / 2 - 4, 0, '#3c5328', 14)];
+  p.push(cyl(15, 17, 7, 0, y + 3.5, 0, '#b9b2a4', 8), cyl(11, 13, 4, 0, y + 9, 0, '#7b3f30', 8));
   for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; p.push(ball(2.6, Math.cos(a) * 9.6, y + 12, Math.sin(a) * 9.6, '#4a423a', .8, 1.2, .8)); }
   p.push(ball(9, 0, y + 14.5, 0, k, 1.15, .42, 1.15), ball(6, -.6, y + 20, 0, k, .85, 1.15, 1.05), ball(3.2, -.2, y + 25.5, 0, k, 1, .7, 1.9), ball(3.1, 0, y + 30, 0, k, .95, 1.15, .95), ball(1.3, 0, y + 33.6, 0, k));
   for (const s of [-1, 1]) p.push(tube([0, y + 25, s * 5], [1.5, y + 18, s * 6], 1.5, k, 8), tube([1.5, y + 18, s * 6], [6, y + 16.5, s * 1.2], 1.2, k, 8), ball(.6, 0, y + 30, s * 3.1, k, 1, 2.6, 1));
   block(p, -55, 40, y - 3, 34, 16, 20, '#c8452f', '#5a3a30'); for (let i = 0; i < 3; i++) p.push(cyl(3, 20 - i * 4, 3.4, -55, y + 15 + i * 4.5, 40, '#d98a2b', 4));
   for (let i = 0; i < 7; i++) p.push(cyl(4.4 - i * .35, 4.7 - i * .35, 3.2, -30, y + 2 + i * 4.6, -55, '#e3d5b8', 8), cyl(3, 6.4 - i * .45, 1.4, -30, y + 4.3 + i * 4.6, -55, '#c25a2c', 8));
-  const q = mesh(g, p); q.rotation.y = Math.PI; q.scale.setScalar(1.6); q.position.y = -y * .6;
+  for (const q of [mesh(g, p), mesh(g, hill)]) { q.rotation.y = o.v ? Math.atan2(-o.v[1], o.v[0]) : Math.PI; q.scale.setScalar(1.6); q.position.y = -y * .6; q.userData.main = q === g.children[0]; }
 };
 const xiluo = function* (g, o, T) {
-  let p = []; const a = geo(23.8213, 120.4613), b = geo(23.8040, 120.4604), dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), n = 31, span = L / n, red = '#c8321f', deck = Math.max(height(a[0], a[1]), height(b[0], b[1])) + 8 - o.y, at = (u, w, h) => [a[0] - o.x + dx * u / L - dz / L * w, deck + h, a[1] - o.z + dz * u / L + dx / L * w];
+  const [s1, d] = o.by, ends = [s1 - 600, s1 + 600].map(q => T.pos(q, d, {})), a = [o.x + (ends[0].x - o.x) / o.k, o.z + (ends[0].z - o.z) / o.k], b = [o.x + (ends[1].x - o.x) / o.k, o.z + (ends[1].z - o.z) / o.k];
+  let p = []; const piers = [], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), n = Math.round(L / 62), span = L / n, red = '#c8321f', deck = (T.pos(s1, d, {}).y + 3 - o.y) / o.k, at = (u, w, h) => [a[0] - o.x + dx * u / L - dz / L * w, deck + h, a[1] - o.z + dz * u / L + dx / L * w];
   for (let i = 0; i < n; i++) { const u = i * span; if (i && i % 6 === 0) { mesh(g, p); p = []; yield; }
-    for (const w of [-4.5, 4.5]) { const top = [0, 1, 2, 3, 4, 5, 6].map(k => [u + k * span / 6, k === 0 || k === 6 ? 0 : 7.5 + 2 * Math.sin(k / 6 * Math.PI)]); p.push(tube(at(u, w, 0), at(u + span, w, 0), 1.1, red, 4));
+    for (const w of [-4.5, 4.5]) { const top = [0, 1, 2, 3, 4, 5, 6].map(k => [u + k * span / 6, k === 0 || k === 6 ? 0 : 11 + 3 * Math.sin(k / 6 * Math.PI)]); p.push(tube(at(u, w, 0), at(u + span, w, 0), 1.1, red, 4));
       for (let k = 0; k < 6; k++) { const [u0, h0] = top[k], [u1, h1] = top[k + 1]; p.push(tube(at(u0, w, h0), at(u1, w, h1), 1.15, red, 4), tube(at(u0, w, h0), at(u1, w, 0), .8, red, 3)); if (k) p.push(tube(at(u0, w, 0), at(u0, w, h0), .8, red, 3), tube(at(u0, w, 0), at(u1, w, h1), .6, red, 3)); } }
-    for (let k = 1; k < 6; k++) p.push(tube(at(u + k * span / 6, -4.5, 7.5), at(u + k * span / 6, 4.5, 7.5), .22, red, 3));
-    p.push(tube(at(u, 0, -.6), at(u + span, 0, -.6), 1, '#77736a', 4), tube(at(u, 0, -18), at(u, 0, -.8), 2.6, '#a9a59a', 8));
+    for (let k = 1; k < 6; k++) p.push(tube(at(u + k * span / 6, -4.5, 11), at(u + k * span / 6, 4.5, 11), .22, red, 3));
+    p.push(tube(at(u, 0, -.6), at(u + span, 0, -.6), 1, '#77736a', 4)); piers.push(tube(at(u, 0, -18), at(u, 0, -.8), 2.6, '#a9a59a', 8));
   }
-  mesh(g, p);
+  mesh(g, p); mesh(g, piers).userData.main = false; for (const q of g.children) if (q.userData.main !== false) q.userData.main = true;
 };
 const chimei = (g, o) => {
   const p = [], y = height(o.x, o.z) - o.y, stone = '#e8dfc8', roof = '#8c9aa0';
@@ -100,15 +102,15 @@ const chimei = (g, o) => {
   for (let z = -64; z <= 64; z += 5) { const x = Math.abs(z) < 24 ? 20.5 : 16; p.push(cyl(.8, .9, Math.abs(z) < 24 ? 14 : 10, x, y + (Math.abs(z) < 24 ? 10 : 8), z, '#f6f0e0', 8), box(.3, 6, 2.2, Math.abs(z) < 24 ? 18.1 : 14.1, y + 9, z, '#4b4a44')); }
   p.push(cyl(13, 13, 9, 0, y + 27, 0, stone, 24), dome(13.6, 0, y + 31.5, 0, '#77878e', 1.15), cyl(2.4, 2.4, 4, 0, y + 49, 0, stone, 12), dome(2.8, 0, y + 51, 0, roof), cyl(.1, .4, 4, 0, y + 55, 0, '#d9b65a', 6), paint(new THREE.CylinderGeometry(9, 9, 36, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, .5, 1).rotateY(Math.PI / 2).translate(20, y + 20, 0), '#f2ead6'));
   for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; p.push(cyl(.6, .6, 8, Math.cos(a) * 13.6, y + 27, Math.sin(a) * 13.6, '#f6f0e0', 6)); }
-  p.push(cyl(24, 24, .8, 78, y + .6, 0, '#cfc6b0', 32), cyl(22, 22, .9, 78, y + .9, 0, '#4f8793', 32), cyl(3, 6, 7, 78, y + 4, 0, '#ded6c2', 12));
-  mesh(g, p);
+  const pool = [cyl(24, 24, .8, 52, y + .6, 0, '#cfc6b0', 32), cyl(22, 22, .9, 52, y + .9, 0, '#4f8793', 32), cyl(3, 6, 7, 52, y + 4, 0, '#ded6c2', 12)];
+  mesh(g, p).userData.main = true; mesh(g, pool); if (o.v) g.rotation.y = Math.atan2(-o.v[1], o.v[0]);
 };
 const eye = (g, o) => {
   const p = [], y = height(o.x, o.z) - o.y, red = '#b4512e';
-  const loop = k => { const u = k / 48 * 6.283; return [Math.cos(u) * 34, y + 17 + Math.sin(u) * 3, Math.sin(u) * 13 * Math.abs(Math.sin(u)) ** .3]; };
+  const loop = k => { const u = k / 48 * 6.283; return [Math.cos(u) * 22, y + 17 + Math.sin(u) * 3, Math.sin(u) * 9 * Math.abs(Math.sin(u)) ** .3]; };
   for (let i = 0; i < 48; i++) { const a = loop(i), b = loop(i + 1); p.push(tube(a, b, 1.5, red, 6), tube([a[0], a[1] + 2.4, a[2]], [b[0], b[1] + 2.4, b[2]], .25, '#e8e4da')); if (i % 4 === 0) p.push(tube([a[0] * .8, y - 6, a[2] * .8], a, .5, '#8d8f90')); }
-  p.push(tube([0, y - 6, -13], [0, y + 34, 0], .9, red), tube([0, y + 34, 0], [0, y - 6, 13], .9, red), tube([34, y + 17, 0], [90, y + 4, 18], 1.2, red));
-  for (const x of [-20, -7, 7, 20]) p.push(tube([0, y + 34, 0], [x, y + 17, 9], .12, '#e8e4da', 3), tube([0, y + 34, 0], [x, y + 17, -9], .12, '#e8e4da', 3));
+  p.push(tube([0, y - 6, -9], [0, y + 44, 0], 1.1, red), tube([0, y + 44, 0], [0, y - 6, 9], 1.1, red), tube([22, y + 17, 0], [58, y + 4, 12], 1.2, red));
+  for (const x of [-13, -5, 5, 13]) p.push(tube([0, y + 44, 0], [x, y + 17, 6], .12, '#e8e4da', 3), tube([0, y + 44, 0], [x, y + 17, -6], .12, '#e8e4da', 3));
   mesh(g, p);
 };
 const grand = (g, o) => {
@@ -127,35 +129,37 @@ const tuntex = (g, o) => {
   block(p, 0, 0, y + 128, 34, 122, 34, wall, gl);
   for (const [w, h, yy] of [[26, 26, 250], [18, 22, 276], [11, 18, 298]]) block(p, 0, 0, y + yy, w, h, w, wall, gl);
   p.push(cyl(.4, 4, 34, 0, y + 335, 0, '#c9ced2', 4), cyl(.3, .5, 30, 0, y + 364, 0, '#d9463a', 6));
-  mesh(g, p); mesh(g, [box(2, 2, 2, 0, y + 380, 0, '#ff3a24')], glow);
+  mesh(g, p); mesh(g, [box(2, 2, 2, 0, y + 380, 0, '#ff3a24')], glow); if (o.v) g.rotation.y = Math.atan2(-o.v[1], o.v[0]);
 };
 const tropic = (g, o) => {
   const p = [], y = height(o.x, o.z) - o.y;
-  p.push(cyl(14, 15, 1.5, 0, y + .7, 0, '#c9c6bc', 24), cyl(1.2, 2.2, 16, 0, y + 9, 0, '#f0eee6', 8), paint(new THREE.TorusGeometry(6, .9, 8, 32).translate(0, y + 22, 0), '#d8d5cc'), ball(2.6, 0, y + 22, 0, '#e0a32c'), box(.6, .6, 18, 0, y + 22, 0, '#c8372d'));
-  block(p, 30, 0, y - 1, 20, 9, 34, '#e9e4d6', '#56707c'); p.push(dome(9, 30, y + 10, 0, '#c9ccd0'));
-  mesh(g, p);
+  p.push(cyl(1.4, 2.6, 24, 0, y + 12, 0, '#f0eee6', 8), paint(new THREE.TorusGeometry(7, 1.1, 8, 32).translate(0, y + 30, 0), '#d8d5cc'), ball(3, 0, y + 30, 0, '#e0a32c'), box(.6, .6, 18, 0, y + 30, 0, '#c8372d'));
+  const hall = [cyl(14, 15, 1.5, 0, y + .7, 0, '#c9c6bc', 24)]; block(hall, 30, 0, y - 1, 20, 9, 34, '#e9e4d6', '#56707c'); hall.push(dome(9, 30, y + 10, 0, '#c9ccd0'));
+  mesh(g, p).userData.main = true; mesh(g, hall); if (o.v) g.rotation.y = Math.atan2(o.v[0], o.v[1]);
 };
 // [name, lat, lon, builder]; every position is the real one, so bearing and distance from the road are true
 const MARKS = [
-  ['林口長庚', 25.0608, 121.3668, hospital, { k: 1.5, up: 60, r: 130 }],
+  ['林口長庚', 25.0608, 121.3668, hospital, { k: 1.45, up: 116, r: 80, by: [14300, -110, 5.8] }],
   ['新竹科學園區', 24.7730, 121.0150, fabs, { k: 1.3, n: 1.3, up: 40, r: 350 }],
   ['火炎山', 24.3670, 120.7290, huoyan, { up: 250, r: 900 }],
-  ['麗寶樂園', 24.3253, 120.7003, lihpao, { k: 1.3, n: 1.5, up: 180, r: 110 }],
+  ['麗寶樂園', 24.3253, 120.7003, lihpao, { k: 2, up: 125, r: 100, at: [-81464, 84516, 133400] }],
   ['台中七期', 24.1625, 120.6405, towers(11, 46, 900, 1300, 70, 190, ['#d9d2c4', '#c7bba8', '#aab4bd', '#e8e4da', '#8d9aa6'], true), { k: 1.2, n: 1.3, up: 130, r: 450 }],
   ['台中市區', 24.1500, 120.6620, towers(12, 70, 1800, 2400, 35, 120, ['#d8d0c0', '#c0b4a4', '#b9bdc0', '#e2ddd0']), { k: 1.3, n: 1.5, up: 110, r: 900 }],
-  ['八卦山大佛', 24.0786, 120.5489, buddha, { k: 1.5, n: 1.5, up: 40, r: 110 }],
-  ['西螺大橋', 23.8126, 120.4609, xiluo, { k: 1.5, n: 1.5, up: 25, r: 600 }],
-  ['北回歸線標', 23.4366, null, tropic, { k: 1.5, up: 25, r: 30 }],
-  ['奇美博物館', 22.9345, 120.2262, chimei, { k: 1.5, n: 1.5, up: 35, r: 120 }],
-  ['岡山之眼', 22.8163, 120.3348, eye, { k: 1.5, n: 1.5, up: 25, r: 90 }],
+  ['八卦山大佛', 24.0786, 120.5489, buddha, { k: 2, up: 60, r: 70, at: [-96726, 108537, 166550] }],
+  ['西螺大橋', 23.8126, 120.4609, xiluo, { k: 2, up: 20, r: 200, by: [200700, -55, 2] }],
+  ['北回歸線標', 23.4366, null, tropic, { k: 2, up: 38, r: 30, by: [245700, 42, 4] }],
+  ['奇美博物館', 22.9345, 120.2262, chimei, { k: 1.8, up: 57, r: 75, at: [-127240, 236468, 304500] }],
+  ['岡山之眼', 22.8163, 120.3348, eye, { k: 2, up: 34, r: 60, by: [320600, -72, 4] }],
   ['高雄圓山大飯店', 22.6550, 120.3465, grand],
-  ['高雄85大樓', 22.6116, 120.3003, tuntex, { k: 1.3, n: 1.5, up: 250, r: 60 }],
+  ['高雄85大樓', 22.6116, 120.3003, tuntex, { k: 1.3, up: 379, r: 40, by: [341900, 200, 5] }],
   ['高雄市區', 22.6200, 120.3070, towers(13, 90, 2600, 3600, 35, 130, ['#d8d0c0', '#c0b4a4', '#a9b4bc', '#e2ddd0', '#b98f7c']), { k: 1.3, n: 1.5, up: 90, r: 1200 }],
 ];
 const nearest = (T, x, z) => { let e = 1e18, k = 0; for (let i = 0; i < T.n; i += 8) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < e) { e = d; k = i; } } return k * T.step; };
 const turn = (T, s, x, z) => { const p = T.pos(s, 0, {}), a = Math.atan2(x - p.x, p.z - z) - T.heading(s); return Math.atan2(Math.sin(a), Math.cos(a)); };
 let placed;
-const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1, up = 40, r = 80 } = {}]) => {
+const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1, up = 40, r = 80, at, by } = {}]) => {
+  if (by) { const [s1, d, ahead = 4.3] = by, p = T.pos(s1, d, {}), end = Math.round(s1 - Math.abs(d) * ahead), v = T.pos(end - 250, 0, {}); return { name, x: p.x, z: p.z, build, k, up, r: r * k, from: end - 500, end, s: s1, v: [v.x - p.x, v.z - p.z], by }; }
+  if (at) { const [x, z, end] = at; const v = T.pos(end - 250, 0, {}); return { name, x, z, build, k, up, r: r * k, from: end - 500, end, s: nearest(T, x, z), v: [v.x - x, v.z - z] }; }
   let x, z;
   if (lon === null) { let s = 0, best = 1e9; for (let q = 0; q < T.length; q += 25) { const p = T.pos(q, 0, {}), e = Math.abs(p.z - geo(lat, 120.4)[1]); if (e < best) best = e, s = q; } const p = T.pos(s, T.width(s) + 110, {}); x = p.x; z = p.z; }
   else [x, z] = geo(lat, lon);
@@ -167,12 +171,11 @@ const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1,
 });
 const CELL = 8;
 let caps;
-const NOTES = { 林口長庚: '白色醫院大樓群', 新竹科學園區: '藍白色廠房', 火炎山: '大安溪旁的赭紅惡地', 麗寶樂園: '紅色車廂的摩天輪與雲霄飛車', 台中七期: '高樓天際線', 八卦山大佛: '山頭上的黑色大佛', 西螺大橋: '濁水溪上的紅色桁架橋', 北回歸線標: '白色地標塔', 奇美博物館: '白色穹頂與噴水池', 高雄圓山大飯店: '澄清湖旁的宮殿式飯店', 高雄85大樓: '高雄港邊的高塔', 高雄市區: '港都天際線' };
+const NOTES = { 林口長庚: '白色醫院大樓群', 麗寶樂園: '紅色車廂的摩天輪與雲霄飛車', 八卦山大佛: '山頭上的黑色大佛', 西螺大橋: '紅色鋼桁架長橋', 北回歸線標: '白色標塔與圓環', 岡山之眼: '紅色環形天空步道', 奇美博物館: '白色穹頂與噴水池', 高雄85大樓: '高雄港邊的高塔' };
 export const SIGHTS = [];
 export const listSights = T => {
   if (!SIGHTS.length) {
     for (const m of place(T)) if (m.name in NOTES) SIGHTS.push({ name: m.name, s: Math.round(m.end), from: Math.round(m.from), side: turn(T, Math.max(0, m.end - 300), m.x, m.z) > 0 ? '右' : '左', note: NOTES[m.name] });
-    SIGHTS.push({ name: '中沙大橋', s: 201300, from: 200900, side: '右', note: '車輪下就是濁水溪' });
     SIGHTS.sort((a, b) => a.s - b.s);
   }
   return SIGHTS;
@@ -181,8 +184,8 @@ export const lid = (T, x, z) => {
   if (!caps) {
     caps = new Map();
     for (const m of place(T)) {
-      const ty = height(m.x, m.z) + m.up * .25;
-      for (let s = m.from; s <= m.end; s += 30) {
+      const ty = height(m.x, m.z) + m.up * m.k * .06;
+      for (let s = m.from - (m.v ? 500 : 0); s <= m.end; s += 30) {
         const p = T.pos(s, T.width(s) - 5.5, {}), dx = m.x - p.x, dz = m.z - p.z, L = Math.hypot(dx, dz);
         for (let u = 10; u < L - m.r * .8; u += CELL * .7) for (let w = -1; w <= 1; w += .25) {
           const off = w * (5 + u / L * m.r * .7), px = p.x + dx / L * u - dz / L * off, pz = p.z + dz / L * u + dx / L * off, y = p.y + 1.5 + (ty - p.y - 1.5) * u / L, c = Math.floor(px / CELL) * 131072 + Math.floor(pz / CELL), v = caps.get(c);
@@ -200,7 +203,7 @@ export class Landmarks {
     glow.emissiveIntensity = lamp.value = night; let built = false;
     for (const m of this.marks) {
       const near = s > m.s - 7500 && s < m.s + 2500;
-      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z }; m.job = m.build(m.g, m.o, this.T, this.tools); m.g.scale.setScalar(m.k); this.scene.add(m.g); }
+      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z, v: m.v, k: m.k, by: m.by }; m.job = m.build(m.g, m.o, this.T, this.tools); m.g.scale.setScalar(m.k); this.scene.add(m.g); }
       else if (!near && m.g) { this.scene.remove(m.g); m.g.traverse(q => { if (q.isInstancedMesh) q.dispose(); else if (q.isMesh) q.geometry.dispose(); }); m.g = m.job = null; }
       if (m.job && (sync || !built)) { built = true; if (sync) { while (!m.job.next().done); m.job = null; } else if (m.job.next().done) m.job = null; }
       m.g?.position.set(m.o.x - o.x, m.o.y - o.y, m.o.z - o.z);
