@@ -1,6 +1,6 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
-export const QUICK = { guo3: { s: 25600, len: 4700, title: '飛越高屏溪' }, guo5: { s: 25800, len: 6700, title: '衝出雪山隧道' }, yangjin: { s: 13300, len: 4200, title: '小油坑噴煙衝頂' }, wuling: { s: 48720, len: 3400, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4000, title: '隙頂雲海茶園' }, west: { s: 125200, len: 6500, title: '火炎山下坡到后里' }, east: { s: 153600, len: 3800, title: '清水斷崖' }, nine: { s: 47000, len: 4200, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 3800, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
-const ROUTE_PACE = { central: 1.05, south: 1, guo3: 1.07, guo5: 1.07 }[globalThis.location && new URLSearchParams(location.search).get('route')] ?? 1;
+export const QUICK = { guo3n: { s: 19900, len: 7000, title: '飛越碧潭' }, guo3: { s: 25600, len: 6600, title: '飛越高屏溪' }, guo5: { s: 25800, len: 6700, title: '衝出雪山隧道' }, yangjin: { s: 13300, len: 4200, title: '小油坑噴煙衝頂' }, wuling: { s: 48720, len: 3400, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4000, title: '隙頂雲海茶園' }, west: { s: 125200, len: 6500, title: '火炎山下坡到后里' }, east: { s: 153600, len: 3800, title: '清水斷崖' }, nine: { s: 47000, len: 4200, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 3800, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
+const ROUTE_PACE = { central: 1.05, south: 1, guo3: 1.07, guo3n: 1.07, guo5: 1.07 }[globalThis.location && new URLSearchParams(location.search).get('route')] ?? 1;
 const FORM = [1, .8, .5, .25, 0];
 export const skill = (r, level, east, i) => {
   const f = FORM[i]; Object.assign(r, { rank: i, mood: 0, moodT: 0, fault: undefined });

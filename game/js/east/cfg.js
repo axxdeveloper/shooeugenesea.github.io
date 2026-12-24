@@ -4,6 +4,7 @@ import * as ali from '../ali/config.js';
 import * as wuling from '../wuling/config.js';
 import * as guo5 from '../guo5/config.js';
 import * as guo3 from '../guo3/config.js';
+import * as guo3n from '../guo3n/config.js';
 import * as yangjin from '../yangjin/config.js';
 
-export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, yangjin }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';
+export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, guo3n, yangjin }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';

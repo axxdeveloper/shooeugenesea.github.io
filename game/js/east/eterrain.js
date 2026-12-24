@@ -197,7 +197,7 @@ export class ETerrain {
       }
     }
     const open = ([u, y, v, sx]) => {
-      const T = this.T, x = x0 + u, z = z0 + v, at = T.near(x, z).s; if (![-6, 0, 6].some(e => T.inTunnel(clamp(at + e, 0, T.length - 1)))) return true;
+      const T = this.T, x = x0 + u, z = z0 + v, at = T.near(x, z).s; if (!C?.CLEAR?.some(([a, b]) => at > a && at < b) && ![-6, 0, 6].some(e => T.inTunnel(clamp(at + e, 0, T.length - 1)))) return true;
       const p = T.pos(at, T.axis(at), {}), lat = Math.abs((x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h));
       return lat > T.width(at) / 2 + 1.1 + sx * 1.4 || y > T.roadY(at) + 7 + sx * 1.4;
     };
