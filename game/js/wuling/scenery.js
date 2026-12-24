@@ -6,13 +6,15 @@ import { M } from '../world.js';
 import { Kit, NAME, SHIELD, car } from '../east/towns.js';
 import { air } from '../east/eterrain.js';
 import { cliffMat } from '../east/verge-e.js';
+import { gorgeRock } from '../central/gorge.js';
+import { bushes } from '../flora-tex.js';
 import { height } from '../east/erelief.js';
 import { getFlora } from '../central/flora.js';
 import { FOG } from './config.js';
 
 const SUMMIT = 52700, RED = [26000, 62400], ALPINE = 50200;
 const GORGE = [14500, 17500], RIVERS = [[3200, 14000, 8], [14000, 17600, 10]];
-const ROCK = [[14750, 15420, 26], [15800, 16410, 24], [16510, 17250, 22]];
+const ROCK = [[14750, 15420, 26], [15800, 16060, 24], [16510, 17250, 22]];
 const SLATE = [[44100, 44600, 9], [48900, 49400, 8], [50300, 50540, 9], [50900, 51600, 11], [51900, 52350, 9], [52420, 52560, 8], [53350, 53900, 10], [55000, 55600, 8], [58500, 59000, 9]];
 const PASTURE = [[30250, 30950], [31100, 32700]];
 const HOUSES = [[28850, 1, 14], [28960, -1, 18], [29120, 1, 24], [29260, -1, 13], [29430, 1, 30], [29620, -1, 22], [30050, 1, 15], [30140, -1, 26], [32900, 1, 11], [32960, -1, 10], [33010, 1, 24], [33080, -1, 16], [33180, 1, 10], [33300, 1, 22], [33520, -1, 13], [33800, 1, 16], [34100, -1, 20], [34350, 1, 26]];
@@ -57,7 +59,7 @@ export default function (world) {
   const sighted = (s, side) => OPEN.some(([q, k]) => side === k && s > q - 110 && s < q + 30) || s > SUMMIT - 160 && s < SUMMIT + 60;
   const lodge = (s, side) => HOUSES.some(([q, k]) => side === k && s > q - 70 && s < q + 16);
   const view = T.view; T.view = (s, side) => view?.(s, side) || sighted(s, side) || side === sideOf(s) && (s > 28000 && s < 35000 || s > 38000 ? noise(s / 80, side * 8.2) < .78 : noise(s / 90, side * 8.2) < .3);
-  T.bare = (s, side) => sighted(s, side) && noise(s / 20, side) < .9 || s > 15900 && s < 16420 && noise(s / 18, side * 3) < .72 || s > 31300 && s < 31660 && side < 0 || s > 30930 && s < 31030 && side < 0 || lodge(s, side) || inPasture(s) || s > ALPINE && s < 61000;
+  T.bare = (s, side) => sighted(s, side) && noise(s / 20, side) < .9 || s > 15900 && s < 16420 && (s > 16060 && s < 16380 || noise(s / 18, side * 3) < .72) || s > 31300 && s < 31660 && side < 0 || s > 30930 && s < 31030 && side < 0 || lodge(s, side) || inPasture(s) || s > ALPINE && s < 61000;
   world.ownWall = (s, side) => faced(s, side) || inPasture(s) || s > 39000 ? .05 : 0;
 
   const pads = [...PADS, ...HOUSES.map(([s, side, e]) => [s, side, e, 8])].map(([s, side, e, r]) => ({ ...point(s, side, e, {}), r, y: T.roadY(s) - .15 }));
@@ -108,17 +110,32 @@ export default function (world) {
   const ground = (s, side, e) => { const p = point(s, side, e, {}); return meshAt(p.x, p.z); };
   const via = (at, s, side, e, y) => { const p = at(s, at_(s, side, e), y); return [p.x, p.y, p.z]; };
   const both = (K, a, b, c, d, color) => { K.quad(a, b, c, d, color); K.quad(d, c, b, a, color); };
-  put(16100, (K, at) => {
-    K.at(0, 0, 0, 0);
-    for (const [side, near, deep, tall, a, b] of [[-1, 34, 16, 62, 15880, 16420], [1, 17, 10, 38, 16040, 16330]]) {
-      let last = null; const R = rng(side + 41);
-      for (let s = a; s <= b; s += 15) {
-        const rise = Math.sin(clamp((s - a) / (b - a), 0, 1) * Math.PI) ** .35, e = near + R() * 9, top = T.roadY(s) + tall * rise * (.7 + R() * .5);
-        const here = [[e, Math.min(ground(s, side, e), T.roadY(s)) - 6], [e + 3 + R() * 6, lerp(T.roadY(s), top, .42)], [e + 2 + R() * 7, lerp(T.roadY(s), top, .74)], [e + deep + R() * 8, top], [e + deep + 26, ground(s, side, e + deep + 26) - 2]].map(([o, y], k) => via(at, s + (R() - .5) * 8, side, o, k ? Math.max(y, ground(s, side, o) + (k < 4 ? 2.5 : -2)) : y));
-        if (last) for (let i = 0; i < 4; i++) both(K, last[i], here[i], here[i + 1], last[i + 1], i === 3 ? '#3f5232' : ['#6e685f', '#8b857a', '#5c574f', '#9a9284', '#777067'][(R() * 5 | 0)]);
-        last = here;
+  const renzhi = gorgeRock(['1.02', '.94', '.82']);
+  put(16100, (K, at, group) => {
+    const R = rng(41), spots = [];
+    for (const [side, near, tall] of [[-1, 2.8, 74], [1, 11, 62]]) {
+      const pos = [], uv = [], col = [], aw = [], ix = [], rows = 22, A = 16070, B = 16370; let prev = -1;
+      for (let s = A; s <= B; s += 3) {
+        const ramp = smooth(0, 1, Math.min(1, (s - A) / 38 + .06, (B - s) / 38 + .06)), H = tall * ramp * (.82 + noise(s / 41, side * 5.3) * .36), Y = T.roadY(s), low = Math.min(Y, ground(s, side, near), ground(s, side, near + 6)) - 3, k = pos.length / 3;
+        const put_ = (e, y, shade) => { const d = at_(s, side, e), l = at(s, d, y), q = T.pos(s, d, {}); pos.push(l.x, l.y, l.z); uv.push(s / 14, y / 10); col.push(y - Y > H * .9 ? .6 : 0, 0, shade); aw.push(q.x % 1024, y, q.z % 1024); };
+        let e = near;
+        for (let j = 0; j <= rows; j++) {
+          const f = j / rows, y = lerp(low, Y + H, f), flute = (noise(s / 13 + f * 1.4, side * 3.1) - .5) * 7 + (noise(s / 4.6 - f * 3, side * 7.7) - .5) * 2.6, ledge = f * 5 + noise(s / 23, side) * 1.7, step = Math.floor(ledge) * .9;
+          e = Math.max(near, near + H * .13 * f * f + step + flute * Math.min(1, f * 5));
+          put_(e, y, .06 + .3 * smooth(.45, .8, noise(s / 9, f * 4 + side)));
+          if (j > 1 && R() < (ledge % 1 < .24 ? .22 : .025) + (j === rows ? .9 : 0)) spots.push([s + R() * 3, side, e - (side > 0 || e > near + 1 ? .5 : 0), y - .5, (j === rows ? 1.6 : .7) + R() * 1.6]);
+        }
+        const top = e + 34; put_(e + 12, Y + H + 2, .25); put_(top, Math.max(ground(s, side, top) - 2, Y + H * .55), .4);
+        if (prev >= 0) for (let j = 0; j < rows + 2; j++) { const a = prev + j, c = k + j; ix.push(a, c, a + 1, a + 1, c, c + 1); }
+        prev = k;
+        if (R() < .55) spots.push([s, side, near - .2 + R(), Y - .4, .6 + R() * .9]);
       }
+      const g = new THREE.BufferGeometry(); for (const [n, v, z] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['aw', aw, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, z));
+      g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, renzhi); m.receiveShadow = true; group.add(m);
     }
+    const im = new THREE.InstancedMesh(bushes.g, bushes.mat, spots.length), D = new THREE.Object3D(), tint = new THREE.Color();
+    spots.forEach(([s, side, e, y, size], k) => { const l = at(s, at_(s, side, Math.max(side < 0 ? 1.4 + size * .9 : e, e)), y); D.position.set(l.x, l.y, l.z); D.rotation.y = R() * 6.3; D.scale.set(size, size * (.7 + R() * .6), size); D.updateMatrix(); im.setMatrixAt(k, D.matrix); im.setColorAt(k, tint.setHSL(.22 + R() * .09, .18 + R() * .2, .45 + R() * .22)); });
+    im.userData.shared = true; im.computeBoundingSphere(); group.add(im);
   });
 
   put(31000, (K, at) => {

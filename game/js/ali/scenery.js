@@ -57,9 +57,12 @@ export default function (world) {
   const railZone = (s, side) => side === TRAIN.side && s > TRAIN.s0 - 20 && s < TRAIN.s1 + 20;
   const faced = (s, side) => [...CUTS, ...BANKS].some(([a, b]) => s > a && s < b && side === -sideOf((a + b) / 2));
   const farm = s => s > 120 && s < 2150;
+  const gateway = (s, side) => side === -1 && s > 55610 && s < 55830;
   const sighted = (s, side) => OPEN.some(([q, k]) => side === k && s > q - 110 && s < q + 30);
-  const view = T.view; T.view = (s, side) => view?.(s, side) || sighted(s, side) || side === sideOf(s) && (s > 19800 && s < 27500 ? noise(s / 80, side * 8.2) < .78 : inside(GRASS, s) || inside(BRIDGE, s) || noise(s / 90, side * 8.2) < .3);
-  T.bare = (s, side) => sighted(s, side) && noise(s / 20, side) < .85 || farm(s) && noise(s / 55, side * 4.1) < .8 || teaAt(s, side) || railZone(s, side) || inside(GRASS, s) && noise(s / 60, side * 2.7) < .7;
+  const view = T.view; T.view = (s, side) => view?.(s, side) || gateway(s, side) || sighted(s, side) || side === sideOf(s) && (s > 19800 && s < 27500 ? noise(s / 80, side * 8.2) < .78 : inside(GRASS, s) || inside(BRIDGE, s) || noise(s / 90, side * 8.2) < .3);
+  T.bare = (s, side) => gateway(s, side) || sighted(s, side) && noise(s / 20, side) < .85 || farm(s) && noise(s / 55, side * 4.1) < .8 || teaAt(s, side) || railZone(s, side) || inside(GRASS, s) && noise(s / 60, side * 2.7) < .7;
+  const eyes = [55650, 55675, 55700, 55725, 55750, 55775].map(s => T.pos(s, T.width(s) / 2, {})), ends = [5, 16, 28].map(e => T.pos(55810, -e, {}));
+  world.hides = (x, z, r, top) => top > T.roadY(55810) + 1 && eyes.some(a => ends.some(b => { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a.x - dx * t, z - a.z - dz * t) < r + 1; }));
   world.ownWall = (s, side) => railZone(s, side) || faced(s, side) || s > GRASS[0] - 700 ? .05 : 0;
 
   world.shapers.push((x, z, h) => {
@@ -166,12 +169,12 @@ export default function (world) {
   });
 
   put(55810, (K, at) => {
-    beside(K, at, 55810, -1, 15, .1, -Math.PI / 4);
+    beside(K, at, 55810, -1, 16, .1, -Math.PI / 14);
     const wood = '#a8743c', stone = '#b4afa4';
     K.box(-13, 13, -6, 0, -4, 6, '#77736a');
     for (const x of [-10.5, -3.6, 3.6, 10.5]) { K.box(x - 1.1, x + 1.1, 0, 2.2, -1.1, 1.1, stone); K.box(x - .9, x + .9, 2.2, 6.2, -.9, .9, wood); for (let y = 2.6; y < 6; y += .55) K.box(x - .93, x + .93, y, y + .07, -.93, .93, '#7a5228'); }
-    K.box(-12.2, 12.2, 6.2, 8, -.8, .8, wood); hip(K, -12.6, 12.6, -1.4, 1.4, 8, 1.6, '#5b6166', '#41464a');
-    plaque(K, -7.4, 7.4, 6.45, 7.75, .85, '阿里山國家森林遊樂區', '#8a5a2c', '#f4d06a');
+    K.box(-12.2, 12.2, 6.2, 12.2, -.8, .8, wood); hip(K, -12.6, 12.6, -1.4, 1.4, 12.2, 2, '#5b6166', '#41464a');
+    plaque(K, -8, 8, 8.9, 11.9, .85, '阿里山', '#8a5a2c', '#f4d06a'); plaque(K, -10.6, 10.6, 6.4, 8.7, .85, '國家森林遊樂區', '#8a5a2c', '#f4d06a');
   });
   put(65350, (K, at) => {
     beside(K, at, 65350, 1, 10, 0);
@@ -306,6 +309,7 @@ export default function (world) {
           const kind = tall ? (R() < .82 ? 2 : 0) : mid ? (R() < .5 ? 1 : R() < .7 ? 0 : 3) : R() < .6 ? 1 : 3;
           const w = tall ? .62 + R() * .3 : mid ? .55 + R() * .45 : .35 + R() * .35, h = tall ? (kind === 2 ? 1.15 + R() * .45 : 1.3 + R() * .5) : w * (.85 + R() * .4);
           if (T.view(s, side) && e < 60 && y + F.conifers[kind].height * h > Y(s) + 1 && !tall) continue;
+          const q = T.pos(clamp(v, 0, T.length - 1), d, P); if (world.hides(q.x, q.z, 2.5 * w, y + F.conifers[kind].height * h)) continue;
           const tone = .62 + R() * .42; trees[kind].push([v, d, y - .35, w, h, w, R() * 6.3, new THREE.Color(tone * .95, tone, tone * .93)]);
         }
         if (meadow > 0) for (let n = 0; n < 5; n++) { if (R() > meadow * .85) continue; const e = 2.4 + R() * R() * 34, d = at_(s, side, e), y = free(s + R() * 3, d, 1.8); if (y === null) continue; const size = .5 + R() * .8, tone = .9 + R() * .35; grass.push([s + R() * 3, d, y - .2, size, size * .6, size, R() * 6.3, new THREE.Color(tone * 1.7, tone * 1.35, tone * .75)]); }

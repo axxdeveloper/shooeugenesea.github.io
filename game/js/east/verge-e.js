@@ -260,6 +260,9 @@ export default function (world) {
     };
     const cliffH = (s, side) => { const k = cliffy(s, side); if (!k) return 0; const up = Math.max(rise(s, side, 14), rise(s, side, 26)), h = clamp(id(s) === 'changbin' && up > 6 ? Math.max(up, 34) : up, 0, 38) * k; const p = T.pos(s, edge(s, side, id(s) === 'changbin' ? 22 : 9), P); return world.roadDist(p.x, p.z, s) < 6 ? 0 : h; };
 
+    const tops = new Map(), rawH = (s, side) => { const k = Math.round(clamp(s, 0, T.length - 1) / 5) * 2 + (side > 0 ? 1 : 0); let v = tops.get(k); if (v === undefined) tops.set(k, v = cliffH(Math.round(clamp(s, 0, T.length - 1) / 5) * 5, side)); return v; };
+    const easedH = (s, side) => { let h = cliffH(s, side); for (let d = -30; h >= 4 && d <= 30; d += 5) if (d) h = Math.min(h, rawH(s + d, side) + Math.max(0, Math.abs(d) - 5) * 1.3); return h; };
+
     const place = (kind, s, side, e, scale, tint, o = {}) => {
       const reach = (RAD[kind] ?? 3) * scale; if (e < 32 && inTown(s)) return false; if (e < reach + 5 && (T.inTunnel(clamp(s - reach, 0, T.length - 1)) || T.inTunnel(clamp(s + reach, 0, T.length - 1)))) return false;
       const d = edge(s, side, e), p = T.pos(clamp(s, 0, T.length - 1), d, P), x = p.x, z = p.z, h = p.h;
@@ -269,6 +272,7 @@ export default function (world) {
       const y = o.y ?? Math.max(q.groundAt(x, z), o.floor ?? -1e9); if (y < .4 || y > Y(s) + (o.hi ?? 60)) return false;
       if (kind !== 'tall') { const cap = world.viewCap?.(x, z) ?? 1e9; if (cap < 1e8 && y + (HIGH[kind] ?? 2.6) * scale > Math.max(cap, Y(s) + 1.7)) return false; }
       if (T.view?.(s, side) && y + (HIGH[kind] ?? 2.6) * scale > Y(s) + .6 || T.bare?.(s, side) && (HIGH[kind] ?? 2.6) * scale > .8) return false;
+      if (world.hides?.(x, z, reach * .8, y + (HIGH[kind] ?? 2.6) * scale)) return false;
       const v = R() * 3 | 0, loc = at(s, d, y - .22);
       if (s > 300000 && s < 358000 && side === T.coast(s).sign && T.coast(s).dist < 250 && (s / 250 | 0) % 2 === 0 && y + (HIGH[kind] ?? 2.6) * scale > Y(s) + .7) return false;
       if (o.near !== false && world.roadDist(x, z) + .7 < lowR(kind, v, scale)) return false;
@@ -447,11 +451,11 @@ export default function (world) {
       const rows = 18, step = 2.5, pos = [], col = [], uv = [], ix = []; let prev = -1;
       for (let k = 0; ; k++) {
         if (tick()) { yield; t = performance.now(); }
-        const s = Math.min(s1, s0 + k * step), H = cliffH(s, side);
+        const s = Math.min(s1, s0 + k * step), H = easedH(s, side);
         if (H < 4) prev = -1; else {
           const r = id(s), marble = r === 'qingshui', light = marble ? .74 + noise(s / 60, 1) * .34 : r === 'changbin' ? .62 : .25 + noise(s / 90, 2) * .25, net = r !== 'changbin' && noise(s / 75, side * 9 + 7) > (marble ? .54 : .58) ? 1 : 0, veg = r === 'changbin' ? .42 : marble ? .1 + smooth(.4, .8, noise(s / 190, 8)) * .6 : .55 + noise(s / 55, 8) * .4, y0 = Y(s);
           const sc = SCARS.find(c => Math.abs(s - c) < 30), curve = T.curve(s), lim = curve * side > 0 ? Math.max(8, .8 / Math.max(1e-4, Math.abs(curve))) : 1e9, base = pos.length / 3;
-          let arc = y0, pe = null, py = 0; const put = (e, y, c) => { const l = at(s, edge(s, side, Math.min(e, lim)), y); pos.push(l.x, l.y, l.z); col.push(...c); if (pe !== null) arc += Math.hypot(e - pe, y - py); else arc = y; pe = e; py = y; uv.push(s - uvBase + (e - 2.5) * .35, arc); };
+          let arc = y0, pe = null, py = 0; const ring = [], put = (e, y, c) => { ring.push([e, y, c]); const l = at(s, edge(s, side, Math.min(e, lim)), y); pos.push(l.x, l.y, l.z); col.push(...c); if (pe !== null) arc += Math.hypot(e - pe, y - py); else arc = y; pe = e; py = y; uv.push(s - uvBase + (e - 2.5) * .35, arc); };
           for (let j = 0; j <= rows; j++) {
             const f = j / rows, lift = Math.min(1, f * 4);
             const gully = (smooth(.6, .92, noise(s / 13 + f * 1.1, side * 4)) * 6.5 + smooth(.62, .9, noise(s / 4.5 - f * 2.3, side * 7)) * 1.8) * lift;
@@ -466,7 +470,14 @@ export default function (world) {
           }
           const top = Math.max(30, H * .4 + 12); put(top, Math.min(y0 + H + 2, q.ground(s, edge(s, side, top)) - .6), [light * .5, 0, 1]);
           if (sc !== undefined && Math.abs(s - sc) < 14) for (let n = 0; n < 3; n++) { const e = 2 + R() * .9, d = edge(s + R() * 2, side, e), l = at(s + R() * 2, d, y0 + (wallAt(s, side) || 0) + R() * .5), a = R() * TAU, z = .35 + R() * R() * 1.1; stuffRocks.add(tpl.rock[R() * 3 | 0], l.x, l.y, l.z, Math.cos(a), Math.sin(a), z, z * .8, 1.35, 1.25, 1.1); }
-          if (prev >= 0) for (let j = 0; j <= rows; j++) { const a = prev + j, c = base + j; if (side > 0) ix.push(a, c, c + 1, a, c + 1, a + 1); else ix.push(a, c + 1, c, a, a + 1, c + 1); }
+          const link = (from, to) => { for (let j = 0; j <= rows; j++) { const a = from + j, c = to + j; if (side > 0) ix.push(a, c, c + 1, a, c + 1, a + 1); else ix.push(a, c + 1, c, a, a + 1, c + 1); } };
+          if (prev >= 0) link(prev, base);
+          for (const way of [-1, 1]) {
+            const next = s + way * step; if (next < 0 || next > T.length - 1 || easedH(next, side) >= 4) continue;
+            const v = clamp(s + way * 6, 0, T.length - 1), foot = pos.length / 3;
+            for (const [e, y, c] of ring) { const d = edge(v, side, Math.min(e, lim)), l = at(v, d, Math.min(y, q.ground(v, d) - .8)); pos.push(l.x, l.y, l.z); col.push(...c); uv.push(v - uvBase + (e - 2.5) * .35, y); }
+            if (way < 0) link(foot, base); else link(base, foot);
+          }
           prev = base;
         }
         if (s >= s1) break;
@@ -497,6 +508,7 @@ export default function (world) {
           if (ee < 230 && h + r * 1.3 > y0 - 1 && T.view?.(sm, side) || ee < 60 && T.bare?.(sm, side) || T.high?.(sm) && R() < .6) continue;
           if (ee < 90 && h < y0 - 1 && (h + r * 1.3 > y0 - 1.5 && (open < .62 || ee < 30))) continue;
           const n = noise(x / 34, z / 34), dry = id(sm) === 'nanhui' ? smooth(434000, 444000, sm) : 0, b = (.56 + n * .5 + R() * .22);
+          if (world.hides?.(x, z, r, h + r * 1.3)) continue;
           cells.push([x, h - r * .12, z, r, r * (.8 + R() * .5), R() * TAU, b * (.9 + noise(x / 90, z / 90) * .3 + dry * .55), b * (1 + dry * .02), b * (.9 + R() * .15 - dry * .1)]);
         }
       }

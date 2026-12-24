@@ -77,6 +77,12 @@ const marble = (tex, glow) => {
   return m;
 };
 
+export const gorgeRock = tint => {
+  const m = marble(grain(), false), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'marble-tint';
+  m.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace(/#define TRI\(sx, sy, o\).*\n/, '#define TRI(sx, sy, o) texture2D(uGrain, (wt.x > wt.z ? vAw.zy : vAw.xy) / vec2(sx, sy) + o).r\n').replace('#include <emissivemap_fragment>', `diffuseColor.rgb *= vec3(${tint.join(', ')});\n#include <emissivemap_fragment>`); };
+  return m;
+};
+
 const painted = (g, at) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) c.push(...at(i)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
 const stripes_ = () => {
   const p = [], c = [], n = 6;

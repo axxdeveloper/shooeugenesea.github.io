@@ -218,7 +218,7 @@ export default function crowds(scene, T, world, route, G, lite) {
   const from = T.span?.[0] ?? 0, to = T.span?.[1] ?? T.length;
   const named = [...T.data?.landmarks ?? [], ...T.data?.places ?? []];
   const spots = [], add = (s, n, kind, side = 0, name = '') => { if (s < from || s > to - 20) return false; if (spots.some(q => Math.abs(q.s - s) < (kind === 'hairpin' ? 700 : 130))) return false; spots.push({ s, n, kind, side, name, seed: spots.length * 97 + (s | 0) }); return true; };
-  add(from + 45, 34, 'start', 1, 'start'); add(to - 90, 48, 'finish', 1, 'finish');
+  add(from + 45, 34, 'start', 1, 'start'); if (east) add(to - 90, 48, 'finish', 1, 'finish');
   if (east) {
     for (const [name, n] of SPOTS[['nine', 'suhua'].includes(route) ? 'east' : route] ?? []) { const q = named.find(l => l.name === name); if (q) add(q.s, n, 'sight', q.side === 'L' ? -1 : 1, name); }
     for (const q of named) if (/寺|宮|廟|茶/.test(q.name) && q.dist < 70) add(q.s, 4 + (q.s / 5 | 0) % 5, 'temple', q.side === 'L' ? -1 : 1, q.name);
@@ -243,7 +243,17 @@ export default function crowds(scene, T, world, route, G, lite) {
     return { x, y: g > y - .2 ? g : y - .1, z, h, d, deck: g > y - .2 ? 0 : y - .1 - g };
   };
 
+  const lineUp = q => {
+    const R = rng(q.seed), b = q.ramp, list = [], group = new THREE.Group(), most = Math.round(q.n * (lite() ? .55 : 1)), p = {};
+    for (let k = 0; k < 60 && list.length < most; k++) for (const side of [-1, 1]) for (const e of [7.9, 8.8, 9.7]) {
+      if (R() < (e > 8 ? .45 : .2) || list.length >= most) continue;
+      b.pos(b.fin + 8 - k * .78 + R() * .4, side * e + R() * .4 - .2, p); list.push(soul(R, { x: p.x, y: p.y - .02, z: p.z, yaw: -p.h + side * Math.PI / 2 + R() * .5 - .25 }));
+    }
+    root.add(group); return { list, group };
+  };
+
   const build = q => {
+    if (q.ramp) return lineUp(q);
     const R = rng(q.seed), list = [], fence = new Map(), decks = new Map(), props = [], group = new THREE.Group();
     const n = Math.round(q.n * (lite() ? .55 : 1)), rows = q.n > 14 ? [.9, 1.75, 2.6] : [.9, 1.7];
     const tries = q.side ? [q.side, -q.side] : [1, -1];
@@ -294,6 +304,11 @@ export default function crowds(scene, T, world, route, G, lite) {
     spots, safe, total: 0, shown: [0, 0, 0],
     update(cam, O, now) {
       uT.value = now % 3600;
+      if (!east) {
+        const b = G.course?.exit, i = spots.findIndex(q => q.ramp), old = spots[i];
+        if (old && old.ramp !== b) { if (old.built) root.remove(old.built.group), CROWD.drop(old); spots.splice(i, 1); dirty = true; }
+        if (b && !spots.some(q => q.ramp)) spots.push({ s: b.at(b.s, b.fin), n: 40, kind: 'finish', side: 0, name: 'finish', seed: 4001 + (b.s0 | 0), ramp: b });
+      }
       for (const q of spots) {
         const near = G.s > q.s - 700 && G.s < q.s + 450;
         if (q.built && q.built.list.length < q.n * .3 && q.tries < 6 && (Math.abs(G.s - q.tried) > 60 || now - q.time > 1.5 || now < q.time)) root.remove(q.built.group), CROWD.drop(q), q.built = null;

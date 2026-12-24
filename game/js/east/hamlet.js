@@ -59,7 +59,7 @@ export default function (world) {
         const hi = h + .9, z0 = -depth - .35, z1 = .7;
         K.quad([-w / 2 - .3, h, z1], [w / 2 + .3, h, z1], [w / 2 + .3, hi, z0], [-w / 2 - .3, hi, z0], roof); K.quad([w / 2 + .3, h - .05, z1], [-w / 2 - .3, h - .05, z1], [-w / 2 - .3, hi - .05, z0], [w / 2 + .3, hi - .05, z0], '#9a9d9f');
         for (let x = -w / 2; x < w / 2; x += .9) K.quad([x, h + .03, z1], [x + .14, h + .03, z1], [x + .14, hi + .03, z0], [x, hi + .03, z0], '#d0cec6');
-        if (kind === 'house') for (const x of [-w / 2, w / 2]) K.quad([x, h, -.05], [x, h, -depth], [x, hi - .08, -depth], [x, h, -.05], '#b9b2a4');
+        if (kind === 'house') for (const x of [-w / 2, w / 2]) K.quad(...(x > 0 ? [[x, h, -.05], [x, h, -depth]] : [[x, h, -depth], [x, h, -.05]]), [x, hi - .08, -depth], [x, hi - .08, -depth], '#b9b2a4');
         if (kind === 'house' && r() < .5) { const x = -w / 2 + 1 + r() * (w - 2), z = -depth + 1.1; for (const u of [-.45, .45]) K.box(x + u - .05, x + u + .05, h, hi + .5, z - .05, z + .05, '#77797c'); K.cyl(x, z, hi + .5, hi + 1.7, .62, .62, '#c9ced2', 8); K.cyl(x, z, hi + 1.7, hi + 1.95, .62, .12, '#aab0b4', 8); }
       }
 
