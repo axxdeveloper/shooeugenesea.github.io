@@ -68,7 +68,7 @@ let nick = nickClean(store.get('nick', '') ?? '').trim(); if (!nick) store.set('
 let aid = store.get('assist', false); const showAid = () => { $('#aid').textContent = '煞車輔助：' + (aid ? '開' : '關'); }; $('#aid').onclick = () => { aid = !aid; store.set('assist', aid); showAid(); }; showAid();
 const closures = E ? null : new Closures(scene, T, course);
 const DENSITY = [0, .4, 1, 1.7], DENSITYN = ['無', '少', '一般', '多']; let traffic_ = clamp(store.get('density', 2) | 0, 0, 3);
-const GRID_E = 2.4, G = window.__game = { mode: 'menu', stage: 0, s: 3000, d: 5, v: 60, vd: 0, t: 0, ers: 1, cam: store.get('view', 4), shake: 0, start: 0, end: 0, full: false, T, near: 0, hits: 0, auto: false, ax: 0, ay: 0, br: null, u: 0, c: 0, drift: makeDrift(), eng: makeEngine() }; G.course = course;
+const GRID_E = 2.4, G = window.__game = { mode: 'menu', stage: 0, s: 3000, d: 5, v: 60, vd: 0, t: 0, ers: 1, cam: store.get('view3', 0), shake: 0, start: 0, end: 0, full: false, T, near: 0, hits: 0, auto: false, ax: 0, ay: 0, br: null, u: 0, c: 0, drift: makeDrift(), eng: makeEngine() }; G.course = course;
 const key = {}, KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' }; G.key = key; G.closures = closures;
 const fb = feedback(() => [$('#routes a.on b')?.textContent ?? '', G.mode === 'menu' ? '選單' : G.quick ? '快速賽' : G.full ? '全程' : `${STAGES[G.stage][2]} → ${STAGES[G.stage][3]}`, isPhone() ? '手機' : '電腦', VIEW_NAMES[G.cam]]);
 addEventListener('keydown', e => {
@@ -82,9 +82,9 @@ let touched = false, autogas = store.get('autogas', true), wasBoost = false; con
 const release = () => { pads.clear(); rest_(); for (const k in key) key[k] = 0; document.querySelectorAll('#touch div.on').forEach(b => b.classList.remove('on')); };
 const away = () => { release(); if (G.mode === 'race' || G.mode === 'count') pause(); }; addEventListener('blur', away); addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); gov.rest(); });
 const pads = new Map(), pad = $('#touch'), arrow = k => pad.querySelector(`[data-k="${k}"]`), held = () => { const down = new Set(pads.values()); for (const b of pad.children) { const k = b.dataset.k, v = down.has(k) ? 1 : 0; key[k] = v; b.classList.toggle('on', !!v); } };
-const VIEWS = [4, 3, 0, 2], VIEW_NAMES = ['車載', '', '駕駛艙', '跟車', '車頭'];
+const VIEWS = [0, 4, 3, 2], VIEW_NAMES = ['車載', '', '駕駛艙', '跟車', '車頭'];
 if (!VIEWS.includes(G.cam)) G.cam = 4;
-const showView = () => { $('#viewpick').textContent = '視角：' + VIEW_NAMES[G.cam]; }, nextView = () => { G.cam = VIEWS[(VIEWS.indexOf(G.cam) + 1) % VIEWS.length]; store.set('view', G.cam); showView(); if (G.mode !== 'menu') toast(VIEW_NAMES[G.cam], '視角', .8); }; $('#viewpick').onclick = $('#view').onclick = nextView; showView();
+const showView = () => { $('#viewpick').textContent = '視角：' + VIEW_NAMES[G.cam]; }, nextView = () => { G.cam = VIEWS[(VIEWS.indexOf(G.cam) + 1) % VIEWS.length]; store.set('view3', G.cam); showView(); if (G.mode !== 'menu') toast(VIEW_NAMES[G.cam], '視角', .8); }; $('#viewpick').onclick = $('#view').onclick = nextView; showView();
 const stick = $('#stick'), knob = stick.firstElementChild, tilt = G.tilt = new Tilt(); let thumbAt = null, steerBy = store.get('steer', 'slide'), tiltOff = false, tiltSince = 0, wake_ = null;
 const tiltWanted = () => coarse && steerBy === 'tilt' && !tiltOff, landscape = () => innerWidth > innerHeight, tilting = () => tiltWanted() && landscape();
 const showSteer = () => { const b = $('#steer'), t = $('#sens'); b.hidden = !coarse; b.textContent = '手機轉向：' + { slide: '滑動', keys: '按鈕', tilt: '傾斜' }[steerBy]; t.hidden = !coarse || steerBy !== 'tilt'; t.textContent = '傾斜靈敏度：' + SENS[tilt.sens]; document.body.classList.toggle('analog', steerBy !== 'keys' && !tilting()); document.body.classList.toggle('tilt', tilting()); tilt.listen(tiltWanted()); };
