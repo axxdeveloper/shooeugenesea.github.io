@@ -19,7 +19,7 @@ export class Standings {
   }
   radar(G) { this.map.draw(G, this.order()); this.dots = this.map.dots; }
   tags(G, cam, w, h) {
-    const o = this.order(), me = o.find(r => r.me).get(), back = o.filter(r => !r.me && r.get().c <= me.c + 4 && me.c - r.get().c < 60).sort((p, q) => q.get().c - p.get().c)[0], b = this.side; b.hidden = !back; if (back) { const q = back.get(), dd = q.d - me.d; b.style.setProperty('--c', back.color); b.textContent = `${dd < -1.6 ? '◀ 左後' : dd > 1.6 ? '右後 ▶' : '▼ 後方'} ${back.name} ${dist(q.c - me.c)}`; }
+    const o = this.order(), me = o.find(r => r.me).get(), back = o.filter(r => !r.me && !r.get().via === !me.via && r.get().c <= me.c + 4 && me.c - r.get().c < 60).sort((p, q) => q.get().c - p.get().c)[0], b = this.side; b.hidden = !back; if (back) { const q = back.get(), dd = q.d - me.d; b.style.setProperty('--c', back.color); b.textContent = `${dd < -1.6 ? '◀ 左後' : dd > 1.6 ? '右後 ▶' : '▼ 後方'} ${back.name} ${dist(q.c - me.c)}`; }
     const msg = document.querySelector('#msg.on'), key = (msg?.textContent ?? '') + b.textContent + b.hidden + G.mode + w + 'x' + h, now = performance.now();
     if (now > this.rectAt || key !== this.rectKey) { this.rectAt = now + 200; this.rectKey = key; const g = document.createRange(); this.rects = [...document.querySelectorAll('#time,#board,#next,#radar,#near,#speed,#pause,#touch.go div'), ...(msg ? [msg.firstChild, msg.lastChild?.firstChild] : [])].map(e => { if (e?.nodeType !== 3) return e?.getBoundingClientRect(); g.selectNodeContents(e); return g.getBoundingClientRect(); }).filter(q => q?.width).map(q => [q.left - 4, q.top - 4, q.right + 4, q.bottom + 4]); }
     this.chips(G, cam, w, h, o, me, G.mode === 'count' || document.querySelector('#hud').hidden);

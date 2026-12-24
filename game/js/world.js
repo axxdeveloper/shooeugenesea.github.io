@@ -5,7 +5,7 @@ import { Terrain, landMaterial, height, night, CELL } from './relief.js';
 import { Landmarks, hides, lid } from './landmarks.js';
 import { verge, greenness, leafMat, sight, lit, wind, PLANTS, CUTS, BELTS, PADDY, within } from './verge.js';
 import { facadeMaterial } from './facades.js';
-import { deck } from './wuyang.js';
+import { forkGap, joinGap } from './wuyang.js';
 export const CH = 400;
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const fit = (x, s, X, Y, max, size, wt = 700) => { x.font = `${wt} ${size}px ${FONT}`; const w = x.measureText(s).width; if (w > max) x.font = `${wt} ${size * max / w}px ${FONT}`; x.fillText(s, X, Y); };
@@ -115,7 +115,7 @@ const weld = g => {
 export class World {
   constructor(scene, track) { this.scene = scene; this.T = track; this.chunks = new Map(); this.job = null; this.reach = 8; this.lodFar = 1300; this.budget = 4; }
   update(s, o, sync) {
-    wind.value = performance.now() / 1000;
+    this.extra?.update(s, o, sync); wind.value = performance.now() / 1000;
     this.land ??= new Terrain(this.scene, this.T, M.land); this.land.update(s, o); (this.marks ??= new Landmarks(this.scene, this.T, marks)).update(s, o, sync, night.value);
     const a = Math.floor(s / CH) - (this.T.areas.some(q => s > q.s0 && s < q.s1) ? 2 : 1), b = a + this.reach, max = Math.floor(this.T.length / CH) - 1;
     for (const [i, c] of this.chunks) if (i < a || i > b) { this.drop(c); this.chunks.delete(i); }
@@ -125,11 +125,11 @@ export class World {
     for (const c of [...this.chunks.values(), ...this.rest.values()]) c.g.position.set(c.o.x - o.x, c.o.y - o.y, c.o.z - o.z);
     for (const [i, c] of this.chunks) for (const m of c.lod) m.visible = i * CH - s < this.lodFar && i * CH - s > -900;
   }
-  reset() { this.job = null; for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); for (const c of this.rest?.values() ?? []) this.drop(c); this.rest?.clear(); }
+  reset() { this.extra?.reset(); this.job = null; for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); for (const c of this.rest?.values() ?? []) this.drop(c); this.rest?.clear(); }
   drop(c) { this.scene.remove(c.g); c.g.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map.dispose(); m.material.dispose(); } }); }
   build(i) { const g = this.parts(i); let r; do r = g.next(); while (!r.done); return r.value; }
   *parts(i) {
-    const T = this.T, s0 = i * CH, g = new THREE.Group(), o = T.pos(s0, 0), R = rng(i * 7919 + 13), z = zone(s0 + CH / 2), P = {}, up = T.at(T.up, s0 + CH / 2), elev = up > 5 || T.via && s0 >= 8400 && s0 < 9600, wet = T.at(T.water, s0 + CH / 2) > .5;
+    const T = this.T, s0 = i * CH, g = new THREE.Group(), o = T.pos(s0, 0), R = rng(i * 7919 + 13), z = zone(s0 + CH / 2), P = {}, up = T.at(T.up, s0 + CH / 2), elev = up > 5, wet = T.at(T.water, s0 + CH / 2) > .5;
     const wear = (s, d) => { const l = Math.abs(((d / LANE) % 1 + 1) % 1 - .5), t = .93 + .2 * (noise(s / 42, d / 3.7) - .5) + .14 * (noise(s / 9, d * 1.3) - .5) - .085 * Math.exp(-((l - .26) ** 2) / .009) - (noise(s / 70, Math.floor(d / LANE) * 7.3) > .72 ? .12 : 0); return new THREE.Color(t * 1.01, t, t * .98); };
     const strip = (step, prof, mat, uv, color = mat === M.road ? wear : null, a0 = s0, b0 = s0 + CH) => {
       a0 = Math.max(a0, s0); b0 = Math.min(b0, s0 + CH); if (b0 - a0 < .5) return; const n = Math.max(1, Math.round((b0 - a0) / step)); step = (b0 - a0) / n; const v = [], u = [], c = [], ix = []; let m = 0;
@@ -187,13 +187,12 @@ export class World {
       for (let s = s0 + 40; s < s0 + CH; s += 80) if (at(s)) { const q = at(s); lamps.push([s, q[1] - .1, q[2] + 1]); heads.push([s, q[1] - .1, q[2] + 1]); }
     };
     if (s0 < T.e1) { viaduct(s => T.deckL(s), true); if (!elev) viaduct(s => T.deckR(s), true); }
-    if (T.via) deck({ T, s0, len: CH, o, group: g, strip, inst, elev });
     yield;
     // Wugu: a second, higher viaduct on the left
     if (flank && s0 < 9200) viaduct(s => { const q = T.deckL(s), k = smooth(600, 1800, s) * (1 - smooth(7600, 9000, s)); return k < .03 || !q ? null : [q[0] - 14, q[0] - 3, q[2] + 7 * k - 1]; }, true);
     if (elev) {
       const open = T.areas.filter(r => r.ramp).map(r => r.mouth[0]), lip = s => open.some(([a, b]) => s > a && s < b) ? .04 : 1;
-      { let a = s0; for (const [p, q] of [...open.filter(([p, q]) => q > s0 && p < s0 + CH).sort((x, y) => x[0] - y[0]), [s0 + CH, s0 + CH]]) { strip(12.5, s => hard(nj(s => W(s) + 3.1, 1.1)(s)), M.conc, cuv, null, a, p); strip(12.5, s => [[W(s) + 3.05, Y(s) + 1.4], [W(s) + 3.05, Y(s) + 1.5]], M.steel, null, null, a, p); a = Math.max(a, q); } }
+      { let a = s0; for (const [p, q] of [...[...open, joinGap].sort((x, y) => x[0] - y[0]).filter(([p, q]) => q > s0 && p < s0 + CH), [s0 + CH, s0 + CH]]) { strip(12.5, s => hard(nj(s => W(s) + 3.1, 1.1)(s)), M.conc, cuv, null, a, p); strip(12.5, s => [[W(s) + 3.05, Y(s) + 1.4], [W(s) + 3.05, Y(s) + 1.5]], M.steel, null, null, a, p); a = Math.max(a, q); } }
       viaduct(s => [-1.65, W(s) + 3.45, Y(s) - .06, lip(s)], false, false);
       const gy = s => G(s) + .3; strip(12.5, s => span(-34, -5, gy(s)), M.road, ruv); strip(12.5, s => { const y = gy(s); return [[-19.9, y], [-19.8, y + .85], [-19.4, y + .85], [-19.3, y]]; }, M.conc, cuv); line(-20.6, .16, M.yellow, .03, gy); line(-18.6, .16, M.yellow, .03, gy); line(-7, .16, M.white, .03, gy); line(-32, .16, M.white, .03, gy);
       for (let s = s0 + 2; s < s0 + CH; s += 10) { for (const d of [-14.9, -11, -24.4, -28.2]) dash(d, s, gy(s)); const q = T.deckL(s); if (q) for (const k of [1, 2]) dash(q[1] - k * LANE - .6, s, q[2]); }
@@ -206,7 +205,7 @@ export class World {
       if (green) { strip(6.25, s => { const y = Y(s), k = (within(PADDY, s) ? .25 : .85) + .3 * noise(s / 3.1, 4); return [[-1.72, y + .8], [-1.75, y + .8 + .5 * k], [-1.45, y + .9 + .65 * k], [-1.05, y + .85 + .7 * k], [-.86, y + .8 + .45 * k], [-.9, y + .8]]; }, M.hedge, (s, d, y, j) => [(s - s0) / 4, j * .3]); for (let s = s0 + 1; s < s0 + CH; s += 1.25) { const low = within(PADDY, s) ? .45 : 1; hedges.push([s + R() * .5, -1.3 + (R() - .5) * .3, Y(s) + .95 + R() * .25 * low - (1 - low) * .2, (.5 + R() * .2) * (low + .2), (.65 + R() * .35) * low, .85, R() * 6]); } if (noise(i * .53, 7.7) > .6) { const q = []; for (let s = s0 + 2; s < s0 + CH; s += 4) q.push([s, -1.85, Y(s) + .85, 1, 1.25, 1]); inst(slat, M.glare, q); } } else if (!wet || s0 > 190000) { const q = []; for (let s = s0 + .8; s < s0 + CH; s += 1.6) q.push([s, -1.3, Y(s) + .93]); inst(slat, M.glare, q); }
       // edges
       const deco = near.filter(q => !T.areas.some(r => r.sMax > q[0] - (r.ramp ? 450 : 260) && r.sMin < q[0] + (r.ramp ? 700 : 480)) && !T.closed?.some(v => Math.abs(v - q[0]) < 50));
-      const gaps = deco.filter(q => !flank && !wet).map(q => [q[0] - 262, q[0] - 95, q[0] + 60, q[0] + 215]).concat(T.areas.filter(q => q.s1 > s0 - 900 && q.s0 < s0 + CH + 900).map(q => [...q.mouth[0], ...q.mouth[1]]));
+      const gaps = deco.filter(q => !flank && !wet).map(q => [q[0] - 262, q[0] - 95, q[0] + 60, q[0] + 215]).concat(T.areas.filter(q => q.s1 > s0 - 900 && q.s0 < s0 + CH + 900).map(q => [...q.mouth[0], ...q.mouth[1]])).concat([[...forkGap, ...forkGap], [...joinGap, ...joinGap]]);
       const solid = []; { let a = s0; for (const [p, q] of gaps.flatMap(q => [[q[0], q[1]], [q[2], q[3]]]).sort((x, y) => x[0] - y[0])) { if (p > a) solid.push([a, p]); a = Math.max(a, q); } if (a < s0 + CH) solid.push([a, s0 + CH]); }
       for (const q of T.areas) if (!q.ramp && q.sMax > s0 && q.sMin < s0 + CH) for (let k = solid.length - 1; k >= 0; k--) { const [a, b] = solid[k], keep = []; for (let t = a, from = null; ; t = Math.min(b, t + 2)) { const p = T.pos(t, W(t) + 3.3, P), open = t > q.sMin && t < q.sMax && q.dist(p.x, p.z) < 9.2; if (!open) from ??= t; if (from != null && (open || t >= b)) { if (t - from > 3) keep.push([from, t]); from = null; } if (t >= b) break; } solid.splice(k, 1, ...keep); }
       const kerb = city || wet || steepUp || noise(i * .41, 2.7) > .34, belt = s0 < 1600, vista = s0 > 333000 && s0 < 345000 || s0 > 147000 && s0 < 151500, clearOf = d => { for (let s = s0; s < s0 + CH; s += 8) { const p = T.pos(s, d(s), P); if (hides(T, p.x, p.z, Y(s) + 4)) return false; } return true; }, soundR = clearOf(s => W(s) + 3.7) && !vista && !within(CUTS, s0 + CH / 2) && !within(BELTS, s0 + CH / 2) && !wet && !steepUp && !belt && (s0 < 2800 || (z.b > .6 && R() > .35) || s0 > 98000 && s0 < 132000 && noise(i * .31, 3.3) > .6), soundL = !vista && !wet && !steepUp && city && noise(i * .29, 8.8) > .45 && clearOf(s => -2.4 - W(s) - 3.6);

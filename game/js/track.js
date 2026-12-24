@@ -18,19 +18,18 @@ const blur = (a, r) => {
 };
 
 export class Track {
-  constructor(r, via) {
+  constructor(r) {
     this.step = r.step; this.x = r.x; this.z = r.z; this.n = r.x.length; this.length = (this.n - 1) * r.step;
     this.areas = []; this.hl = r.hl; this.hr = r.hr; this.ic = r.ic;
     const at = name => r.ic.find(q => q[1].startsWith(name))?.[0]; const cuts = NAMES.map(([m], i) => i === 0 ? 0 : i === NAMES.length - 1 ? this.length - 170 : at(m + '交流道') ?? at(m)); STAGES.length = 0; NAMES.slice(0, -1).forEach(([m, t], i) => STAGES.push([cuts[i], cuts[i + 1], m, NAMES[i + 1][0], t]));
-    this.via = via ? 1 : 0; this.gap = via?.gap ?? 0; const E0 = this.e0 = via?.e0 ?? at('機場系統'), rise = via?.rise ?? [E0 + 150, E0 + 1350], E1 = this.e1 = at('楊梅端'), n = this.n, lanes = new Float64Array(n), drop = new Float64Array(n), up = new Float64Array(n);
+    const E0 = this.e0 = at('機場系統'), E1 = this.e1 = at('楊梅端'), n = this.n, lanes = new Float64Array(n), drop = new Float64Array(n), up = new Float64Array(n);
     let prev = 3;
     r.seg.forEach((g, k) => {
       const a = g[0], b = k + 1 < r.seg.length ? r.seg[k + 1][0] : n, elev = a * r.step < E1 && a * r.step >= E0 - 100;
       if ((b - a) * r.step > 1000 || !k) prev = clamp(g[3], elev ? 2 : 3, 4);
       for (let i = a; i < b; i++) { lanes[i] = prev; if (g[1] && !elev && (b - a) * r.step > 250) drop[i] = 1; }
     });
-    if (via) for (let i = 0; i < n; i++) lanes[i] = via.lanes(i * r.step) || lanes[i];
-    for (let i = 0; i < n; i++) up[i] = 15 * smooth(...rise, i * r.step) * (1 - smooth(E1 - 1300, E1 - 100, i * r.step));
+    for (let i = 0; i < n; i++) up[i] = 15 * smooth(E0 + 150, E0 + 1350, i * r.step) * (1 - smooth(E1 - 1300, E1 - 100, i * r.step));
     this.lanes = lanes; this.water = blur(drop, 2);
     this.w = blur(lanes.map(v => v * LANE), 6);
     this.up = up;
@@ -106,7 +105,7 @@ export class Track {
   blocked(s, d) { return d > this.width(s) + 4.4 && this.areas.some(a => !a.ramp && s > a.sMin - 25 && s < a.sMax + 25 && d < a.dMax + 45); }
   ground(s, d) { const v = this.base(s, d) + this.berm(s, d), f = this.flat(s, d); return f ? lerp(v, this.at(this.gy, s), f) : v; }
   // Viaducts beside the at-grade mainline: [inner edge, outer edge, absolute deck height, extra upper level], or null.
-  deckR(s) { const k = smooth(this.e0 - 150 - this.gap, this.e0 - 1500 - this.gap, s); if (k < .15) return null; const w = this.width(s) + 8.5 + 15 * (1 - smooth(250, 800, s)); return [w, w + 11.5, this.roadY(s) - this.at(this.up, s) + 4 + 9 * k]; }
+  deckR(s) { const k = smooth(this.e0 - 150, this.e0 - 1500, s); if (k < .15) return null; const w = this.width(s) + 8.5 + 15 * (1 - smooth(250, 800, s)); return [w, w + 11.5, this.roadY(s) - this.at(this.up, s) + 4 + 9 * k]; }
   deckL(s) { if (s > this.e1 - 1500) return null; const t = smooth(this.e0 - 900, this.e0 + 900, s), u = this.width(s) + 14.5, a = -lerp(u, 38, t), b = -lerp(u + 11.5, 53, t); return [b, a, this.roadY(s) - this.at(this.up, s) + lerp(13, 15.3, t)]; }
   // Starts and finishes are real ramps (ramps.js); the mainline itself never shifts.
   ramp() { return 0; }

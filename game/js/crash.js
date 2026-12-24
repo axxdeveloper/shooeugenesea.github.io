@@ -102,7 +102,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
         }
         o.v = Math.max(0, o.v - (w.t < w.hold ? 3 : w.rollTo ? 14 : o.heavy ? 2 : 7) * dt);
         o.s += o.v * dt * (o.dir ?? 1); o.d += w.vd * dt; w.vd *= Math.exp(-dt * 1.6);
-        const lo = course.lo(o.s) + .9, hi = course.hi(o.s) - .2; o.d = clamp(o.d, lo, Math.max(lo, hi));
+        const [lo_, hi_] = course.bounds(o), lo = lo_ + .9, hi = hi_ - .2; o.d = clamp(o.d, lo, Math.max(lo, hi));
       }
       const q = self.slew;
       if (q) { const inp = G.inp || 0; q.t += dt * (inp * q.dir < 0 ? 1.8 : 1); G.v *= Math.exp(-dt * .15); if (Math.random() < dt * 30) puff(G, -2); if (q.t >= q.len) self.slew = null; }

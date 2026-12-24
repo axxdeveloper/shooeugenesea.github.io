@@ -34,7 +34,7 @@ export function sfx(get, G, T, course, cars) {
       for (const c of cars) {
         if (c.lamp > 0) { const m = c.g.children[1]; if ((c.lamp -= dt) <= 0 && c.tail) m.material = c.tail; }
         const rel = c.s - G.s;
-        if (G.mode !== 'race' || G.br || !shown(c) || Math.abs(rel) > 60 || c.dir < 0 && !G.X) { c.was = null; continue; }
+        if (G.mode !== 'race' || G.br || !shown(c) || Math.abs(rel) > 60 || c.dir < 0 && !G.X || c.dir > 0 && !c.via !== !G.via) { c.was = null; continue; }
         const dd = c.d - G.d, wd = ((c.W || 1.9) + 1.9) / 2, prev = c.was, closing = c.dir > 0 ? G.v - c.v : G.v + c.v; c.was = rel;
         if (c.react > 0) { c.react -= dt; const d = c.d + c.side_ * 2.6 * dt, hi = T.width(Math.max(0, Math.min(T.length - 1, c.s))) - (c.W || 1.9) / 2; if (d > (c.W || 1.9) / 2 && d < hi && !cars.some(o => o !== c && shown(o) && Math.abs(o.s - c.s) < ((o.L || 5) + (c.L || 5)) / 2 + 1 && Math.abs(o.d - d) < ((o.W || 2) + (c.W || 2)) / 2 + .2)) c.d = d; }
         if (Math.abs(dd) > 2.2 && rel > -16 && rel < 25) c.apart = clock;

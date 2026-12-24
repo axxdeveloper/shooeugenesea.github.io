@@ -194,7 +194,7 @@ export const lid = (T, x, z) => {
       }
     }
   }
-  return caps.get(Math.floor(x / CELL) * 131072 + Math.floor(z / CELL)) ?? 1e9;
+  return Math.min(caps.get(Math.floor(x / CELL) * 131072 + Math.floor(z / CELL)) ?? 1e9, T.deckCap?.(x, z) ?? 1e9);
 };
 export const hides = (T, x, z, top) => top > lid(T, x, z);
 export class Landmarks {
