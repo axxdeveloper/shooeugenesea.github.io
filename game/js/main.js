@@ -1,0 +1,291 @@
+import * as THREE from 'three';
+import { Track, LANE, STAGES, clamp, lerp, smooth } from './track.js';
+import { World, Sky, loaded } from './world.js';
+import { makeVehicle } from './cars.js';
+import { makeF1 } from './f1.js';
+import { Standings, ME, dist } from './hud.js';
+import { Course, buildRest } from './rest.js';
+import { loadRamps, buildRamp, START_U, LAMP_OFF, LAMP_ON } from './ramps.js';
+import { Governor, Meter } from './perf.js';
+const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
+const fmt = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
+const EAST = new URLSearchParams(location.search).get('route') === 'east', E = EAST ? await import('./east/index.js') : null;
+const T = E ? await E.loadTrack() : new Track(await (await fetch('route.json')).json()), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
+const AUTH = E?.AUTH ?? .4, DRIFT = E?.DRIFT ?? .28, FULL = (T.key ?? '') + 'full';
+const PARAMS = new URLSearchParams(location.search), coarse = matchMedia('(pointer:coarse)').matches;
+const isPhone = () => coarse || Math.min(innerWidth, innerHeight) < 500, fitPhone = () => document.body.classList.toggle('phone', isPhone()); fitPhone(); addEventListener('resize', fitPhone);
+let quality = PARAMS.get('q') ?? store.get('q', 'auto'); if (!['low', 'high'].includes(quality)) quality = 'auto';
+const lite = () => quality === 'low' || quality === 'auto' && coarse;
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: !lite(), powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 9000), sky = new Sky(scene, renderer), world = E ? new E.EWorld(scene, T) : new World(scene, T), racer = makeF1(undefined, undefined, undefined, true); scene.add(racer.root); world.makeRest = q => q.ramp ? buildRamp(q) : buildRest(q);
+// The player's car writes alpha 0, so the speed blur can leave it sharp.
+for (const m of racer.mats) Object.assign(m, { transparent: true, opacity: 0, blending: THREE.NoBlending });
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.FloatType) }), post = new THREE.Scene(), pcam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+// Motion blur: each pixel's depth gives its world position; the real camera move since the last frame gives its screen velocity.
+const SHUTTER = 1 / 75, pm = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, defines: { N: 14 }, uniforms: { t: { value: rt.texture }, z: { value: rt.depthTexture }, back: { value: new THREE.Matrix4() }, amt: { value: 0 } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: `varying vec2 u; uniform sampler2D t; uniform highp sampler2D z; uniform highp mat4 back; uniform float amt;
+  void main(){ vec4 o = texture2D(t, u); vec3 s = o.rgb;
+    if (amt > 0. && o.a > .5) { highp vec4 n = vec4(vec3(u, texture2D(z, u).r) * 2. - 1., 1.), p = back * n; vec2 d = p.w > .01 ? (n.xy - p.xy / p.w) * .5 * amt : vec2(0.); d *= min(1., .16 / max(length(d), 1e-5));
+      if (length(d) > .0008) { float w = 1., j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); for (int i = 0; i < N; i++) { vec4 q = texture2D(t, u + d * ((float(i) + j) / float(N) - .5)); float a = step(.5, q.a); s += min(q.rgb, vec3(4.)) * a; w += a; } s /= w; } }
+    gl_FragColor = vec4(s, 1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }` }); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pm)); post.children[0].frustumCulled = false;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, before = { m: new THREE.Matrix4(), o: null, t: 0 };
+const draw = () => {
+  cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
+  if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
+  if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
+  renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; };
+let ratio = 1;
+const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
+const tier = () => {
+  const on = lite(), map = on ? 1024 : 2048; rt.samples = on ? 2 : 4; rt.dispose(); pm.defines.N = on ? 8 : 14; pm.needsUpdate = true; sky.sun.shadow.mapSize.set(map, map); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; if (!E) world.reach = on ? 7 : 8, world.lodFar = on ? 1000 : 1300; size();
+  $('#q').textContent = '畫質：' + ({ auto: '自動', low: '省電', high: '高' })[quality];
+}; $('#q').onclick = () => { quality = ({ auto: 'low', low: 'high', high: 'auto' })[quality]; store.set('q', quality); gov.scale = 1; gov.rest(); tier(); }; tier();
+const NICKS = ['珍奶衝衝', '阿凱不煞車', '夜市車神', '滷肉飯加蛋', '雞排要加辣', '阿嬤喊慢點', '油門踩到底', '彎道小王子', '宵夜跑第一', '臭豆腐旋風', '芋圓推推', '豆花半糖', '快炒一百元', '鹹酥雞之神', '蚵仔煎高手', '下班要衝了', '不塞車真好', '國道睡美人', '請看後照鏡', '超車先打燈', '阿宏飆很快', '小美不迷路', '鐵蛋硬起來', '肉圓滾滾', '仙草凍冷靜', '木瓜牛奶王', '刈包大口吃', '加班到天亮', '鳳梨酥戰士', '珍珠加椰果'];
+const nickClean = t => { let out = '', room = 24; for (const { segment: c } of new Intl.Segmenter().segment(String(t).replace(/(?!\u200d)[\p{Cc}\p{Cf}\u2028\u2029]/gu, ''))) { room -= /^[\x20-\x7e]$/.test(c) ? 2 : 3; if (room < 0) break; out += c; } return out; };
+let nick = nickClean(store.get('nick', '') ?? '').trim();
+const GRID_E = 2.4, G = window.__game = { mode: 'menu', stage: 0, s: 3000, d: 5, v: 60, vd: 0, t: 0, ers: 1, cam: store.get('cam', isPhone() ? 3 : 0), shake: 0, start: 0, end: 0, full: false, T, near: 0, hits: 0, auto: false, ax: 0, ay: 0, br: null, u: 0, c: 0 }; G.course = course;
+const key = {}, KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' }; G.key = key;
+addEventListener('keydown', e => {
+  if (e.target.id === 'nick') return;
+  if (KEYS[e.code]) touched = false;
+  if (KEYS[e.code] && G.mode !== 'menu' && $('#mid').hidden) { key[KEYS[e.code]] = 1; e.preventDefault(); }
+  if (e.repeat) return; if (e.code === 'KeyC') { G.cam = (G.cam + 1) % 4; store.set('cam', G.cam); if (G.mode !== 'menu') toast(['車載', '低位跟車', '駕駛艙', '遠跟車'][G.cam], '視角', .8); } if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode !== 'menu') G.mode === 'pause' ? resume() : G.mode !== 'done' && pause();
+});
+addEventListener('keyup', e => { if (KEYS[e.code]) key[KEYS[e.code]] = 0; });
+let touched = false, autogas = store.get('autogas', true), wasBoost = false; const showGas = () => { const b = $('#gas'); b.hidden = !coarse; b.textContent = '自動油門：' + (autogas ? '開' : '關'); $('#touch').classList.toggle('manual', !autogas); }; $('#gas').onclick = () => { autogas = !autogas; store.set('autogas', autogas); showGas(); }; showGas();
+const release = () => { pads.clear(); for (const k in key) key[k] = 0; document.querySelectorAll('#touch div.on').forEach(b => b.classList.remove('on')); };
+const away = () => { release(); if (G.mode === 'race' || G.mode === 'count') pause(); }; addEventListener('blur', away); addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); gov.rest(); });
+const pads = new Map(), pad = $('#touch'), arrow = k => pad.querySelector(`[data-k="${k}"]`), held = () => { const down = new Set(pads.values()); for (const b of pad.children) { const k = b.dataset.k, v = down.has(k) ? 1 : 0; key[k] = v; b.classList.toggle('on', !!v); } };
+pad.addEventListener('pointerdown', e => { const b = e.target.closest('#touch div'); if (!b) return; e.preventDefault(); touched = true; pads.set(e.pointerId, b.dataset.k); held(); });
+pad.addEventListener('pointermove', e => { const k = pads.get(e.pointerId); if (k !== 'left' && k !== 'right') return; const a = arrow('left').getBoundingClientRect(), b = arrow('right').getBoundingClientRect(), next = e.clientX < (a.right + b.left) / 2 ? 'left' : 'right'; if (next !== k) pads.set(e.pointerId, next), held(); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (pads.delete(e.pointerId)) held(); }, true);
+pad.addEventListener('contextmenu', e => e.preventDefault());
+
+// sound
+const VOL = [0, .17, .32, .55], VOLN = ['關', '小', '中', '大']; let ac, snd, vol = clamp(store.get('vol', store.get('mute', false) ? 0 : 3) | 0, 0, 3);
+const wake = () => { if (ac && ac.state !== 'running' && G.mode !== 'pause' && !document.hidden) ac.resume()?.catch(() => {}); };
+for (const n of ['pointerdown', 'touchend', 'click', 'keydown', 'pageshow']) addEventListener(n, wake, true); document.addEventListener('visibilitychange', wake);
+const audio = () => {
+  if (ac) return wake(); const AC = window.AudioContext ?? window.webkitAudioContext; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; ac = new AC(); } catch { return; }
+  const out = ac.createGain(), comp = ac.createDynamicsCompressor(), top = ac.createWaveShaper(), lp = ac.createBiquadFilter(), eg = ac.createGain(), sh = ac.createWaveShaper(); lp.type = 'lowpass'; out.gain.value = VOL[vol];
+  comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 6; comp.attack.value = .004; comp.release.value = .2; top.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return Math.sign(x) * (a < .6 ? a : .6 + .24 * Math.tanh((a - .6) / .24)); }); comp.connect(top).connect(out).connect(ac.destination);
+  { const q = ac.createBufferSource(); q.buffer = ac.createBuffer(1, 1, ac.sampleRate); q.connect(ac.destination); q.start(); } ac.resume?.()?.catch(() => {});
+  sh.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4)); sh.connect(lp).connect(eg).connect(comp);
+  const osc = [[1, 'sawtooth', .34], [.5, 'square', .2], [1.5, 'sawtooth', .16], [3, 'triangle', .12]].map(([m, type, g]) => { const o = ac.createOscillator(), q = ac.createGain(); o.type = type; q.gain.value = g; o.connect(q).connect(sh); o.start(); return { o, m }; });
+  const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const nz = f => { const n = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = buf; n.loop = true; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = .6; g.gain.value = 0; n.connect(b).connect(g).connect(comp); n.start(); return { b, g }; };
+  snd = { out, comp, lp, eg, osc, wind: nz(700), hit: nz(180), pass: nz(1100), sea: X ? nz(380) : null };
+};
+const burst = (n, v, t) => { if (!snd) return; const g = snd[n].g.gain; g.cancelScheduledValues(ac.currentTime); g.setValueAtTime(v, ac.currentTime); g.exponentialRampToValueAtTime(.0001, ac.currentTime + t); };
+const blip = () => { if (!ac || !vol) return; const t = ac.currentTime, g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2600; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.42, t + .04); g.gain.setValueAtTime(.42, t + .22); g.gain.exponentialRampToValueAtTime(.0001, t + .45); f.connect(g).connect(snd.comp); for (const [m, type] of [[1, 'sawtooth'], [.5, 'square']]) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(140 * m, t); o.frequency.exponentialRampToValueAtTime(330 * m, t + .18); o.frequency.exponentialRampToValueAtTime(180 * m, t + .45); o.connect(f); o.start(t); o.stop(t + .46); } };
+const showVol = () => { $('#mute').textContent = '聲音：' + VOLN[vol]; if (snd) snd.out.gain.value = VOL[vol]; }; $('#mute').onclick = () => { vol = (vol + 1) % 4; store.set('vol', vol); audio(); if (G.mode === 'menu') ac?.resume(); showVol(); blip(); }; showVol();
+
+// traffic
+const cars = []; G.cars = cars;
+const MIX = [['sedan', .42], ['suv', .2], ['van', .14], ['truck', .11], ['trailer', .08], ['bus', .05]];
+const pick = elev => { let r = Math.random() * (elev ? .8 : 1); for (const [t, w] of MIX) if ((r -= w) < 0) return t; return 'bus'; };
+const spawn = (c, s, dir) => { const elev = T.at(T.up, clamp(s, 0, T.length)) > 5; if (c) scene.remove(c.g); const v = Object.assign(makeVehicle(pick(elev), Math.random()), { dir, s, lane: 0, seen: false, spin: 0, spinV: 0 }), n = T.laneCount(clamp(s, 0, T.length)); v.lane = v.type === 'trailer' || v.type === 'truck' ? n - 1 - (Math.random() * Math.min(2, n - 1) | 0) : Math.random() * n | 0; v.d = (v.lane + .5) * LANE; v.v = (v.type === 'trailer' || v.type === 'truck' ? 23 : 28 - v.lane * 1.6) + Math.random() * 3; v.cruise = v.v; v.cool = 0; v.heavy = /truck|trailer|bus/.test(v.type); v.next = 3 + Math.random() * 9; scene.add(v.g); return v; };
+const clear = q => G.mode === 'menu' || rivals.every(r => !r.on || r.br || q - r.s > 170 || r.s - q > 45);
+const roomy = (q, self) => cars.every(o => o === self || o.dir < 0 || Math.abs(o.s - q) > 30);
+const free = (s, lane, self, gap) => cars.every(o => o === self || o.dir < 0 || Math.abs(o.lane - lane) > .5 || Math.abs(o.s - s) > gap);
+const reset = () => { for (const c of cars) scene.remove(c.g); cars.length = 0; for (let i = 0; i < 34; i++) { const fw = i < 22; cars.push(spawn(null, G.s + (fw ? 160 + i * 75 : 60 + (i - 22) * 190) + Math.random() * 40, fw ? 1 : -1)); } };
+const P = {}, O = {}, TEAMS = [['#1c3f8f', '#e3c23a', '#e9ece6'], ['#8f2438', '#d9dcd6', '#2a2a2c'], ['#b8683a', '#22304c', '#e9ece6'], ['#c3c9cc', '#2a2f36', '#2a2a2c'], ['#5a3d86', '#d9dcd6', '#e3c23a']];
+let rivalsOn = store.get('rivals', true); const rivals = G.rivals = TEAMS.map(t => { const car = makeF1(...t); car.root.visible = false; scene.add(car.root); for (const m of car.mats) Object.assign(m, { transparent: true, opacity: 0, blending: THREE.NoBlending }); return { car, s: 0, d: 0, v: 0, vd: 0, spin: 0 }; });
+const X = E ? E.makeDrive({ G, T, course, scene, rivals, cars, burst, toast: (...a) => toast(...a) }) : null; G.X = X; if (E) world.ctx = { renderer, scene, cam, sky, G };
+const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
+course.set(store.get('rest', true)); const showRest = () => { $('#pit').textContent = '休息站賽道：' + (course.on ? '開' : '關'); }; $('#pit').onclick = () => { course.set(!course.on); store.set('rest', course.on); world.reset(); menu(); world.update(G.s, O, true); };
+const low = s => T.ramp(s) || course.lo(s) > 1.2 ? T.laneCount(s) - 2 : 0;
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+const grid = () => { const style = shuffle([0, 1, 2, 3, 4]); if (X) return X.grid(style, shuffle([450, 360, 270, 160, 20])), rivals.forEach(r => r.on = rivalsOn); rivals.forEach((r, i) => { const b = G.br, line = i % 2 ? GRID_E : -GRID_E; Object.assign(r, { on: rivalsOn, ft: 0, br: b, u: G.u + 8 * (i + 1), line, stuck: 0, s: b.s1, lane: T.laneCount(b.s1) - 2 + i % 2, d: b.d0 + line, hold: 3 + i * .35, wait: 9, dir: 0, tc: 0, age: 0, tx: null, changes: 0, v: 0, av: 0, vd: 0, def: -9, pow: .997 + style[i] * .0045, want: 0, ahead: new Set(), ers: .6, boost: false, when: .06 + style[(i + 1) % 5] * .05, nerve: 2.15 + style[(i + 2) % 5] * .05, corner: 1 + style[(i + 1) % 5] * .0035, gain: 2 + style[(i + 3) % 5], guard: style[i] % 2 === 0 }); course.sync(r); }); };
+const LABEL = [['藍車', '#3f7dff'], ['紅車', '#f0405a'], ['橘車', '#ff8a2b'], ['白車', '#dfe6ea', '#111'], ['紫車', '#a36bff']]; const table = new Standings(T, [{ ...ME, me: true, get: () => G }, ...rivals.map((r, i) => ({ name: LABEL[i][0], color: LABEL[i][1], ink: LABEL[i][2], root: r.car.root, on: () => r.on, get: () => r }))], course), rank = () => table.place(); G.rank = rank; const shift = (o, dc) => { course.move(o, dc); }; G.table = table;
+const names = list => { const free = NICKS.filter(n => n !== nick), saved = Array.isArray(list) && list.length === 5 ? list.map(nickClean) : shuffle(free.map((_, i) => i)).slice(0, 5).map(i => free[i]); table.racers.forEach((r, i) => r.name = i ? saved[i - 1] === nick ? free.find(n => !saved.includes(n)) : saved[i - 1] : nick || '你'); G.names = table.racers.slice(1).map(r => r.name); table.map.key = ''; };
+names(); let fresh = true;
+{ const box = $('#nick'), take = e => { if (e?.isComposing) return; const v = nickClean(box.value); if (v !== box.value) box.value = v; nick = v.trim(); store.set('nick', nick); table.racers[0].name = nick || '你'; }; box.value = nick; box.addEventListener('input', take); box.addEventListener('compositionend', () => take()); box.addEventListener('blur', () => { take(); box.value = nick; }); box.addEventListener('keydown', e => { if (!e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) box.blur(); }); }
+const wide = o => ((o.W || 1.9) + 1.9) / 2, long = o => ((o.L || 5.4) + 5.4) / 2, aim = o => o.dir ? (o.lane + .5) * LANE : o.tx ?? o.d, off = (x, o) => Math.max(0, Math.min(o.d, aim(o)) - x, x - Math.max(o.d, aim(o)));
+const limit = (r, near, x) => { let v = 200; for (const o of near) { const e = o.c - r.c, w = wide(o) + .08, dd = Math.abs(o.d - r.d), now = dd < w, later = off(x, o) < w; if (e <= 0 || !now && !later) continue; const g = e - long(o) - .8; if (!now && g < 3) { if (Math.abs(r.v - o.v) < 8) v = Math.min(v, o.v - 4); continue; } if (now && !later && dd >= wide(o)) continue; let q = g > 0 ? Math.min(Math.sqrt(o.v * o.v + r.nerve * brake_((r.v + o.v) / 2) * g), o.v + g * 5) : o.v - 3; if (now && !later) q = Math.max(q, o.v + Math.max(0, g + .6) / (Math.max(0, wide(o) - dd) / 9 + .04)); v = Math.min(v, q); } return Math.max(0, v); };
+function race(dt) {
+  const flow = cars.filter(c => c.dir > 0);
+  for (const r of rivals) {
+    r.car.root.visible = false; if (!r.on || G.mode === 'menu') continue;
+    if (G.mode === 'race' || G.mode === 'done') {
+      const gp = r.c - G.c, others = [...rivals.filter(o => o !== r && o.on), G], near = [...flow.filter(c => c.g.visible), ...others].filter(o => o.c > r.c - 120 && o.c < r.c + 500 && !(o.br && course.gone(o)));
+      const tow = drafts(r, [G, ...rivals.filter(o => o.on)]), acc_ = drive_(r.v, r.boost) * r.pow - DRAG * (tow ? DRAFT : 1) * r.v * r.v - 9.8 * course.slope(r) - Math.abs(course.curve(r)) * r.v * r.v * .05, was_v = r.v;
+      const open = r.want > r.v + 1.5 && r.v < 103;
+      r.boost = open && G.t > 3 && r.ers > (r.boost || G.end - r.c < 1500 ? 0 : r.v < 85 ? .05 : r.when);
+      r.stuck = r.v < 30 && G.mode === 'race' && G.t > 8 ? r.stuck + dt : Math.max(0, r.stuck - dt * 2); r.age += dt; let x, side; let gap = 500, lead = 0;
+      const ahead = tx => { for (const o of near) { const q = o.c - r.c - long(o); if (q > -5 && q < gap && (Math.abs(o.d - r.d) < wide(o) + .25 || off(tx, o) < wide(o) + .25 && q > 1)) { gap = q; lead = o.v; } } };
+      if (r.br) {
+        ahead(r.br.d0 + r.line);
+        r.hold -= dt; if (r.hold <= 0) { const free = e => near.every(o => Math.abs(o.c - r.c) > 9 + Math.max(0, r.v - o.v) || Math.abs(o.d - r.br.d0 - e) > 2.2); if (gap < 26 && free(-r.line)) { r.line = -r.line; r.hold = 1.6; } else r.hold = .3; }
+        r.tx = r.br.d0 + r.line; const want = Math.min(r.br.speed(r.u + r.v * .06) * r.corner, limit(r, near, r.tx)); r.v = Math.max(0, r.v + clamp(want - r.v, -brake_(r.v) * dt, acc_ * dt)); r.want = want; x = r.tx - r.d; side = Math.min(5, r.v * .16);
+      } else {
+        const n = T.laneCount(r.s), l0 = low(r.s + 60); const lo_ = Math.max(l0, low(r.s + 260)), hi_ = Math.min(n, T.laneCount(r.s + 150)), was_ = r.lane; r.lane = clamp(r.lane, l0, n - 1); if (r.lane !== was_) { r.dir = r.lane - was_; r.tc = r.age; } const at = l => (l + .5) * LANE + T.ramp(r.s), jam = r.stuck > 3;
+        ahead(at(r.lane));
+                // Hold a lane; change only for a clear gain, one lane at a time, when the space beside is free.
+        r.hold -= dt;
+        const room = (l, skip) => { const y = at(l); let q = 420; for (const o of near) { if (o === skip || off(y, o) >= wide(o) + .5) continue; const e = o.c - r.c, cl = r.v - o.v; if (e > -long(o) - 1.5 - Math.max(0, -cl) * 1.2 && e < long(o) + 2 + Math.max(0, cl) * .3) return -1; if (e > 0 && o.v < r.v + 3) q = Math.min(q, e); } return q; };
+        const foe = r.guard && r.age - r.def > 8 && r.age - r.tc > 1.8 && near.find(o => !o.dir && r.c - o.c > 8 && r.c - o.c < 60 && o.v > r.v - 1 && o.v - r.v < 30 && Math.abs(o.d - r.d) > 1.2 && Math.abs(o.d - r.d) < 5), block = foe ? Math.round((foe.d - T.ramp(r.s)) / LANE - .5) : -1;
+        if (foe && Math.abs(block - r.lane) === 1 && block >= lo_ && block < hi_ && r.c - foe.c > 6 + Math.max(0, foe.v - r.v) * .6 && room(block, foe) > 45) { r.dir = block - r.lane; r.tc = r.def = r.age; r.lane = block; r.wait = r.hold = 2.5; r.changes++; }
+        else if (r.hold <= 0) {
+          const pace = Math.max(r.v, 94), score = l => { const x = at(l); let q = 700; for (const o of near) { const e = o.c - r.c, L = long(o); if (e < -L - 2) continue; const here = Math.abs(o.d - x) < wide(o) + .35 || Math.abs(aim(o) - x) < 1.4, cross = Math.abs(o.d - r.d) >= wide(o) && o.d > Math.min(x, r.d) - 1.5 && o.d < Math.max(x, r.d) + 1.5; if (e < L + 3 + Math.max(0, r.v - o.v) * .5 && cross) return -600; if (here && e > 0 && o.v < pace) q = Math.min(q, e * clamp(45 / (pace - o.v), .6, 4)); } return q - Math.abs(x - r.d) * 1.5; };
+          let best = r.lane, top = score(r.lane) + (jam ? 1 : r.gain); for (let l = lo_; l < hi_; l++) if (l !== r.lane && !((l - r.lane) * r.dir < 0 && r.age - r.tc < 1.55)) { const step = Math.sign(l - r.lane); let free = true; for (let k = r.lane + step; free && k !== l + step; k += step) free = room(k) >= 0; if (!free) continue; const q = score(l); if (q > top) { top = q; best = l; } }
+          if (best !== r.lane) { r.dir = Math.sign(best - r.lane); r.tc = r.age; r.lane = best; r.wait = r.hold = .18 + Math.random() * .12; r.changes++; } else r.hold = .1;
+        }
+        r.tx = at(r.lane); const next = course.next(r.s), ease = gp > 450 ? clamp(95 - (gp - 450) / 30, 81, 95) : TOP, manners = gp < 6 && gp > -110 && G.v > 65 && G.ax > -8 && !G.br ? G.v + 9 : TOP, want = Math.min(ease, manners, limit(r, near, r.tx), next ? next.speed(r.s - next.s0) * r.corner : TOP);
+        r.v = Math.max(0, r.v + clamp((r.ft && r.s > T.length - 400 ? Math.min(want, Math.sqrt(Math.max(0, T.length - 20 - r.s) * 60)) : want) - r.v, -brake_(r.v) * dt, acc_ * dt)); r.want = want; x = r.tx - r.d; side = Math.min(11, r.v * AUTH);
+      }
+      let vt = Math.sign(x) * Math.min(Math.sqrt(2 * 16 * Math.abs(x)), Math.abs(x) * 3.5, side), m = r.v * dt; for (const o of near) if (Math.abs(o.c - r.c) < long(o) + 1 && (o.d - r.d) * vt > 0) vt = Math.sign(vt) * Math.min(Math.abs(vt), Math.sqrt(14 * Math.max(0, Math.abs(o.d - r.d) - wide(o) - .15)));
+      r.vd += clamp((vt - r.vd) * 8, -30, 30) * dt; let d = r.d + r.vd * dt;
+      for (const o of near) { const w = wide(o) + .15; if (Math.abs(o.c - r.c) < long(o) - .15 && Math.abs(o.d - d) < w && Math.abs(o.d - d) < Math.abs(o.d - r.d)) { d = Math.abs(o.d - r.d) < w ? r.d : o.d + Math.sign(r.d - o.d) * w; r.vd = 0; } }
+      for (const o of near) { const room = o.c - r.c - long(o) - .1; if (o.c > r.c && room < m && Math.abs(o.d - d) < wide(o)) { m = Math.max(room, room < 0 ? Math.min(m, ((o.av ?? o.v) - 2) * dt) : 0, 0); r.v = Math.max(Math.min(r.v, o.v), r.v - 60 * dt); } }
+      r.v = Math.min(r.v, TOP); const slowing = r.v < was_v - 8 * dt; if (r.boost && !slowing) r.ers = Math.max(0, r.ers - dt / 7); else r.ers = Math.min(1, r.ers + dt / 90 + (slowing ? dt / 14 : 0));
+      for (const c of flow) if (c.c > r.c) { if (c.c - r.c < 60) r.ahead.add(c); } else if (r.ahead.delete(c)) { const free = Math.abs(c.d - r.d) - (c.W + 1.9) / 2; if (free < 1.5 && r.v - c.v > 25) r.ers = Math.min(1, r.ers + (free < .6 ? .22 : .12)); }
+      r.av = m / dt; const d0 = r.d, was = r.br; r.d = d; course.move(r, m); if (!was && !r.br) r.d = clamp(r.d, d0 - 11 * dt, d0 + 11 * dt); const [lo, hi] = course.bounds(r); r.d = clamp(r.d, lo + .4, hi - .4); r.s = Math.min(r.s, T.length - 10); course.sync(r); if (!r.ft && (G.mode === 'race' || G.mode === 'done') && r.c >= G.end) r.ft = G.t + G.over;
+      const ds = r.c - G.c, dd = r.d - G.d; if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95) { G.shake = Math.max(G.shake, .45); burst('hit', .4, .3); if (Math.abs(dd) > 1.1) { const q = Math.sign(dd); G.vd = -q * 5; r.vd = q * 5; } else if (ds > 0) { if (!near.some(o => o !== G && o.c > r.c && o.c - r.c - long(o) < 6 && Math.abs(o.d - r.d) < wide(o))) r.v = Math.max(r.v, Math.min(G.v * .96, r.v + 40 * dt)); G.v = Math.max(Math.min(G.v, r.v * .92), G.v - 70 * dt); shift(G, ds - 5.35); } else { r.v = Math.max(Math.min(r.v, G.v * .92), r.v - 70 * dt); shift(r, -Math.max(0, Math.min(5.35 + ds, ...near.filter(o => o !== G && o.c < r.c && Math.abs(o.d - r.d) < wide(o)).map(o => r.c - o.c - long(o))))); } }
+    }
+    const rel = r.c - G.c, o = r.car; if (course.gone(r)) continue; course.pose(r, 0, r.d, P); if (Math.hypot(P.x - O.x, P.z - O.z) > (rel < 0 && !G.br ? 110 : 2300)) continue; o.root.visible = true; o.root.position.set(P.x - O.x, P.y - O.y + .02, P.z - O.z); o.root.rotation.set(Math.atan(course.slope(r)), -P.h - Math.atan2(r.vd, Math.max(r.v, 30)) * 1.1, 0, 'YXZ');
+    r.spin += r.v * dt / .36; o.wheels.forEach(w => { w.m.rotation.x = -r.spin; if (w.front) w.piv.rotation.y = -course.curve(r) * 3.4; }); o.flame.visible = !!r.boost && r.v > 15; o.flame.scale.set(1, 1, .45 + Math.random() * .5); o.rain.visible = sky.night > .25;
+    const acc = dt > 0 ? clamp((r.v - (r.pv ?? r.v)) / dt, -45, 15) : 0; r.pv = r.v; r.ax = (r.ax || 0) + (acc - (r.ax || 0)) * Math.min(1, dt * 8); o.animate({ dt, v: r.v, ax: r.ax, ay: clamp(course.curve(r) * r.v * r.v, -45, 45), brake: r.ax < -8, boost: !!r.boost, sky });
+  }
+}
+function traffic(dt) {
+  const pack = cars.filter(c => c.dir > 0 && c.g.visible && c.s > G.s - 150 && c.s < G.s + 900).sort((a, b) => a.s - b.s);
+  G.held = G.mode === 'race' && !G.br && G.t > 8 && G.v < 45 ? (G.held || 0) + dt : 0; if (G.held) for (const c of pack) { const e = c.s - G.s; if (e > 8 && e < (G.held > 2 ? 140 : 60)) c.rush = 1.5; else if (e > -30 && e <= 8) c.ease = 1.5; }
+  for (let i = 0; i < pack.length; i++) { const n = T.laneCount(clamp(pack[i].s, 0, T.length)); let used = 0; for (let j = i; j < pack.length && pack[j].s - pack[i].s < 120; j++) { const c = pack[j]; for (let l = 0; l < n; l++) if (c.lane === l || Math.abs(c.d - (l + .5) * LANE) < 2.6) used |= 1 << l; if (used === (1 << n) - 1) { c.rush = 1.5; pack[i].ease = 1.5; break; } } }
+  const near = G.mode === 'race' || G.mode === 'done' ? rivals.filter(r => r.on && !r.br) : [];
+  for (let i = 0; i < cars.length; i++) {
+    let c = cars[i]; c.s += c.v * dt * c.dir; let rel = c.s - G.s;
+    const shut = c.dir > 0 && course.shut(c.s, c.d, c); if (shut) { const q = shut.s1 + 200 + Math.random() * 900; if (clear(q) && roomy(q, c)) c = cars[i] = spawn(c, q, 1); else { c.s -= c.v * dt; c.g.visible = false; continue; } } else if (rel < (G.br ? -900 : -120) || rel > (course.areas.some(a => G.s > a.s0 - 3000 && G.s < a.s1) ? 4600 : 2300)) { const q = G.s + (rel > 0 ? c.dir > 0 ? -115 : 1900 : 1650 + Math.random() * 500); if (c.dir < 0 || clear(q) && roomy(q, c)) c = cars[i] = spawn(c, q, c.dir); else continue; }
+    rel = c.s - G.s;
+    if (c.dir > 0) {
+      const n = T.laneCount(clamp(c.s, 0, T.length)); if (c.lane >= n) c.lane = n - 1;
+      c.cool -= dt; c.rush -= dt; c.ease -= dt; c.v += clamp(c.cruise + (c.rush > 0 ? G.held > 2 ? 32 : 11 : c.ease > 0 ? -7 : 0) - c.v, -9 * dt, (c.rush > 0 && G.held > 2 ? 9 : 4) * dt); let cap = 1e9; for (const o of cars) { if (o === c || o.dir < 0 || o.s <= c.s) continue; const near_ = Math.abs(o.d - c.d) < (o.W + c.W) / 2 + .2, g = o.s - c.s - (o.L + c.L) / 2; if ((near_ || o.lane === c.lane) && g < 14) c.v = Math.min(c.v, o.v); if (near_ && g < .2 && g > -c.v * dt - .5) cap = Math.min(cap, o.s - (o.L + c.L) / 2 - .2); } c.s = Math.min(c.s, cap); const back = -rel - (c.L + 5.4) / 2; c.c = course.of(c.s); if (G.mode === 'race' && !G.br && back > -1 && c.v > G.v - 1 && back < 4 + (c.v - G.v) ** 2 / 24 + c.v * .3 && Math.abs(c.d - G.d) < (c.W + 1.9) / 2 + .3) { c.v = Math.max(0, Math.min(c.v, Math.max(c.v - 30 * dt, G.v - 1))); if (rel < -20) c.next = Math.min(c.next, .5); }
+      let stop = 1e9; for (const r of near) { const e = r.s - c.s, g = e - long(c); if (e <= 0 || Math.abs(r.d - c.d) >= wide(c) + .3) continue; if (g < 4 + Math.max(0, c.v - r.v) ** 2 / 24 + c.v * .2) c.v = Math.max(0, Math.min(c.v, Math.max(c.v - 30 * dt, r.v - 1))); if (g < .2 && g > -c.v * dt - .5) { c.v = Math.min(c.v, r.v); stop = Math.min(stop, r.s - long(c) - .2); } } c.s = Math.min(c.s, stop);
+      const yields = y => near.every(r => Math.abs(r.d - y) > wide(c) + .5 && Math.abs((r.tx ?? r.d) - y) > wide(c) + .5 || c.s - r.s > 15 + Math.max(0, r.v - c.v) * 2.5 || r.s - c.s > 20);
+      if ((c.next -= dt) < 0) { const keep = c.heavy && c.lane < n - 2 || c.lane === 0 && n > 2 && !(c.rush > 0); c.next = keep ? 1.5 : 5 + Math.random() * 10; const l = c.lane + (keep ? 1 : Math.random() < .5 ? -1 : 1); if (l >= (c.heavy ? Math.min(c.lane, n - 2) : 0) && l < n && free(c.s, l, c, keep ? 24 : 40) && !course.shut(c.s, (l + .5) * LANE) && !course.shut(c.s + 320, (l + .5) * LANE) && yields((l + .5) * LANE) && (rel > 130 || rel < -20)) c.lane = l; }
+      const y = c.d + clamp((c.lane + .5) * LANE - c.d, -1.1 * dt, 1.1 * dt); if (!near.some(r => Math.abs(r.s - c.s) < long(c) + .5 && Math.abs(r.d - y) < wide(c) + .15 && Math.abs(r.d - y) < Math.abs(r.d - c.d)) && !cars.some(o => o !== c && o.dir > 0 && Math.abs(o.s - c.s) < (o.L + c.L) / 2 + .5 && Math.abs(o.d - y) < (o.W + c.W) / 2 + .15 && Math.abs(o.d - y) < Math.abs(o.d - c.d)) && !(G.mode === 'race' && !G.br && Math.abs(G.s - c.s) < long(c) + .5 && Math.abs(G.d - y) < wide(c) + .15 && Math.abs(G.d - y) < Math.abs(G.d - c.d))) c.d = y;
+      c.spinV += (-16 * c.spin - 5.6 * c.spinV) * dt; c.spin += c.spinV * dt;
+    }
+    const el = T.at(T.up, clamp(c.s, 0, T.length)) > 5, dl = el && T.deckL(clamp(c.s, 0, T.length)), d = c.dir > 0 ? c.d : dl ? dl[1] - .6 - c.d * .9 : -2.5 - c.d;
+    c.g.visible = c.s > 0 && c.s < T.length - 5 && !(G.mode === 'menu' && c.dir > 0); if (!c.g.visible) continue;
+    T.pos(c.s, d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z); c.g.rotation.set(Math.atan(slope(c.s)) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0) + c.spin, 0, 'YXZ');
+    if (c.dir > 0 && G.mode === 'race' && !G.br) {
+      const L = (c.L + 5.4) / 2, wd = (c.W + 1.9) / 2, dd = c.d - G.d;
+      if (Math.abs(rel) < L && Math.abs(dd) < wd) {
+        const roomL = G.d - course.lo(G.s), roomR = T.width(G.s) + 1.7 + T.ramp(G.s) - G.d, fresh = c.cool <= 0; if (!c.side) c.side = Math.abs(dd) > .15 ? Math.sign(dd) : roomL > roomR ? 1 : -1; const side = c.side, room = cars.reduce((v, o) => o === c || o.dir < 0 || !o.g.visible || Math.abs(o.s - G.s) >= (o.L + 5.4) / 2 || (o.d - G.d) * side >= 0 ? v : Math.min(v, Math.max(0, Math.abs(o.d - G.d) - (o.W + 1.9) / 2)), Math.max(0, side > 0 ? roomL : roomR)), away = -side * clamp((room - .5) / 2, 0, 1); if (fresh) G.hits++; c.cool = 2.5;
+        if (Math.abs(dd) > wd * .72 || Math.abs(rel) < L * .6) { const over = clamp(wd - side * dd, 0, .4), mine = Math.min(over, room); G.vd = away * 7; G.d -= side * mine; if (over > mine) { const nd = clamp(c.d + side * (over - mine), c.W / 2, T.width(c.s) + 1.7 - c.W / 2); if (Math.abs(nd - c.d) < over - mine - .01) G.v = Math.min(G.v, Math.max(8, c.v - 3)); c.d = nd; } if (fresh) { G.v *= .9; G.shake = .5; c.spinV = side * (c.heavy ? .3 : 1.2); } }
+        else if (rel > 0) { const imp = Math.max(0, G.v - c.v), tight = wd - side * dd; G.vd = away * 10; if (tight > 0) c.d = clamp(c.d + side * Math.min(tight, .12), c.W / 2, T.width(c.s) + 1.7 - c.W / 2); c.s = Math.max(c.s, G.s + L); if (fresh) { c.v += imp * (c.heavy ? .1 : .35); G.v = c.v + imp * .12; G.shake = 1.2; c.spinV = side * Math.min(imp / 60, 1) * (c.heavy ? .55 : 2.4); toast('碰撞', '電池歸零'); G.ers = 0; } else G.v = Math.min(G.v, c.v + 4); }
+        else { c.v = Math.min(c.v, G.v * .9); c.s = Math.min(c.s, G.s - L); } c.seen = true; if (fresh) burst('hit', .9, .5);
+      } else if (c.side = 0, !c.seen && rel < 0) { c.seen = true; const gap = Math.abs(dd) - wd; if (gap < 1.5 && G.v - c.v > 25) { G.near++; const add = gap < .6 ? .22 : .12; G.ers = Math.min(1, G.ers + add); burst('pass', .5, .35); if (gap < .6) toast('極限超車', `電池 +${add * 100 | 0}%`, .7); } }
+    }
+  }
+}
+const slope = s => (T.roadY(Math.min(s + 12, T.length - 1)) - T.roadY(Math.max(s - 12, 0))) / 24;
+const pilot = () => { // attract mode and tests
+  if (X) return X.pilot();
+  const turn = course.curve(G) * G.v * G.v * .28 / Math.max(3, Math.min(G.v * .4, 15 - G.v * .04)); if (G.br) return clamp((G.br.d0 - G.d) * .4 - G.vd * .06 + turn, -1, 1);
+  let best = 0, score = -1e9; const n = T.laneCount(G.s), seen = [...cars.filter(c => c.dir > 0 && c.g.visible), ...rivals.filter(r => r.on && !r.br)];
+  for (let l = low(G.s + 60); l < n; l++) { const x = (l + .5) * LANE + T.ramp(G.s); let q = 700; for (const o of seen) { const e = o.c - G.c, L = long(o); const here = Math.abs(o.d - x) < 2.6, cross = Math.abs(o.d - G.d) >= wide(o) && o.d > Math.min(x, G.d) - 2 && o.d < Math.max(x, G.d) + 2; if (e < -L - 2) continue; if (e < L + 3 && cross) q = Math.min(q, -600); else if (here && e > 0) q = Math.min(q, e < L + 4 || o.v >= G.v ? (o.v < G.v ? e : 700) : e * clamp(45 / (G.v - o.v), 1, 4)); } q -= Math.abs(x - G.d) * 9; if (q > score) { score = q; best = x; } } return clamp((best - G.d) * .45 - G.vd * .05 + turn, -1, 1);
+};
+// F1-like figures: 800 kg, 750 kW, downforce that grows with speed squared (all in m/s and m/s2).
+const TOP = 105, DRAFT = .9, drafts = (o, others) => o.v > 45 && others.some(q => q !== o && !q.br && !o.br && q.c - o.c > 6 && q.c - o.c < 45 && Math.abs(q.d - o.d) < 1.2), DRAG = .00113, drive_ = (v, boost) => Math.min(10.8 + .0024 * v * v, 938 * (boost ? 1.4 : 1) / Math.max(v, 8)), brake_ = v => Math.min(16 + .0044 * v * v, 50), grip_ = v => Math.min(19 + .0037 * v * v, 48);
+let steer = 0, toastT = 0; const toast = (a, b = '', t = 1.4) => { const m = $('#msg'); m.textContent = a; const s = document.createElement('small'); s.textContent = b; m.append(s); m.classList.add('on'); toastT = t; };
+function drive(dt) {
+  const go = G.mode === 'race', bot = G.mode === 'menu' || G.mode === 'done' || G.auto, inp = bot ? pilot() : (key.right ? 1 : 0) - (key.left ? 1 : 0);
+  const lim = bot ? (X ? X.limit() : G.br ? G.br.speed(G.u + G.v * .12) * .96 : course.next(G.s)?.speed(G.s - course.next(G.s).s0) ?? 200) : 0, brake = bot ? G.v > lim + .5 : key.brake, gas = bot ? !brake : go && !key.brake && (key.gas || coarse && autogas), k = course.curve(G), sl = course.slope(G);
+  G.boost = go && (key.boost || G.auto && G.ers > .5) && G.ers > 0 && G.v > 15 && !brake; if (G.boost) G.ers = Math.max(0, G.ers - dt / 7); else if (go) G.ers = Math.min(1, G.ers + dt / 90 + (brake ? dt / 14 : 0));
+  const v = G.v, cap = G.mode === 'menu' ? 62 : G.mode === 'done' ? 40 : 200, load = Math.min(1, Math.abs(G.ay) / grip_(v));
+  let ax = -DRAG * v * v * (!X && go && drafts(G, rivals.filter(r => r.on)) ? DRAFT : 1) - 9.8 * sl - Math.abs(G.ay) * .05; if (brake) ax -= brake_(v) * Math.sqrt(1 - .6 * load * load); else if (gas && v < cap) ax += drive_(v, G.boost); else ax -= v > 1 ? 3 : 0;
+  G.v = clamp(v + ax * dt, 0, X ? 200 : TOP); G.ax += ((G.v > 0 ? ax : 0) - G.ax) * (1 - Math.exp(-dt * 8));
+  const thumb = touched && !bot, fast = thumb && !G.br ? smooth(12, 35, v) : 0, drift = DRIFT * (1 - .4 * fast);
+  if (thumb) steer += clamp(inp - steer, -(inp ? 3.2 : 14) * dt, (inp ? 3.2 : 14) * dt); else steer += (inp - steer) * (1 - Math.exp(-dt * (inp ? 7 : 11)));
+  const full = Math.min(v * AUTH, 15 - v * .04), into = thumb && steer * k > 0 ? Math.abs(steer) * fast : 0, vt = steer * lerp(full, Math.min(full, 4.6), fast) - k * v * v * drift * (1 - into), room = grip_(v) * (brake ? .65 : 1), gain = thumb && !inp ? 14 : 7, ay = G.br ? clamp((vt - G.vd) * gain, -room - k * v * v, room - k * v * v) : clamp((vt - G.vd) * gain, -room, room);
+  G.ay += (ay + k * v * v - G.ay) * (1 - Math.exp(-dt * 8)); G.vd += ay * dt; G.d += G.vd * dt; const was = G.br; course.move(G, Math.sqrt(Math.max(0, G.v * G.v - G.vd * G.vd)) * dt); if (go && was !== G.br) toast(G.br ? G.br.kind ? '出口匝道' : `${G.br.name}休息站` : was.kind ? '併入主線' : '回到主線', G.br ? G.br.kind ? '終點在匝道上，注意煞車牌' : '跟著箭頭跑，注意煞車牌' : `目前第 ${rank()} 名`, 1.8);
+  if (G.br && Math.abs(G.d - G.br.d0) > 4.9) { G.v *= Math.exp(-dt * .35); G.shake = Math.max(G.shake, .1); } X?.slide(dt); const [lo, hi] = course.bounds(G); G.rail = Math.max(0, (G.rail || 0) - dt); if (G.d < lo || G.d > hi) { const imp = Math.abs(G.vd), fresh = !G.rail; G.rail = .35; G.d = clamp(G.d, lo, hi); G.vd *= -.25; G.v = Math.max(0, G.v - (4 + .12 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 6) * 1.2) * dt); G.shake = Math.max(G.shake, .12); if (fresh && imp > 1.2) { G.v *= 1 - Math.min(.35, imp * .022); G.shake = Math.max(G.shake, .35); burst('hit', .35, .25); } }
+  if (G.mode === 'done') G.over += dt; if (go) { G.t += dt; if (G.c >= G.end) finish(); else if (G.full) { const i = STAGES.findIndex(q => G.s < q[1]); if (i > G.stage) { G.stage = i; store.set(FULL, { s: STAGES[i][0], t: G.t, n: G.names }); toast(STAGES[i][2], `第 ${i + 1} 段，已存檔 ${fmt(G.t)}`, 2.5); } } }
+}
+const SP = 90, sg = new THREE.BufferGeometry(), sa = new Float32Array(SP * 6), sparks = Array.from({ length: SP }, () => ({ l: 0 })); sg.setAttribute('position', new THREE.BufferAttribute(sa, 3)); const sm = new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: new THREE.Color(6, 2.6, .7), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); sm.frustumCulled = false; scene.add(sm); let si = 0;
+const emit = (s, d, v, n) => { while (n-- > 0) Object.assign(sparks[si = (si + 1) % SP], { l: .25 + Math.random() * .4, s: s - 2.3, d: d + (Math.random() - .5) * .9, h: .06, v: v * (.55 + Math.random() * .3), x: (Math.random() - .5) * 5, y: 1 + Math.random() * 3.4 }); };
+const sparkle = dt => { const f = dt * 60; if (G.mode === 'race') { if (!G.br && G.v > 80 && Math.random() < (G.boost ? .5 : .08) * f) emit(G.s, G.d, G.v, 3); for (const r of rivals) if (r.on && !r.br && r.v > 82 && r.s > G.s && r.s - G.s < 90 && Math.random() < .16 * f) emit(r.s, r.d, r.v, 4); }
+  sparks.forEach((p, i) => { p.l -= dt; if (p.l <= 0) { sa.fill(0, i * 6, i * 6 + 6); return; } p.s += p.v * dt; p.d += p.x * dt; p.y -= 9.8 * dt; p.h = Math.max(.03, p.h + p.y * dt); if (p.h <= .03) p.y = Math.abs(p.y) * .4; for (const [o, b] of [[0, 0], [3, .5]]) { T.pos(p.s - b, p.d, P); sa[i * 6 + o] = P.x - O.x; sa[i * 6 + o + 1] = P.y - O.y + p.h; sa[i * 6 + o + 2] = P.z - O.z; } }); sg.attributes.position.needsUpdate = true; };
+const GEARS = [0, 26, 38, 50, 62, 73, 84, 95, 120]; let gear = 1, wheel = 0, cd = 0;
+const helmetHide = h => { racer.helmet.visible = !h; }, TQ = new THREE.Quaternion(), TE = new THREE.Euler();
+function view(dt, time) { viewCar(dt, time); cam.updateMatrixWorld(); if (G.mode !== 'menu') table.tags(G, cam, innerWidth, innerHeight); }
+G.O = O;
+function viewCar(dt, time) {
+  course.pose(G, 0, G.d, O); const R = racer.root, yaw = Math.atan2(G.vd, Math.max(G.v, 12)) * 1.25, sl = Math.atan(course.slope(G)), bend = course.curve(G); R.position.set(0, .02, 0); R.rotation.set(sl, -O.h - yaw, 0, 'YXZ');
+  wheel += G.v * dt / .36; racer.wheels.forEach(w => { w.m.rotation.x = -wheel; if (w.front) w.piv.rotation.y = -steer * .16 - bend * 3.4; }); racer.flame.visible = !!G.boost; racer.flame.scale.set(1, 1, .45 + Math.random() * .5); racer.rain.visible = G.boost ? (time * 8 % 1) > .5 : sky.night > .25 || !!key.brake;
+  racer.animate({ dt, v: G.v, ax: G.ax, ay: G.ay, steer, brake: G.mode === 'race' && G.ax < -8, boost: !!G.boost, sky, behind: rivals.filter(r => r.on && r.car.root.visible && G.c - r.c > 3 && G.c - r.c < 70).sort((a, b) => b.c - a.c).slice(0, 2).map(r => [r.d - G.d, G.c - r.c, r.car.color]) });
+  G.lift = G.mode === 'count' ? 1 : Math.max(0, (G.lift || 0) - dt * .8); const f = clamp(G.v / 100, 0, 1.1), menu = G.mode === 'menu'; let back = 5.4 + clamp(G.ax * .035, -1.1, .5), up = 1.38, look = 10, side = G.d + .07 * (course.mid(G) - G.d), tilt = .75, on = 0;
+  if (menu) { const a = time * .13; back = Math.cos(a) * 5.2 - 1; side = G.d + Math.sin(a) * 4.2; up = 1.7 + Math.sin(a * .7) * .45; const wide = innerHeight > innerWidth ? 1.9 : 1.3; back *= wide; side += Math.sin(a) * (wide - 1) * 4; side = clamp(side, course.bounds(G)[0] + .6, course.bounds(G)[1] + .4); up += Math.sqrt(Math.max(0, (4.4 * wide) ** 2 - back * back - (side - G.d) ** 2)) * .55; } else if (G.cam === 0) on = [.5, 1.2, -.315 + .17 * smooth(0, 1, G.lift)]; else if (G.cam === 2) on = [.13, .8, -.045]; else if (G.cam === 3) { back = 9.5; up = 3.4; tilt = .7; }
+  racer.root.visible = true; if (X) G.seaUp = lerp(G.seaUp || 0, X.seaOpen(world), dt ? 1 - Math.exp(-dt * 1.5) : 1); if (!menu && !on) up += .4 * (G.seaUp || 0); const p = course.pose(G, -Math.min(back, G.s - 1), side, {}); cam.position.set(p.x - O.x, p.y - O.y + up, p.z - O.z); G.shake *= Math.exp(-dt * 4); const q = G.shake * .35 + f ** 4 * .012 + (G.boost ? .012 : 0); cam.position.x += (Math.random() - .5) * q; cam.position.y += (Math.random() - .5) * q;
+  helmetHide(G.cam === 2 && !menu);
+  if (on) { const y = O.h + yaw * .8, bump = Math.sin(time * 71) * Math.sin(time * 43) * f * f * .006; cam.position.set(-Math.sin(y) * on[0] + (Math.random() - .5) * q * .3, on[1] + bump + (Math.random() - .5) * q * .3, Math.cos(y) * on[0]); cam.rotation.set(sl + on[2] + bump * .5 + G.ax * .0007, -y - clamp(bend * 14, -.32, .32), -G.ay * .0011, 'YXZ');
+    if (G.cam === 0) { const buzz = (Math.sin(time * 233) + Math.sin(time * 317 + 1.7)) * .5 * f * f; R.updateMatrixWorld(); cam.position.set(0, on[1] + buzz * .0022 + bump * .3, on[0]).applyMatrix4(racer.body.matrixWorld); racer.body.getWorldQuaternion(cam.quaternion).multiply(TQ.setFromEuler(TE.set(on[2] + buzz * .0011, -clamp(bend * 6, -.11, .11), -clamp(G.ay * .0007, -.025, .025) + buzz * .0007, 'YXZ'))); } }
+  else if (menu) cam.lookAt(0, innerHeight > innerWidth ? .1 : -.25, 0); else { const l = X ? X.aim(side) : course.pose(G, look, side, {}); cam.lookAt(l.x - O.x, l.y - O.y + tilt + .3 * (G.seaUp || 0), l.z - O.z); cam.rotateZ(-steer * .012); }
+  const tall = innerHeight > innerWidth ? 12 : 0; cam.fov = lerp(cam.fov, menu ? 48 : (G.cam === 0 && on ? 52 + tall + f * 6 : on ? 64 + tall + f * 9 : 56 + f * 9) + (G.boost ? 8 : 0), 1 - Math.exp(-dt * (G.boost ? 9 : 4)));
+  const rush = !!G.boost && G.mode === 'race'; $('#rush').classList.toggle('on', rush); $('#rush').classList.toggle('lite', lite()); if (rush && !wasBoost) burst('pass', .55, .6); wasBoost = rush; cam.updateProjectionMatrix(); sky.dome.position.copy(cam.position); sky.mt.position.set(cam.position.x, 0, cam.position.z);
+  while (G.v > GEARS[gear] && gear < 8) gear++; while (gear > 1 && G.v < GEARS[gear - 1] * .93) gear--; G.rpm = clamp(.42 + .58 * (G.v - GEARS[gear - 1] * .75) / (GEARS[gear] - GEARS[gear - 1] * .75), .2, 1);
+  racer.dash(gear, Math.round(G.v * 3.6), G.rpm);
+  if (snd) { const t = ac.currentTime, h = (70 + G.rpm * 330) * (G.boost ? 1.07 : 1), on = G.mode === 'race' || G.mode === 'count'; for (const { o, m } of snd.osc) o.frequency.setTargetAtTime(h * m, t, .03); snd.lp.frequency.setTargetAtTime(500 + G.rpm * 3400 + (G.boost ? 1500 : 0), t, .05); snd.eg.gain.setTargetAtTime(on ? .42 + .12 * G.rpm : 0, t, .08); snd.wind.g.gain.setTargetAtTime(on ? f * f * (G.boost ? .5 : .22) : 0, t, .1); snd.sea?.g.gain.setTargetAtTime(on && T.coast(G.s).dist < 250 && !T.inTunnel(G.s) ? .07 + .05 * Math.sin(t * .7) * Math.sin(t * .23) : 0, t, .8); }
+}
+// HUD
+const el = { t: $('#time b'), ts: $('#time span'), nx: $('#next span'), nk: $('#next i'), sp: $('#speed b'), ge: $('#gear'), rp: $('#rpm u'), er: $('#ers u') };
+{ const pts = []; for (let i = 0; i < T.n; i += 60) pts.push([T.x[i], T.z[i]]); G.path = pts; }
+let hudT = 0, lastAt = -1, passAt = -9; function hud(dt) {
+  if (toastT > 0 && (toastT -= dt) <= 0) $('#msg').classList.remove('on'); if ((hudT -= dt) > 0) return; hudT = .06;
+  $('#sound').hidden = !(vol && (G.mode === 'race' || G.mode === 'count') && performance.now() - G.began > 1000 && ac?.state !== 'running'); table.board(); table.radar(G); el.t.textContent = fmt(G.t); { const ph = isPhone(), o = ph && rivalsOn ? table.order() : null, i = o ? o.findIndex(q => q.me) : 0, q = o?.[i ? i - 1 : 1]; $('#rank').textContent = !rivalsOn ? '' : ph ? `${i + 1}/${o.length}` : `第 ${rank()} 名`; if (rivalsOn && G.mode === 'race' && G.t > 6) { const list = o ?? table.order(), at = list.findIndex(r => r.me); if (lastAt >= 0 && at !== lastAt && toastT <= 0 && G.t - passAt > 4) { const other = at < lastAt ? list[at + 1] : list[at - 1]; if (other) passAt = G.t, toast('', at < lastAt ? `超過 ${other.name}` : `${other.name} 超過你`, 1.3); } lastAt = at; } else lastAt = -1; $('#gap').textContent = q ? `${i ? '前車' : '領先'} ${dist(q.get().c - G.c)}` : ''; } el.ts.textContent = T.label?.(G.s) ?? `國道 1 南下 ${T.realKm(G.s).toFixed(1)}K`; el.sp.textContent = Math.round(G.v * 3.6); el.ge.textContent = gear + ' 檔'; el.rp.style.transform = `scaleX(${G.rpm})`; el.rp.style.background = G.rpm > .93 ? '#e4312b' : ''; el.er.style.transform = `scaleX(${G.ers})`;
+  const area = course.next(G.s), rest = G.br && !G.br.kind, near = !G.br?.kind && area && area.s0 - G.s < 3000, out = G.br?.kind === 'off' || near && area.kind, side = near || rest || G.br?.kind; $('#next').classList.toggle('blue', !!(rest || near && !area.kind)); if (side) { const m = Math.max(0, out ? G.end - G.c : G.br ? G.br.L - G.u : area.s0 - G.s); el.nx.textContent = out ? `${STAGES[G.stage === 12 || G.full ? 12 : G.stage][3]}出口　終點` : G.br?.kind ? '入口匝道　併入主線' : G.br ? `${G.br.name}休息站　出口` : `${area.name}休息站賽道`; el.nk.textContent = m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m'; }
+  const n = T.ic.find(q => q[0] > G.s + 20); if (!side) { el.nx.textContent = n ? n[1] : T.endName ?? '高雄端'; el.nk.textContent = ((n ? n[0] : T.length) - G.s) / 1000 >= 1 ? (((n ? n[0] : T.length) - G.s) / 1000).toFixed(1) + ' km' : Math.round(((n ? n[0] : T.length) - G.s) / 10) * 10 + ' m'; }
+  $('#next').classList.toggle('far', !(G.br || (side ? (out ? G.end - G.c : area.s0 - G.s) : (n ? n[0] : T.length) - G.s) < 1000));
+}
+const mid = (h, p, b1, f1, b2, f2) => { $('#final').replaceChildren(); $('#mid h2').textContent = h; $('#mid p').textContent = p; $('#b1').textContent = b1; $('#b1').onclick = f1; $('#b2').textContent = b2 || ''; $('#b2').hidden = !b2; $('#b2').onclick = f2; $('#mid').hidden = false; $('#b1').focus(); };
+$('#b3').onclick = () => menu();
+const peek = k => () => { const c = document.body.classList; if (!isPhone()) return; c.toggle(k); c.remove(k === 'board' ? 'bigmap' : 'board'); hudT = 0; if (G.mode === 'pause') table.radar(G); }; $('#radar').onclick = peek('bigmap'); $('#rank').onclick = peek('board');
+function begin(stage, full = false, res) {
+  audio(); release(); if (X) STAGES.length && (stage = Math.min(stage, STAGES.length - 1)); Object.assign(G, { stage, full, start: res ? res.s : STAGES[stage][0], t: res ? res.t : 0, v: 0, vd: 0, ax: 0, ay: 0, d: LANE * 1.5, ers: .6, shake: 0, near: 0, hits: 0, ft: 0, over: 0, rail: 0, held: 0, boost: false, mode: 'count', stun: 0 }); if (fresh) fresh = false, names(res?.n); G.began = performance.now(); document.activeElement?.blur(); document.body.classList.remove('board', 'bigmap'); toastT = 0; hudT = 0; lastAt = -1; passAt = -9; before.o = null; sparks.forEach(p => p.l = 0); rivals.forEach(r => Object.assign(r, { pv: 0, ax: 0, spin: 0 })); meter.start(); gov.rest(2); if (X) course.race(), X.start(stage), G.end = STAGES[full ? STAGES.length - 1 : stage][1]; else { course.race(ramps.on[stage], ramps.off[full ? 12 : stage]); T.closed = full ? ramps.off.slice(0, 12).map(r => r.s0) : null; Object.assign(G, { end: course.goal, br: ramps.on[stage], u: START_U, d: ramps.on[stage].d0 + GRID_E }); course.sync(G); } steer = 0; gear = 1; cam.fov = 58; G.c0 = full ? course.of(STAGES[0][0]) : X ? course.of(STAGES[stage][0]) : G.c; lampLights(!X && (full || STAGES[stage][1] > T.length * .9));
+  X ? X.reset() : reset(); grid(); world.reset(); course.pose(G, 0, G.d, O); const later = X && !G.manual; if (!later) world.update(G.s, O, true); $('#menu').hidden = $('#mid').hidden = true; $('#hud').hidden = false; $('#touch').classList.add('go'); cd = 4.6; $('#msg').classList.remove('on'); $('#lights small').textContent = `${STAGES[stage][2]} → ${STAGES[stage][3]}`; document.activeElement?.blur();
+  G.seaUp = 0; G.warm = 0; if (later) warmUp();
+}
+let warmJob = 0;
+async function warmUp() {
+  const job = G.warm = ++warmJob, paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r))), dead = () => job !== G.warm || G.mode === 'menu';
+  lights(); await paint();
+  while (!dead()) { world.update(G.s, O, false); if (world.built(G.s)) break; await paint(); }
+  if (dead()) return; view(0, clock); const seen = new Set();
+  scene.traverse(o => { for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap, m.normalMap, m.alphaMap]) if (t?.image && !t.isRenderTargetTexture) seen.add(t); });
+  let t0 = performance.now(); for (const t of seen) { renderer.initTexture(t); if (performance.now() - t0 > 12) { await paint(); t0 = performance.now(); } }
+  await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 3000))]);
+  if (job === G.warm) G.warm = 0;
+}
+const lampLights = on => sky.pool.forEach(l => l.visible = on);
+G.begin = begin; const pause = () => { if (G.mode !== 'race' && G.mode !== 'count') return; release(); G.was = G.mode; G.mode = 'pause'; if (snd) { snd.eg.gain.value = 0; ac.suspend(); } mid('暫停', `${STAGES[G.stage][2]} → ${STAGES[G.stage][3]}\n${fmt(G.t)}`, '繼續', resume, '重新開始', () => begin(G.full ? 0 : G.stage, G.full)); };
+const resume = () => { if (G.mode !== 'pause') return; release(); $('#mid').hidden = true; G.mode = G.was; gov.rest(); ac?.resume(); };
+$('#pause').onclick = () => { pause(); };
+const inside_ = (a, b) => course.areas.filter(q => q.s0 > a && q.s1 < b), key_ = k => (T.key ?? '') + (rivalsOn ? 'race.ic.' : 'best.ic.') + k + (k === 7 || k === 8 ? '.hw' : '') + (inside_(...(k === 'full' ? [0, T.length] : STAGES[k])).length ? '.rest' : '');
+function finish() {
+  meter.finish(); release(); G.mode = 'done'; G.ft = G.t; const end = G.end, place = rivalsOn ? `第 ${rank()} 名，共 6 台\n` : '', behind = new Map(); { let v = 0; if (rivalsOn) for (const q of table.order()) if (!q.me && !q.get().ft) behind.set(q, v = Math.max(v, (end - q.get().c) / (X ? clamp(q.get().v, 25, 80) : clamp(q.get().v, 60, 95)))); }
+  const final = rivalsOn ? table.order().map((q, i) => ({ i: i + 1, name: q.name, color: q.color, me: q.me, t: q.me ? fmt(G.t) : q.get().ft ? fmt(q.get().ft) : '+' + behind.get(q).toFixed(1) + ' 秒' })) : [], id = key_(G.full ? 'full' : G.stage), old = store.get(id, null), rec = old == null || G.t < old; if (rec) store.set(id, G.t); if (G.full) store.set(FULL, null); $('#touch').classList.remove('go');
+  const nx = !G.full && STAGES[G.stage + 1]; mid(rec ? '新紀錄' : '完賽', `${place}${fmt(G.t)}${old != null ? `\n${rec ? '原紀錄' : '最佳'} ${fmt(old)}` : ''}\n近距離超車 ${G.near} 次，碰撞 ${G.hits} 次`, nx ? `下一段：${nx[2]} → ${nx[3]}` : '再跑一次', () => nx ? begin(G.stage + 1) : begin(G.full ? 0 : G.stage, G.full), nx ? '再跑一次' : '', () => begin(G.stage)); $('#final').replaceChildren(...final.map(q => { const l = document.createElement('li'); l.className = q.me ? 'me' : ''; for (const [t, v] of [['b', q.i], ['i', ''], ['span', q.name], ['em', q.t]]) { const e = document.createElement(t); e.textContent = v; if (t === 'i') e.style.background = q.color; l.append(e); } return l; })); G.final = final;
+}
+function menu() {
+  showRivals(); showRest(); if (G.br) { G.s = G.br.s1 + 50; G.br = null; } if (course.ramps.length) { course.race(); T.closed = null; world.reset(); } if (course.shut(G.s)) G.s = course.shut(G.s).s1 + 160;
+  release(); fresh = true; toastT = 0; $('#msg').classList.remove('on'); G.mode = 'menu'; G.boost = false; ac?.resume(); lampLights(!X && G.s > T.length * .9); if (G.s > T.length - 9000 || G.s < 700) { G.s = 700; } G.v = Math.max(G.v, 50); G.d = LANE * 1.5; course.sync(G); X ? X.reset() : reset(); $('#hud').hidden = $('#mid').hidden = true; $('#menu').hidden = false; $('#touch').classList.remove('go'); const list = $('#list'), sv = store.get(FULL, null); list.replaceChildren();
+  const card = (a, b, c, f, cls = '') => { const q = document.createElement('button'); q.className = 'sign ' + cls; for (const [t, x] of [['strong', a], ['em', b], ['span', c]]) { const e = document.createElement(t); e.textContent = x; q.append(e); } q.onclick = f; list.append(q); }, best = k => { const v = store.get(key_(k), null); return v == null ? '' : '，最佳 ' + fmt(v); };
+  if (sv && STAGES.some(q => q[0] === sv.s)) card('繼續全程', `從${STAGES.find(q => q[0] === sv.s)?.[2] ?? '存檔點'}出發`, fmt(sv.t), () => begin(Math.max(0, STAGES.findIndex(q => q[0] === sv.s)), true, sv), 'full');
+  card(T.fullName ?? '全程 三重 → 高雄', '一次跑完，每段自動存檔', `${T.fullKm ?? '348 km'}${best('full')}`, () => begin(0, true), 'full'); STAGES.forEach((q, i) => card(`${q[2]} → ${q[3]}`, q[4] + inside_(q[0], q[1]).map(a => `，含${a.name}休息站賽道`).join(''), `${((q[1] - q[0]) / 1000).toFixed(1)} km${best(i)}`, () => begin(i)));
+}
+$('#sub').textContent = T.sub ?? '三重到高雄 348 公里，照真實路線跑'; if (E) document.title = $('#menu h1').textContent = T.title, $('#pit').hidden = true; $(`#routes [data-r="${E ? 'east' : ''}"]`)?.classList.add('on'); G.s = 9800; menu(); T.pos(G.s, G.d, O); world.update(G.s, O, true);
+let last = performance.now(), clock = 0, lost = false; const fps = PARAMS.has('fps'), meter = G.meter = new Meter($('#fps')); $('#fps').hidden = !fps; G.gov = gov;
+$('#c').addEventListener('webglcontextlost', e => { e.preventDefault(); away(); lost = true; mid('畫面中斷', '瀏覽器收回了繪圖資源\n重新載入後即可繼續，紀錄會保留', '重新載入', () => location.reload()); $('#b3').hidden = true; });
+const lights = () => { const n = G.mode === 'count' ? Math.min(5, Math.floor((4.6 - cd) / .8) + 1) : 0, box = $('#lights'); box.hidden = G.mode !== 'count'; $('#next').hidden = G.mode === 'count'; [...box.querySelectorAll('i')].forEach((e, i) => e.classList.toggle('on', i < n)); G.br?.lights?.forEach((m, i) => m.color.copy(i < n ? LAMP_ON : LAMP_OFF)); if (X) world.lamps(n); };
+G.step = dt => { clock += dt;
+  if (G.mode !== 'pause') { if (G.mode === 'count') { cd -= dt; if (cd <= 0) { G.mode = 'race'; toast('出發', '', .8); } } else drive(dt); lights();
+    G.s = Math.min(G.s, T.length - 60); if (G.mode === 'menu' && G.s > T.length - 3000) { G.s = 5200; G.br = null; } course.sync(G); course.pose(G, 0, G.d, O); if (X) X.traffic(dt, O), X.race(dt, rivalsOn, O, sky); else traffic(dt), race(dt); sparkle(dt); } view(dt, clock); world.update(G.s, O); sky.update(T.day?.(G.s) ?? lerp(.07, 1, G.s / T.length), clock, T.at(T.gy, G.s) - O.y); sky.pool.forEach((l, i) => { const s = Math.floor((G.s - 20) / 40) * 40 + 20 + i * 40, p = T.pos(Math.min(s, T.length - 1), T.width(s) + .8, {}); l.position.set(p.x - O.x, p.y - O.y + 9, p.z - O.z); l.intensity = sky.night * 300 * (T.lit(s) ? 1 : 0); }); hud(dt); };
+const frame = now => { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); if (!G.manual && !G.warm && !lost) { G.step(dt); draw(); } const live = G.mode !== 'pause' && !G.warm && !G.manual && !document.hidden; if (live) gov.frame(raw); else gov.rest(); if (fps) meter.frame(raw, live && (G.mode === 'race' || G.mode === 'count'), ratio); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+G.render = draw; G.info = renderer.info; G.loaded = loaded; G.cam3 = cam; G.world = world; G.stages = STAGES; G.ready = true;

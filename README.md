@@ -1,8 +1,9 @@
-# Isaac Note 學生自習室
+# Isaac Note
 
-正式站：https://www.isaacnote.com/study/
+- https://www.isaacnote.com/ ：F1 台灣公路大賽（`game/`）
+- https://www.isaacnote.com/study/ ：學生自習室，首頁不顯示連結
 
-GitHub Pages 只發佈首頁、學生自習室及其資源。本儲存庫保留原有網站來源以便查考，舊文章、儀表板、資料檔與 feeds 不會發佈到正式站。
+其他舊文章、儀表板與報告不會發佈。
 
 本機驗證：
 

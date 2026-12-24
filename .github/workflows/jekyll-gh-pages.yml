@@ -1,4 +1,4 @@
-name: Deploy student resources to GitHub Pages
+name: Deploy site to GitHub Pages
 
 on:
   push:
@@ -26,14 +26,17 @@ jobs:
           node tests/study/check-extra.cjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
-      - name: Stage only public student resources
+      - name: Stage the game and student resources
         run: |
           set -euo pipefail
           mkdir -p _site/study/fraction-division
-          cp CNAME index.html 404.html robots.txt sitemap.xml _site/
+          cp -R game/. _site/
+          cp CNAME 404.html robots.txt sitemap.xml _site/
           cp study/index.html study/app.js study/questions.js study/extra.js _site/study/
           cp study/fraction-division/index.html _site/study/fraction-division/
-          test "$(find _site -type f | wc -l)" -eq 10
+          test -f _site/index.html && test -f _site/js/main.js && test -f _site/east/east.bin
+          test "$(find _site/study -type f | wc -l)" -eq 5
+          test "$(find _site -type f | wc -l)" -eq "$(( $(find game -type f | wc -l) + 9 ))"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
