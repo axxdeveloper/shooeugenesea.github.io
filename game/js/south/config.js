@@ -6,7 +6,7 @@ export const BLURB = ['芒果之鄉出發，丘陵果園', '楠梓仙溪山路�
 export const REGIONS = [[0, 'c-mango', '玉井丘陵'], [5, 'c-badland', '南化惡地'], [12.3, 'c-bamboo', '楠梓仙溪'], [21.2, 'c-jiaxian', '甲仙'], [22.8, 'c-ridge', '甲仙-荖濃'], [36, 'c-laonong', '荖濃溪'], [53, 'c-taoyuan', '桃源-梅山'], [68, 'c-meishan', '梅山口-禮觀'], [86, 'c-conifer', '中之關-天池'], [100, 'c-yakou', '埡口'], [110.6, 'c-shade', '向陽'], [116, 'c-pine', '向陽-摩天'], [129, 'c-wulu', '利稻-霧鹿'], [143, 'c-xinwu', '新武呂溪'], [161, 'c-rift', '池上縱谷']];
 export const DAY = [[0, .08], [60, .18], [104, .26], [140, .42], [167.4, .6]];
 export const FOG = [[0, 400, 30000], [60, 300, 24000], [88, 140, 13000], [101, 70, 9500], [109, 90, 11000], [122, 200, 19000], [145, 300, 26000], [168, 400, 30000]];
-export const ZONES = [[120, 1500, 'hualien'], [1500, 9400, 'farm'], [9400, 9900, 'low'], [9900, 21600, 'farm'], [21620, 23000, 'pinglin'], [35900, 36500, 'village'], [41700, 42280, 'chenggong'], [52850, 53300, 'village'], [132000, 132200, 'low'], [161900, 166200, 'farm'], [166200, 166700, 'low'], [167000, 167200, 'hualien']];
+export const ZONES = [[120, 1500, 'hualien'], [1500, 9400, 'farm'], [9400, 9900, 'low'], [9900, 21600, 'farm'], [21620, 23000, 'pinglin'], [35900, 36500, 'village'], [41700, 42280, 's-town'], [52850, 53300, 'village'], [132000, 132200, 'low'], [161900, 166200, 'farm'], [166200, 166700, 'low'], [167000, 167200, 's-town']];
 export const NAMES = ['玉井', '南化', '甲仙', '寶來', '荖濃', '桃源', '勤和', '梅山口', '禮觀', '中之關', '天池', '埡口', '向陽', '摩天', '利稻', '霧鹿', '天龍吊橋', '新武', '初來', '池上', '大關山隧道', '埡口 2722m', '甲仙大橋', '梅山遊客中心', '向陽森林遊樂區', '池上飯包文化故事館', '長青祠', '天龍飯店', '拉法阿勒吊橋', '白雲寺', '池上車站', '南橫公路', '勤和橋', '埡口山莊'];
 export const SHIELDS = ['20', '27', '9'];
 export const CLOSED = [];
@@ -38,10 +38,11 @@ export const rail = (world, s, side) => {
   if (s > 68000 && s < 101000 && out) return 'marble';
   if (s > 104900 && s < 110500) return out ? 'rail' : null;
   if (s > 128000 && s < 130500 && out) return 'open';
-  if (s > 154600 && s < 155000) return 'rail';
+  if (s > 154600 && s < 155000 && out) return 'rail';
   if (s > 161000 && s < 166200) return 'parapet';
   return null;
 };
+export const OWNWALL = true;
 export const PLAIN = s => s > 68400 && s < 103900;
 export const DENSE = { 'c-mango': .55, 'c-badland': .8, 'c-bamboo': 1, 'c-jiaxian': .6, 'c-ridge': 1, 'c-laonong': .75, 'c-taoyuan': .95, 'c-meishan': .85, 'c-conifer': .6, 'c-yakou': .35, 'c-shade': 1, 'c-pine': .7, 'c-wulu': .75, 'c-xinwu': .65, 'c-rift': .25 };
 export const OVER = { 'c-bamboo': .4, 'c-ridge': .45, 'c-taoyuan': .35, 'c-meishan': .3, 'c-conifer': .1, 'c-shade': .55, 'c-pine': .2, 'c-wulu': .15 };

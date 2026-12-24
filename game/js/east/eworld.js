@@ -89,7 +89,7 @@ export class EWorld {
       strip(s => { if (T.inTunnel(s) || T.onBridge(s) || T.gorge(s)) return null; const y = Y(s), low = Math.min(y - .7, ground(s, at(s, 1.75)) - .35), wall = y - low > 1.3, c = wall ? STONE : DIRT; return [[at(s, SHOULDER), y - .012, DIRT], [at(s, 1.4), y - .1, DIRT], [at(s, 1.42), y - .12, c], [at(s, wall ? 1.55 : 1.85), low, c]]; }, MATS.verge, { uv: (s, d, y) => [s / 4, y / 3] });
       const wall = [];
       for (let a = s0; a < s1 - .5; a += 10) {
-        const b = Math.min(s1, a + 10), m = (a + b) / 2; if (T.inTunnel(m) || T.inShed(m) || T.onBridge(m) || T.gorge(m) || this.seaWall?.(m, side)) continue;
+        const b = Math.min(s1, a + 10), m = (a + b) / 2; if (T.inTunnel(m) || T.inShed(m) || T.onBridge(m) || T.gorge(m) || C?.OWNWALL || this.seaWall?.(m, side)) continue;
         if (ground(m, at(m, 4.6)) - Y(m) > 1.3 && (this.townAt?.(m) ?? 'farm') === 'farm') wall.push([a, b]);
       }
       const runs = l => l.reduce((o, [a, b]) => { const p = o.at(-1); p && a - p[1] < .1 ? p[1] = b : o.push([a, b]); return o; }, []);
