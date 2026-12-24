@@ -387,7 +387,7 @@ function viewCar(dt, time) {
   { const eg = engine(G, dt, GEARS, G.gas); gear = eg.gear; G.rpm = eg.rpm; }
   racer.dash(G.rev ? 'R' : gear, Math.round((G.rev ? G.rv : G.v) * 3.6), G.rpm);
   if (snd && !(asleep && !nap)) { const t = ac.currentTime, on = G.mode === 'race' || G.mode === 'count', tun = T.inShed?.(G.s) || T.inTunnel?.(G.s), rock = !!T.gorge?.(G.s), hill = on ? clamp(course.slope(G), -.1, .1) : 0;
-    snd.eg.gain.setTargetAtTime(on ? G.mode === 'count' ? .55 : 1 + Math.max(0, hill) * 1.5 : 0, t, .08);
+    snd.eg.gain.setTargetAtTime(on ? G.mode === 'count' ? .55 : (1 + Math.max(0, hill) * 1.5) * (fx.duck > t ? .5 : 1) : 0, t, .08);
     snd.car.update({ on, rpm: clamp(G.rpm * (1 - hill * .7), 0, 1), gear, speed: G.rev ? G.rv : G.v, boost: !!G.boost, throttle: G.mode === 'count' ? .25 : G.throttle || 0, cover: !tun || G.br ? null : T.inShed?.(G.s) || rock ? 'gallery' : 'tunnel', gorge: rock, rivals: rivalsOn ? rivals.map((r, id) => ({ id, on: r.on, ahead: X ? r.s - G.s : r.c - G.c, side: r.d - G.d, closing: r.v - G.v, speed: r.v })).filter(r => r.on) : [] });
     snd.sea?.g.gain.setTargetAtTime(on && T.coast(G.s).dist < 250 && !T.inTunnel(G.s) ? .07 + .05 * Math.sin(t * .7) * Math.sin(t * .23) : 0, t, .8); }
 }
