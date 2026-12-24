@@ -46,12 +46,12 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   const plan = (r, near) => {
     const s = r.s, v = r.v, W = T.width(s), lo = .9, hi = W - .9, L = T.axis(s);
     let min = lo;
-    if (!T.oneway(s)) for (const o of near) if (o.dir < 0) { const e = o.s - s; if (e > -8 && e < (v + o.v) * 6) { min = Math.max(min, L + 1.15); break; } }
+    if (!T.oneway(s)) for (const o of near) if (o.dir < 0) { const e = o.s - s; if (e > -8 && e < (v + o.v) * (6 - 4 * (r.bold || 0))) { min = Math.max(min, L + 1.15); break; } }
     const ahead = s + clamp(v * .22, 3, 20), line = clamp(T.lineD(ahead), min, hi);
     let d = line, cap = 200, block = null, gap = 1e9;
     for (const o of near) {
       const e = o.s - s; if (o.dir < 0) { if (e > 0 && e < 160 && Math.abs(o.d - r.d) < wide(o) + .3) cap = Math.min(cap, Math.max(8, (e - long(o) - 8) * .5)); continue; }
-      if (e <= long(o) * .6 || e > 12 + Math.max(0, v - o.v) * 2.4 + v * .3) continue;
+      if (e <= long(o) * .6 || e > (12 + Math.max(0, v - o.v) * 2.4 + v * .3) * (1 + (r.bold || 0))) continue;
       if (Math.abs(o.d - line) > wide(o) + .25 && Math.abs(o.d - r.d) > wide(o) + .25) continue;
       if (e < gap) gap = e, block = o;
     }
@@ -60,8 +60,9 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       let straight = true; for (let e = 0; e <= 70; e += 10) if (Math.abs(T.curve(Math.min(T.length, s + e))) > 1 / 70) straight = false;
       const wideRoad = T.width(s) >= 11 && T.width(s + 40) >= 11;
       const opt = [o.d - w, o.d + w].filter(x => x >= Math.max(min, lo) - .01 && x <= hi + .01).sort((a, b) => Math.abs(a - r.d) - Math.abs(b - r.d));
-      if (opt.length && (straight || slow || wideRoad || r.push > .2 || Math.abs(r.d - o.d) > w - .5)) d = opt[0];
-      if (Math.abs(r.d - o.d) < w - .1) { const g = gap - long(o) - 2; cap = Math.min(cap, g > 0 ? Math.min(Math.sqrt(o.v * o.v + (.65 + .5 * (r.push || 0)) * brake((v + o.v) / 2) * g), o.v + g * 2 + (d === line ? 0 : 3)) : Math.max(o.v - 3, 4)); }
+      if (r.bold && opt.length > 1) { const room = x => Math.min(gap + 80, near.reduce((m, q) => q !== o && !(q.dir < 0) && Math.abs(q.d - x) < wide(q) && q.s - s > -long(q) ? Math.min(m, q.s - s) : m, 999)); opt.sort((a, b) => room(b) - room(a)); }
+      if (opt.length && (straight || slow || wideRoad || r.push > .2 || r.bold > .2 || Math.abs(r.d - o.d) > w - .5)) d = opt[0];
+      if (Math.abs(r.d - o.d) < w - .1) { const g = gap - long(o) - 2, was = cap; cap = Math.min(cap, g > 0 ? Math.min(Math.sqrt(o.v * o.v + (.65 + .5 * (r.push || 0) + (r.bold || 0)) * brake((v + o.v) / 2) * g), o.v + g * (2 + 2 * (r.bold || 0)) + (d === line ? 0 : 3)) : Math.max(o.v - 3, 4)); if (r.bold && Math.abs(d - o.d) >= w - .05 && g > 0) cap = Math.max(cap, Math.min(was, o.v + g / (Math.max(0, w - .1 - Math.abs(r.d - o.d)) / 5 + .1 / r.bold))); }
     }
     let side = 0;
     for (const o of near) {
@@ -70,9 +71,14 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       if (k > 0) d = Math.max(d, Math.min(hi, o.d + w)); else d = Math.min(d, Math.max(lo, o.d - w));
       side = 1;
     }
-    let turn = T.vline(s + v * .09 + 1); if (side || min > lo) turn = Math.min(turn, T.vline(s + v * .12 + 2) * .92);
+    let turn = T.vline(s + v * .09 + 1); if (side || min > lo && !r.bold) turn = Math.min(turn, T.vline(s + v * .12 + 2) * .92);
     const want = Math.abs(d - line) < .3 && !side;
     return { d: clamp(d, lo, hi), cap, turn, ff: want ? (T.lineD(s + v * .16 + 3) - T.lineD(s + 3)) / Math.max(v * .16 / Math.max(v, 1), .16) : 0 };
+  };
+  const corners = (r, p) => {
+    const tight = Math.min(1, p.turn / T.vline(r.s + r.v * .09 + 1)); let v = 200;
+    for (let x = 0; x <= r.v * r.v / (2 * r.late) + 10; x += 5) v = Math.min(v, Math.sqrt((T.vturn(Math.min(T.length - 1, r.s + x + r.v * .05)) * r.corner) ** 2 + 2 * r.late * x));
+    return v * tight;
   };
   const lateral = (r, p, max) => clamp((p.d - r.d) * 2.6, -max, max) + clamp(p.ff, -max, max) * .5;
   let pp = { turn: 200, cap: 200 };
@@ -94,22 +100,22 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       r.car.root.visible = false; if (!r.on || G.mode === 'menu') continue;
       if (G.mode === 'race' || G.mode === 'done') {
         r.age += dt;
-        const gp = r.c - G.c, near = r.push > .2 && gp < -70 ? obstacles(r).filter(o => !o.dir) : obstacles(r), p = plan(r, near), far = Math.max(r.aim, 60), ease = clamp((gp - far) / 2000, 0, .08);
-        let want = Math.min(200, p.turn * r.corner, p.cap);
-        if (ease > 0) want = Math.min(want, 94) * (1 - ease);
+        const gp = r.c - G.c, near = r.push > .2 && gp < -70 ? obstacles(r).filter(o => !o.dir) : obstacles(r), p = plan(r, near);
+        const turn = corners(r, p); let want = Math.min(200, turn, p.cap);
         const c = chase(G, r, rivals.indexOf(r), gp); r.push = c.push; const tow = [G, ...rivals].some(o => o !== r && o.on !== false && o.s - r.s > 6 && o.s - r.s < 45 && Math.abs(o.d - r.d) < 1.2) && r.v > 45;
-        if (c.push) want = Math.min(105, p.turn * r.corner * (1 + .5 * Math.min(c.push, .9)), p.cap), r.ers = Math.min(1, r.ers + c.push * dt / 6);
+        if (c.push) want = Math.min(105, turn * (1 + .02 * c.push), p.cap);
+        r.ers = Math.min(1, r.ers + (c.push / 6 + r.regen) * dt);
         if (c.ease) want = Math.min(want, Math.max(20, want * (1 - .3 * c.ease)));
         if (gp > 260 && G.v < 15) want = Math.min(want, Math.max(12, p.turn * .5));
         if (r.ft && r.s > T.length - 500) want = Math.min(want, Math.sqrt(Math.max(0, T.length - 40 - r.s) * 30));
         if (r.ft) want = Math.min(want, 45);
         if ((r.hold -= dt) > 0) want = 0;
         const braking = want < r.v - .5;
-        r.boost = !braking && !ease && !r.ft && r.hold <= 0 && r.ers > (r.boost ? 0 : .25) && r.v > 15 && want > r.v + (r.boost ? .5 : 4);
+        r.boost = !braking && !r.ft && r.hold <= 0 && r.ers > (r.boost ? 0 : .25) && r.v > 15 && want > r.v + (r.boost ? .5 : r.bold ? 1.5 : 4);
         r.ers = r.boost ? Math.max(0, r.ers - dt / 7) : Math.min(1, r.ers + dt / 90 + (braking ? dt / 14 : 0));
-        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * r.launch * (1 + .15 * c.push) - DRAG * (tow ? .88 : 1) * r.v * r.v - 14.7 * course.slope(r) - bend * .05;
+        const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * r.launch * (1 + .15 * c.push) - DRAG * (tow ? .88 : 1) * r.v * r.v - 14.7 * course.slope(r) - bend * .05 * (1 - (r.bold || 0));
         r.v = Math.max(0, r.v + Math.max(-brake(r.v) * dt, Math.min(want - r.v, acc * dt)));
-        const max = Math.min(6.4, .3 + r.v * .28), vt = r.hold > 0 ? 0 : lateral(r, p, max);
+        const max = Math.min(6.4 + 2 * (r.bold || 0), .3 + r.v * .28), vt = r.hold > 0 ? 0 : lateral(r, p, max);
         r.vd += clamp((vt - r.vd) * 8, -18, 18) * dt;
         let d = r.d + r.vd * dt, m = r.v * dt;
         for (const o of near) {

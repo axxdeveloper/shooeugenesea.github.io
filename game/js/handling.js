@@ -95,10 +95,9 @@ export function part(G, o, dt, lo, hi) {
 export const shove = (G, o, rel, dd, long, dt) => rel > 0 && rel < long - .3 && Math.abs(dd) < (o.W || 1.9) / 2 + .45 ? Math.min(long - .3 - rel, (G.v + 4) * dt) : 0;
 
 export function chase(G, r, i, gp) {
-  const level = G.level ?? 1;
-  r.phase ??= Math.random() * 6.28;
-  const want = [-60, 30, 45][level] + (i - 2) * 24 + 65 * Math.sin(G.t * 6.28 / (36 + 7 * i) + r.phase) + [0, 45, 80][level] * clamp((1600 - (G.end - G.c)) / 1000, 0, 1), err = want - gp, on = G.mode === 'race' && !r.ft ? clamp((G.t - 5) / 10, 0, 1) : 0;
-  return { push: on * clamp((err - 8) / 45, 0, 1) * [.6, 1.2, 1.4][level], ease: on * clamp((-err - 15) / 90, 0, 1) * [1, .85, .8][level] };
+  const level = G.level ?? 1, on = G.mode === 'race' && !r.ft ? clamp((G.t - 5) / 10, 0, 1) : 0;
+  const [slack, pull, far, lift] = [[500, .1, 150, .7], [300, .15, 900, .1], [200, .25, 1500, .08]][level];
+  return { push: on * clamp((-gp - slack) / 300, 0, 1) * pull, ease: on * clamp((gp - far) / 600, 0, 1) * lift };
 }
 
 export const makeEngine = () => ({ gear: 1, rpm: .42, hold: 0, blip: 0 });

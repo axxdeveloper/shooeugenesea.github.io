@@ -1,12 +1,14 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
 export const QUICK = { wuling: { s: 48720, len: 4000, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4200, title: '隙頂雲海茶園' }, west: { s: 125200, len: 7600, title: '火炎山下坡到后里' }, east: { s: 153600, len: 5200, title: '清水斷崖' }, nine: { s: 47000, len: 4600, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 5200, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
-export const skill = (r, level, east) => {
+const FORM = [1, .8, .5, .25, 0];
+export const skill = (r, level, east, i) => {
+  const f = FORM[i];
   if (east) {
-    const [corner, launch, ers] = [[.885, .9, 0], [.97, .975, .45], [1.015, 1, .8]][level];
-    Object.assign(r, { corner: corner + (r.corner - 1) * .3, launch: Math.min(1, launch + (r.launch - .965) * .3), ers, hold: r.hold + (level ? 0 : .35) });
+    const [corner, span, launch, ers, regen, bold, late] = [[.95, .06, .95, .3, .006, .4, 17], [1.035, .06, 1, 1, .04, .8, 27], [1.07, .015, 1, 1, .06, 1, 34]][level];
+    Object.assign(r, { corner: corner + span * f + (r.corner - 1) * .2, launch: Math.min(1, launch + .02 * f), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
   } else {
-    const [pow, corner, nerve, when, gain, hold] = [[.93, .93, .75, .8, 3, .6], [.982, .985, .95, .2, 1, .12], [.997, 1.006, 1.1, 0, -1, 0]][level];
-    Object.assign(r, { pow: pow + (r.pow - 1.008) * .3, corner: corner + (r.corner - 1.0075) * .5, nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold });
+    const [pow, span, corner, nerve, when, gain, hold, regen, tows] = [[.915, .03, .93, .75, .8, 3, .6, 0, .15], [.975, .028, .985, .95, .15, 1, .12, .002, .45], [1, .006, 1.006, 1.1, 0, -1, 0, .014, 1]][level];
+    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: corner + (r.corner - 1.0075) * .5, nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[88, 83, 78, 73, 68], [101, 97, 92, 86, 80], [105, 105, 103, 99, 94]][level][i] });
   }
 };
 export const WINDOW = 4;
