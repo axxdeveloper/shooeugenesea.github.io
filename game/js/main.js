@@ -4,6 +4,7 @@ import { listSights } from './landmarks.js';
 import { placeAt } from './place.js';
 import * as THREE from 'three';
 import { Tilt, SENS } from './tilt.js';
+import { Pad } from './pad.js';
 import { Track, LANE, STAGES, clamp, lerp, smooth } from './track.js';
 import { corner } from './corner.js';
 import { Closures } from './closures.js';
@@ -63,7 +64,7 @@ const GRID_E = 2.4, G = window.__game = { mode: 'menu', stage: 0, s: 3000, d: 5,
 const key = {}, KEYS = { ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'boost', ShiftLeft: 'boost' }; G.key = key; G.closures = closures;
 addEventListener('keydown', e => {
   if (e.target.id === 'nick') return;
-  if (KEYS[e.code]) touched = false;
+  if (KEYS[e.code]) touched = false, gamepad.drop();
   if (KEYS[e.code] && G.mode !== 'menu' && $('#mid').hidden) { key[KEYS[e.code]] = 1; e.preventDefault(); }
   if (e.repeat) return; if (e.code === 'KeyC') nextView(); if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode !== 'menu') G.mode === 'pause' ? resume() : G.mode !== 'done' && pause();
 });
@@ -87,12 +88,12 @@ addEventListener('resize', () => { const was = document.body.classList.contains(
 const awake = on => { if (on) navigator.wakeLock?.request('screen').then(l => wake_ = l, () => {}); else wake_?.release().catch(() => {}), wake_ = null; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (G.mode === 'race' || G.mode === 'count')) awake(true); });
 const startTilt = () => { awake(coarse); tiltSince = performance.now(); if (!coarse || steerBy !== 'tilt') return; tiltOff = false; askTilt(); if (landscape()) screen.orientation?.lock?.('landscape').catch(() => {}); else setTimeout(() => toast('橫著拿手機才能用傾斜', '', 2), 900); showSteer(); };
-const tiltStep = () => { if (!tilting()) return; if (!tilt.live) { if ((G.mode === 'race' || G.mode === 'count') && performance.now() - tiltSince > 1000) noTilt('收不到傾斜感應'); key.axis = 0; return; } touched = true; if (G.mode === 'count') tilt.level(.08); key.axis = tilt.value; $('#wheel i').style.transform = `translateX(${key.axis * 48}px)`; };
+const tiltStep = () => { if (!tilting() || gamepad.active) return; if (!tilt.live) { if ((G.mode === 'race' || G.mode === 'count') && performance.now() - tiltSince > 1000) noTilt('收不到傾斜感應'); key.axis = 0; return; } touched = true; if (G.mode === 'count') tilt.level(.08); key.axis = tilt.value; $('#wheel i').style.transform = `translateX(${key.axis * 48}px)`; };
 showSteer();
 const rest_ = () => { thumbAt = null; key.axis = 0; stick.classList.remove('on'); stick.style.left = 'calc(84px + var(--sl))'; stick.style.top = 'calc(100% - 46px - var(--sb))'; knob.style.transform = ''; }; rest_();
 const slide_ = x => { const R = 56; thumbAt.x = clamp(thumbAt.x, x - R, x + R); const dx = x - thumbAt.x, m = Math.max(0, Math.abs(dx) - 5) / (R - 5); key.axis = Math.sign(dx) * m ** 1.35; knob.style.transform = `translateX(${dx * .6}px)`; stick.style.left = thumbAt.x + 'px'; };
 const nearest = (x, y, left) => [...pad.children].filter(b => b.offsetWidth).map(b => { const r = b.getBoundingClientRect(); return { b, on: (r.left + r.width / 2 < innerWidth / 2) === left, far: Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) }; }).filter(q => q.on && q.far < 96).sort((a, b) => a.far - b.far)[0]?.b;
-pad.addEventListener('pointerdown', e => { e.preventDefault(); touched = true; const left = e.clientX < innerWidth / 2; if (left && steerBy !== 'keys' && !tilting() && document.body.classList.contains('phone')) { thumbAt = { id: e.pointerId, x: e.clientX }; stick.classList.add('on'); stick.style.top = e.clientY + 'px'; return slide_(e.clientX); } const b = e.target.closest('#touch div') ?? nearest(e.clientX, e.clientY, left); if (!b) return; pads.set(e.pointerId, b.dataset.k); held(); });
+pad.addEventListener('pointerdown', e => { e.preventDefault(); gamepad.drop(); touched = true; const left = e.clientX < innerWidth / 2; if (left && steerBy !== 'keys' && !tilting() && document.body.classList.contains('phone')) { thumbAt = { id: e.pointerId, x: e.clientX }; stick.classList.add('on'); stick.style.top = e.clientY + 'px'; return slide_(e.clientX); } const b = e.target.closest('#touch div') ?? nearest(e.clientX, e.clientY, left); if (!b) return; pads.set(e.pointerId, b.dataset.k); held(); });
 pad.addEventListener('pointermove', e => { if (thumbAt?.id === e.pointerId) return slide_(e.clientX); const k = pads.get(e.pointerId); if (k !== 'left' && k !== 'right') return; const a = arrow('left').getBoundingClientRect(), b = arrow('right').getBoundingClientRect(), next = e.clientX < (a.right + b.left) / 2 ? 'left' : 'right'; if (next !== k) pads.set(e.pointerId, next), held(); });
 for (const n of ['contextmenu', 'gesturestart', 'selectstart']) addEventListener(n, e => { if (!e.target.closest?.('input')) e.preventDefault(); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { if (thumbAt?.id === e.pointerId) rest_(); if (pads.delete(e.pointerId)) held(); }, true);
@@ -102,6 +103,7 @@ pad.addEventListener('contextmenu', e => e.preventDefault());
 const VOL = [0, .17, .32, .55], VOLN = ['關', '小', '中', '大']; let ac, snd, vol = clamp(store.get('vol', store.get('mute', false) ? 0 : 3) | 0, 0, 3);
 const wake = () => { if (ac && ac.state !== 'running' && G.mode !== 'pause' && !document.hidden) ac.resume()?.catch(() => {}); };
 for (const n of ['pointerdown', 'touchend', 'click', 'keydown', 'pageshow']) addEventListener(n, wake, true); document.addEventListener('visibilitychange', wake);
+const gamepad = G.pad = new Pad({ key, store, mode: () => G.mode, pause: () => pause(), resume: () => resume(), view: () => nextView(), drive: () => { touched = true; }, press: () => { audio(); wake(); }, car: () => G });
 const audio = () => {
   if (ac) return wake(); const AC = window.AudioContext ?? window.webkitAudioContext; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; ac = new AC(); } catch { return; }
   const out = ac.createGain(), comp = ac.createDynamicsCompressor(), top = ac.createWaveShaper(), lp = ac.createBiquadFilter(), eg = ac.createGain(), sh = ac.createWaveShaper(); lp.type = 'lowpass'; out.gain.value = VOL[vol];
@@ -251,11 +253,11 @@ function drive(dt) {
   const near = G.corner = corner(G, T, course), held = aid && !bot && go && G.v > near.lim - .5;
   if (held) G.boost = false;
   const v = G.v, cap = G.mode === 'menu' ? 62 : G.mode === 'done' ? 40 : 200, load = Math.min(1, Math.abs(G.ay) / grip_(v));
-  let ax = -DRAG * v * v * (!X && go && drafts(G, rivals.filter(r => r.on)) ? DRAFT : 1) - 9.8 * sl - Math.abs(G.ay) * .05; if (brake) ax -= brake_(v) * Math.sqrt(1 - .6 * load * load); else if (gas && !held && v < cap) ax += drive_(v, G.boost); else ax -= v > 1 ? 3 : 0;
+  let ax = -DRAG * v * v * (!X && go && drafts(G, rivals.filter(r => r.on)) ? DRAFT : 1) - 9.8 * sl - Math.abs(G.ay) * .05; if (brake) ax -= brake_(v) * Math.sqrt(1 - .6 * load * load) * (!bot && key.brk || 1); else if (gas && !held && v < cap) ax += lerp(v > 1 ? -3 : 0, drive_(v, G.boost), !bot && key.thr || 1); else ax -= v > 1 ? 3 : 0;
   if (held && v > near.lim) ax = Math.min(ax, Math.max(-brake_(v), (near.lim - v) / .12));
   G.v = clamp(v + ax * dt, 0, X ? 200 : TOP); G.ax += ((G.v > 0 ? ax : 0) - G.ax) * (1 - Math.exp(-dt * 8));
   const thumb = touched && !bot, fast = thumb && !G.br ? smooth(12, 35, v) : 0, drift = DRIFT * (1 - .4 * fast);
-  const rate = tilting() ? 30 : key.axis ? 9 : inp ? 3.2 : 14; if (thumb) steer += clamp(inp - steer, -rate * dt, rate * dt); else steer += (inp - steer) * (1 - Math.exp(-dt * (inp ? 7 : 11)));
+  const rate = tilting() || gamepad.active ? 30 : key.axis ? 9 : inp ? 3.2 : 14; if (thumb) steer += clamp(inp - steer, -rate * dt, rate * dt); else steer += (inp - steer) * (1 - Math.exp(-dt * (inp ? 7 : 11)));
   const full = Math.min(v * AUTH, 15 - v * .04), into = thumb && steer * k > 0 ? Math.abs(steer) * fast : 0, vt = steer * lerp(full, Math.min(full, 4.6), fast) - k * v * v * drift * (1 - into), room = grip_(v) * (G.br ? 1.75 : brake ? .65 : 1), gain = thumb && !inp ? 14 : 7, ay = G.br ? clamp((vt - G.vd) * gain, -room - k * v * v, room - k * v * v) : clamp((vt - G.vd) * gain, -room, room);
   G.ay += (ay + k * v * v - G.ay) * (1 - Math.exp(-dt * 8)); G.vd += ay * dt; G.d += G.vd * dt; const was = G.br; course.move(G, Math.sqrt(Math.max(0, G.v * G.v - G.vd * G.vd)) * dt); if (go && was !== G.br) toast(G.br ? G.br.kind ? '出口匝道' : `${G.br.name}休息站` : was.kind ? '併入主線' : '回到主線', G.br ? G.br.kind ? '終點在匝道上，注意煞車牌' : '跟著箭頭跑，注意煞車牌' : `目前第 ${rank()} 名`, 1.8);
   if (G.br && Math.abs(G.d - G.br.d0) > 4.9) { G.v *= Math.exp(-dt * .35); G.shake = Math.max(G.shake, .1); } X?.slide(dt); const [lo, hi] = course.bounds(G); G.rail = Math.max(0, (G.rail || 0) - dt); G.wallT = G.rail ? G.wallT + dt : 0; if (G.d < lo || G.d > hi) { const imp = Math.abs(G.vd), fresh = !G.rail, scrape = 4 + .12 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 6) * 1.2; G.rail = .35; G.d = clamp(G.d, lo, hi); G.vd *= -.25; G.v = Math.max(0, G.v - Math.min(scrape, G.wallT < .45 ? .15 * G.v : Math.max(16, .5 * G.v)) * dt); G.shake = Math.max(G.shake, .12); if (fresh && imp > 1.2) { G.v *= 1 - Math.min(.08, imp * .012); G.shake = Math.max(G.shake, .35); burst('hit', .35, .25); } }
@@ -384,5 +386,5 @@ const lights = () => { const n = G.mode === 'count' ? Math.min(5, Math.floor((4.
 G.step = dt => { clock += dt;
   if (G.mode !== 'pause') { tiltStep(); if (G.mode === 'count') { cd -= dt; if (cd <= 0) { G.mode = 'race'; toast('出發', '', .8); tone(1320, .55); } } else drive(dt); lights();
     G.s = Math.min(G.s, T.length - 60); if (G.mode === 'menu' && G.s > S1 - Math.min(3000, SPAN / 4)) { G.s = S0 + Math.min(5200, SPAN / 3); G.br = null; } course.sync(G); course.pose(G, 0, G.d, O); if (X) X.traffic(dt, O), X.race(dt, rivalsOn, O, sky); else traffic(dt), race(dt); sparkle(dt); thrill(dt); limitFeel(dt); } view(dt, clock); world.update(G.s, O); closures?.update(G, O); sky.update(T.day?.(G.s) ?? lerp(.07, 1, G.s / T.length), clock, T.at(T.gy, G.s) - O.y); sky.pool.forEach((l, i) => { const s = Math.floor((G.s - 20) / 40) * 40 + 20 + i * 40, p = T.pos(Math.min(s, T.length - 1), T.width(s) + .8, {}); l.position.set(p.x - O.x, p.y - O.y + 9, p.z - O.z); l.intensity = sky.night * 300 * (T.lit(s) ? 1 : 0); }); hud(dt); };
-const frame = now => { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); if (!G.manual && !G.warm && !lost) { G.step(dt); draw(); } const live = G.mode !== 'pause' && !G.warm && !G.manual && !document.hidden; if (live) gov.frame(raw); else gov.rest(); if (fps) meter.frame(raw, live && (G.mode === 'race' || G.mode === 'count'), ratio); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+const frame = now => { const raw = (now - last) / 1000; last = now; const dt = clamp(raw, 0, .05); if (!G.manual) gamepad.poll(); if (!G.manual && !G.warm && !lost) { G.step(dt); draw(); } const live = G.mode !== 'pause' && !G.warm && !G.manual && !document.hidden; if (live) gov.frame(raw); else gov.rest(); if (fps) meter.frame(raw, live && (G.mode === 'race' || G.mode === 'count'), ratio); requestAnimationFrame(frame); }; requestAnimationFrame(frame);
 G.render = draw; G.info = renderer.info; G.loaded = loaded; G.cam3 = cam; G.world = world; G.stages = STAGES; G.ready = true;
