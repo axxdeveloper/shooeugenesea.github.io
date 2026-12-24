@@ -6,14 +6,16 @@ export const makeDrift = () => ({ on: false, dir: 0, amt: 0, held: 0, time: 0, t
 
 const bend = (G, course, span) => { let k = 0; for (let e = 0; e <= span; e += 10) { const q = course.curve(G.br ? { br: G.br, u: G.u + e } : { s: G.s + e }); if (Math.abs(q) > Math.abs(k)) k = q; } return k; };
 
+const toward = (G, course, sign) => { for (let e = 0; e <= 60; e += 10) { const q = course.curve(G.br ? { br: G.br, u: G.u + e } : { s: G.s + e }); if (Math.abs(q) > 1 / 200 && Math.sign(q) === sign) return true; } return false; };
+
 export function driftState(dt, G, course, inp, brake, can) {
   const d = G.drift, k = bend(G, course, 60);
   let ended = 0;
   d.rec = Math.max(0, d.rec - dt);
-  if (d.on && !(can && brake && inp * d.dir > -.25 && G.v > 13)) { d.on = false; d.rec = .8; if (d.time > .7 && d.turn > .5) ended = d.time; }
+  if (d.on && !(can && brake && inp * d.dir > -.25 && G.v > 13 && Math.abs(k) > 1 / 200)) { d.on = false; d.rec = .8; if (d.time > .7 && d.turn > .5) ended = d.time; }
   if (!d.on) {
-    d.held = can && brake && Math.abs(inp) > .65 && G.v > 19.4 ? d.held + dt : 0;
-    if (d.held > (Math.abs(k) > 1 / 200 && Math.sign(k) === Math.sign(inp) ? .1 : .4)) Object.assign(d, { on: true, dir: Math.sign(inp), time: 0, turn: 0, held: 0 });
+    d.held = can && brake && Math.abs(inp) > .65 && G.v > 19.4 && toward(G, course, Math.sign(inp)) ? d.held + dt : 0;
+    if (d.held > .1) Object.assign(d, { on: true, dir: Math.sign(inp), time: 0, turn: 0, held: 0 });
   }
   if (d.on) d.time += dt, d.turn += Math.abs(course.curve(G)) * G.v * dt;
   d.amt = clamp(d.amt + (d.on ? dt / .22 : -dt / .24), 0, 1);
@@ -86,6 +88,8 @@ export function part(G, o, dt, lo, hi) {
   o.ghost -= dt;
   if (o.ghost > 0 && hi - lo > 1) { const a = lo + .4, b = hi - .4; if (o.away > 0 ? G.d < b : G.d > a) G.d = clamp(G.d + o.away * 4 * dt, lo, hi); G.vd = clamp(G.vd, Math.min(0, (a - G.d) * 5), Math.max(0, (b - G.d) * 5)); }
 }
+
+export const shove = (G, o, rel, dd, long, dt) => rel > 0 && rel < long - .3 && Math.abs(dd) < (o.W || 1.9) / 2 + .45 ? Math.min(long - .3 - rel, (G.v + 4) * dt) : 0;
 
 export const makeEngine = () => ({ gear: 1, rpm: .42, hold: 0, blip: 0 });
 

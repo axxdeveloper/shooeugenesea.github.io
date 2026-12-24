@@ -1,5 +1,5 @@
 import { REVERSE, Smoke, demand } from './feel.js';
-import { coast, makeDrift, driftState, driftSpeed, driftSteer, makeSlopeCam, slopePitch, slopeLift, rail, ram, part, makeEngine, engine } from './handling.js';
+import { coast, makeDrift, driftState, driftSpeed, driftSteer, makeSlopeCam, slopePitch, slopeLift, rail, ram, part, shove, makeEngine, engine } from './handling.js';
 import { LEVELS, QUICK, skill, combo, tally, earned, stars, terms } from './game.js';
 import { listSights } from './landmarks.js';
 import { placeAt } from './place.js';
@@ -23,7 +23,7 @@ import { loadRamps, buildRamp, START_U, LAMP_OFF, LAMP_ON, flashers } from './ra
 import { entryHud } from './entry.js';
 import { Governor, Meter } from './perf.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
-const fmt = t => { const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
+const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
 const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
 const T = E ? await E.loadTrack(ROUTE) : new Track(await (await fetch('route.json')).json()), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
 const [S0, S1] = T.span ?? [0, T.length], SPAN = S1 - S0;
@@ -50,11 +50,13 @@ const SHUTTER = 1 / 75, pm = new THREE.ShaderMaterial({ depthTest: false, depthW
     #include <colorspace_fragment>
   }` }); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pm)); post.children[0].frustumCulled = false;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, before = { m: new THREE.Matrix4(), o: null, t: 0 };
+const LOCAL = new THREE.Vector3(), holds = (m, L, W) => { if (!m.visible || Math.abs(m.position.x - cam.position.x) > 12 || Math.abs(m.position.z - cam.position.z) > 12) return m.userData.held = false; m.updateMatrixWorld(); m.worldToLocal(LOCAL.copy(cam.position)); const e = m.userData.held ? .6 : .25; return m.userData.held = Math.abs(LOCAL.x) < W / 2 + e && Math.abs(LOCAL.z) < L / 2 + e && LOCAL.y > -.5 && LOCAL.y < 4.2; };
+const around = () => { if (G.mode === 'menu') return []; const hid = [...cars.filter(c => holds(c.g, c.L || 5, c.W || 2)).map(c => c.g), ...rivals.filter(r => holds(r.car.root, 5.4, 1.9)).map(r => r.car.root)]; for (const m of hid) m.visible = false; return hid; };
 const draw = () => {
   cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
   if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
   if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt * Math.max(0, 1 - G.shake * 5) : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
-  renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; };
+  const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
 let ratio = 1;
 const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
 const tier = () => {
@@ -185,11 +187,11 @@ function race(dt) {
       let vt = Math.sign(x) * Math.min(Math.sqrt(2 * 16 * Math.abs(x)), Math.abs(x) * 3.5, side), m = r.v * dt; for (const o of near) if (Math.abs(o.c - r.c) < long(o) + 1 && (o.d - r.d) * vt > 0) vt = Math.sign(vt) * Math.min(Math.abs(vt), Math.sqrt(14 * Math.max(0, Math.abs(o.d - r.d) - wide(o) - .15)));
       r.vd += clamp((vt - r.vd) * 8, -30, 30) * dt; let d = r.d + r.vd * dt;
       for (const o of near) { const w = wide(o) + .15; if (Math.abs(o.c - r.c) < long(o) - .15 && Math.abs(o.d - d) < w && Math.abs(o.d - d) < Math.abs(o.d - r.d)) { d = Math.abs(o.d - r.d) < w ? r.d : o.d + Math.sign(r.d - o.d) * w; r.vd = 0; } }
-      for (const o of near) { if (o === G && r.ghost > 0) continue; const room = o.c - r.c - long(o) - .1; if (o.c > r.c && room < m && Math.abs(o.d - d) < wide(o)) { m = Math.max(room, room < 0 ? Math.min(m, ((o.av ?? o.v) - 2) * dt) : 0, 0); r.v = Math.max(Math.min(r.v, o.v), r.v - 60 * dt); } }
+      for (const o of near) { const room = o.c - r.c - long(o) - .1; if (o.c > r.c && room < m && Math.abs(o.d - d) < wide(o)) { m = Math.max(room, room < 0 ? Math.min(m, ((o.av ?? o.v) - 2) * dt) : 0, 0); r.v = Math.max(Math.min(r.v, o.v), r.v - 60 * dt); } }
       r.v = Math.min(r.v, TOP); const slowing = r.v < was_v - 8 * dt; if (r.boost && !slowing) r.ers = Math.max(0, r.ers - dt / 7); else r.ers = Math.min(1, r.ers + dt / 90 + (slowing ? dt / 14 : 0));
       for (const c of flow) if (c.c > r.c) { if (c.c - r.c < 60) r.ahead.add(c); } else if (r.ahead.delete(c)) { const free = Math.abs(c.d - r.d) - (c.W + 1.9) / 2; if (free < 1.5 && r.v - c.v > 25) r.ers = Math.min(1, r.ers + (free < .6 ? .22 : .12)); }
       r.av = m / dt; const d0 = r.d, was = r.br; r.d = d; course.move(r, m); if (!was && !r.br) r.d = clamp(r.d, d0 - 11 * dt, d0 + 11 * dt); const [lo, hi] = course.bounds(r); r.d = clamp(r.d, lo + .4, hi - .4); r.s = Math.min(r.s, T.length - 10); course.sync(r); if (!r.ft && (G.mode === 'race' || G.mode === 'done') && r.c >= G.end) r.ft = G.t + G.over;
-      const ds = r.c - G.c, dd = r.d - G.d; { const [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_); } if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) { const [lo_, hi_] = course.bounds(G), kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 5 : 4); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .4, .3, 'car'); if (ds < 0) r.v *= .94; } }
+      const ds = r.c - G.c, dd = r.d - G.d; { const [lo_, hi_] = course.bounds(G); part(G, r, dt, lo_, hi_); } const push = G.mode === 'race' && !r.br && !G.br ? shove(G, r.car, ds, dd, 5.4, dt) : 0; if (push) r.s += push, course.sync(r); if (G.mode === 'race' && Math.abs(ds) < 5.3 && Math.abs(dd) < 1.95 && !(r.ghost > 0)) { const [lo_, hi_] = course.bounds(G), kind = ram(G, r, ds, dd, 1.83, lo_, hi_, false); r.vd = -r.away * (kind === 'side' ? 5 : 4); if (kind) { G.shake = Math.max(G.shake, .4); burst('hit', .4, .3, 'car'); if (ds < 0) r.v *= .94; } }
     }
     const rel = r.c - G.c, o = r.car; if (course.gone(r)) continue; course.pose(r, 0, r.d, P); if (Math.hypot(P.x - O.x, P.z - O.z) > (rel < 0 && !G.br ? 110 : 2300)) continue; o.root.visible = true; o.root.position.set(P.x - O.x, P.y - O.y + .02, P.z - O.z); o.root.rotation.set(Math.atan(course.slope(r)), -P.h - Math.atan2(r.vd, Math.max(r.v, 30)) * 1.1, 0, 'YXZ');
     r.spin += r.v * dt / .36; o.wheels.forEach(w => { w.m.rotation.x = -r.spin; if (w.front) w.piv.rotation.y = -course.curve(r) * 3.4; }); o.flame.visible = !!r.boost && r.v > 15; o.flame.scale.set(1, 1, .45 + Math.random() * .5); o.rain.visible = sky.night > .25;
@@ -223,6 +225,7 @@ function traffic(dt) {
     if (c.dir > 0 && G.mode === 'race' && !G.br) {
       const L = (c.L + 5.4) / 2, wd = (c.W + 1.9) / 2, dd = c.d - G.d;
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
+      const push = shove(G, c, rel, dd, L, dt); if (push) c.s += push, c.d += (dd < 0 ? -3 : 3) * dt;
       if (Math.abs(rel) < L && Math.abs(dd) < wd && !(c.ghost > 0)) {
         const kind = ram(G, c, rel, dd, wd, lo_, hi_, false); if (kind) { G.hits++; c.cool = 2.5; burst('hit', .9, .5, c.heavy ? 'truck' : 'car'); c.spinV = -c.away * (c.heavy ? .3 : 1.2); G.shake = kind === 'rear' ? .9 : .4; if (kind === 'rear') { toast('碰撞', '電池歸零'); G.ers = 0; } }
         c.seen = true;
@@ -239,7 +242,7 @@ const pilot = () => { // attract mode and tests
 };
 // F1-like figures: 800 kg, 750 kW, downforce that grows with speed squared (all in m/s and m/s2).
 const TOP = 105, DRAFT = .9, drafts = (o, others) => o.v > 45 && others.some(q => q !== o && !q.br && !o.br && q.c - o.c > 6 && q.c - o.c < 45 && Math.abs(q.d - o.d) < 1.2), DRAG = .00113, drive_ = (v, boost) => Math.min(10.8 + .0024 * v * v, 938 * (boost ? 1.4 : 1) / Math.max(v, 8)), brake_ = v => Math.min(16 + .0044 * v * v, 50), grip_ = v => Math.min(19 + .0037 * v * v, 48);
-let steer = 0, toastT = 0; const toast = (a, b = '', t = 1.4) => { const m = $('#msg'); m.textContent = a; const s = document.createElement('small'); s.textContent = b; m.append(s); m.classList.add('on'); toastT = t; };
+let steer = 0, toastT = 0; const toast = (a, b = '', t = 1.4) => { const m = $('#msg'); m.classList.remove('hint'); m.textContent = a; const s = document.createElement('small'); s.textContent = b; m.append(s); m.classList.add('on'); toastT = t; };
 G.say = toast;
 const reverseStops = m => {
   if (G.br ? G.u - m < 1 : G.s - m < 60 || course.areas.some(a => G.s >= a.s1 && G.s - m < a.s1 + 1)) return true;
@@ -315,8 +318,9 @@ function viewCar(dt, time) {
 // HUD
 const el = { t: $('#time b'), ts: $('#time span'), nx: $('#next span'), nk: $('#next i'), sp: $('#speed b'), ge: $('#gear'), rp: $('#rpm u'), er: $('#ers u') };
 { const pts = []; for (let i = 0; i < T.n; i += 60) pts.push([T.x[i], T.z[i]]); G.path = pts; }
+const driftTip = () => { const c = G.corner, q = c?.turn; if (G.mode !== 'race' || G.auto || G.br?.kind || !X && course.exit && course.exit.s0 - G.s < 2100 || !q || q.x > 220 || Math.abs(q.k) < 1 / 60 || G.v < 19.4 || c.state > 1 || toastT > 0 || store.get('drifthint', false)) return; toast('', '按住煞車＋轉向，甩尾過彎', 3.5); $('#msg').classList.add('hint'); store.set('drifthint', true); };
 let hudT = 0, lastAt = -1, passAt = -9; function hud(dt) {
-  if (toastT > 0 && (toastT -= dt) <= 0) $('#msg').classList.remove('on'); if ((hudT -= dt) > 0) return; hudT = .06;
+  if (toastT > 0 && (toastT -= dt) <= 0) $('#msg').classList.remove('on'); driftTip(); if ((hudT -= dt) > 0) return; hudT = .06;
   $('#sound').hidden = !(vol && (G.mode === 'race' || G.mode === 'count') && performance.now() - G.began > 1000 && ac?.state !== 'running'); table.board(); table.radar(G); const c = G.corner, q = c?.turn, warn = q && G.mode === 'race' && (c.state || q.x < 350); $('#corner').hidden = !warn; if (warn) { $('#corner').className = ['', 'amber', 'red'][c.state]; $('#corner').textContent = `${q.k > 0 ? '↱' : '↰'} ${Math.round(q.v * .72) * 5} km/h　${Math.round(q.x / 10) * 10} m${c.state === 2 ? '　煞車' : ''}`; } { const g = course.slope(G), txt = Math.abs(g) > .04 && G.mode === 'race' ? `${g > 0 ? '↗' : '↘'} ${Math.round(Math.abs(g) * 100)}%` : '', gr = $('#grade'); if (gr.textContent !== txt) gr.textContent = txt; } el.t.textContent = fmt(G.t); spot(); { const ph = isPhone(), o = ph && rivalsOn ? table.order() : null, i = o ? o.findIndex(q => q.me) : 0, q = o?.[i ? i - 1 : 1]; $('#rank').textContent = !rivalsOn ? '' : ph ? `${i + 1}/${o.length}` : `第 ${rank()} 名`; if (rivalsOn && G.mode === 'race' && G.t > 6) { const list = o ?? table.order(), at = list.findIndex(r => r.me); if (lastAt >= 0 && at !== lastAt && toastT <= 0 && G.t - passAt > 4) { const other = at < lastAt ? list[at + 1] : list[at - 1]; if (other) passAt = G.t, toast('', at < lastAt ? `超過 ${other.name}` : `${other.name} 超過你`, 1.3); } lastAt = at; } else lastAt = -1; $('#gap').textContent = q ? `${i ? '前車' : '領先'} ${dist(q.get().c - G.c)}` : ''; } el.ts.textContent = (G.br?.kind && G.br.street(G.u) ? G.br.raw.road?.[0] ?? '平面道路' : T.label?.(G.s)) ?? `國道 1 南下 ${T.realKm(G.s).toFixed(1)}K`; el.sp.textContent = Math.round((G.rev ? G.rv : G.v) * 3.6); el.ge.textContent = G.rev ? 'R' : gear + ' 檔'; el.rp.style.transform = `scaleX(${G.rpm})`; el.rp.style.background = G.rpm > .93 ? '#e4312b' : ''; el.er.style.transform = `scaleX(${G.ers})`;
   const area = course.next(G.s), rest = G.br && !G.br.kind, near = !G.br?.kind && area && area.s0 - G.s < 3000, out = G.br?.kind === 'off' || near && area.kind, side = near || rest || G.br?.kind; $('#next').classList.toggle('blue', !!(rest || near && !area.kind)); if (side) { const m = Math.max(0, out ? G.end - G.c : G.br ? G.br.L - G.u : area.s0 - G.s); el.nx.textContent = out ? `${STAGES[G.stage === 12 || G.full ? 12 : G.stage][3]}出口　終點` : G.br?.kind ? G.br.street(G.u) ? '前往國道 1 南下入口' : '入口匝道　併入主線' : G.br ? `${G.br.name}休息站　出口` : `${area.name}休息站賽道`; el.nk.textContent = m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m / 10) * 10 + ' m'; }
   const n = T.ic.find(q => q[0] > G.s + 20); if (!side) { el.nx.textContent = n ? n[1] : T.endName ?? '高雄端'; el.nk.textContent = ((n ? n[0] : T.length) - G.s) / 1000 >= 1 ? (((n ? n[0] : T.length) - G.s) / 1000).toFixed(1) + ' km' : Math.round(((n ? n[0] : T.length) - G.s) / 10) * 10 + ' m'; }
