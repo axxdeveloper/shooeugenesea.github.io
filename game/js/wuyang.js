@@ -77,7 +77,7 @@ export class Viaduct {
     };
     const inst = (geo, mat, list, shadow) => {
       if (!list.length) return; const m = new THREE.InstancedMesh(geo, mat, list.length);
-      list.forEach(([s, d, y, sx = 1, sy = 1, sz = 1, ry = 0, col], k) => { T.pos(s, d, P); X.position.set(P.x - o.x, y - o.y, P.z - o.z); X.rotation.set(0, ry - P.h, 0); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); if (col) m.setColorAt(k, col); });
+      list.forEach(([s, d, y, sx = 1, sy = 1, sz = 1, ry = 0, col], k) => { T.pos(s, d, P); X.position.set(P.x - o.x, y - o.y, P.z - o.z); X.rotation.set(sy < .01 && sz > 1.5 ? Math.atan((Y(s + 2) - Y(s - 2)) / 4) : 0, ry - P.h, 0, 'YXZ'); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); if (col) m.setColorAt(k, col); });
       m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m);
     };
     const put = (mesh, s, d, y) => { T.pos(s, d, P); mesh.position.set(P.x - o.x, y - o.y, P.z - o.z); mesh.rotation.set(0, -P.h, 0, 'YXZ'); g.add(mesh); };

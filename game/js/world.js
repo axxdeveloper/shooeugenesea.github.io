@@ -150,7 +150,7 @@ export class World {
     };
     const flush = function* () { let done = 0; for (const { geo, mat, shadow, own, list } of batch.values()) {
       if (++done % 4 === 0) yield; const m = new THREE.InstancedMesh(geo, SPLIT.get(mat) ?? mat, list.length);
-      list.forEach(([s, d, y, sx = 1, sy = 1, sz = 1, ry = 0, c], k) => { T.pos(s, d, P); X.position.set(P.x - o.x, y - o.y, P.z - o.z); X.rotation.set(0, ry - P.h, 0); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); m.setColorAt(k, c || WHITE); });
+      list.forEach(([s, d, y, sx = 1, sy = 1, sz = 1, ry = 0, c], k) => { T.pos(s, d, P); X.position.set(P.x - o.x, y - o.y, P.z - o.z); X.rotation.set(sy < .01 && sz > 1.5 ? Math.atan((T.roadY(s + 2) - T.roadY(s - 2)) / 4) : 0, ry - P.h, 0, 'YXZ'); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); m.setColorAt(k, c || WHITE); });
       m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); if (mat === leafMat && !own) lod.push(m);
     } };
     let noisy = [false, false], cut = () => false;
