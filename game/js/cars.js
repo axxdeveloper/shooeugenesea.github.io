@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BUILD, low, materials } from './vehicles.js';
 const C = new THREE.Color();
 export const paint = (g, color, quad) => {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
@@ -12,29 +13,31 @@ export const box = (w, h, d, x, y, z, c, rx = 0, ry = 0, rz = 0) => paint(new TH
 export const cyl = (r1, r2, h, x, y, z, c, seg = 10, rx = 0, rz = 0) => paint(new THREE.CylinderGeometry(r1, r2, h, seg).rotateX(rx).rotateZ(rz).translate(x, y, z), c);
 export const merge = a => mergeGeometries(a);
 const extrude = (pts, w, c) => paint(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: w, bevelEnabled: true, bevelSize: .05, bevelThickness: .05, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(Math.PI / 2), c);
-const wheelsAt = (zs, x, r) => zs.flatMap(z => [-1, 1].map(k => cyl(r, r, .25, k * x, r, z, '#141416', 12, 0, Math.PI / 2)));
-// side profiles use +x as the front; extrude() turns that to -z
-const TYPES = {
-  sedan: { L: 4.6, W: 1.8, g: c => [extrude([[-2.2, .3], [2.2, .3], [2.25, .65], [1.2, .92], [-2.1, 1], [-2.25, .7]], 1.68, c), extrude([[-1.8, .95], [1.15, .9], [.35, 1.42], [-1, 1.44]], 1.46, '#10161c'), box(1.4, .05, 1.35, 0, 1.47, .32, c), ...wheelsAt([-1.35, 1.35], .8, .33)], t: [.7, .78, 2.27] },
-  suv: { L: 4.7, W: 1.9, g: c => [extrude([[-2.2, .4], [2.2, .4], [2.25, .85], [1.3, 1.1], [-2.2, 1.15]], 1.78, c), extrude([[-2.1, 1.1], [1.25, 1.05], [.6, 1.68], [-1.95, 1.7]], 1.56, '#10161c'), box(1.5, .06, 2.3, 0, 1.73, .7, c), ...wheelsAt([-1.4, 1.4], .84, .37)], t: [.78, 1, 2.27] },
-  van: { L: 4.8, W: 1.8, g: c => [extrude([[-2.3, .4], [2.25, .4], [2.3, 1], [1.7, 1.95], [-2.3, 1.98]], 1.68, c), extrude([[1.25, 1.1], [2.18, 1.12], [1.75, 1.8], [1.25, 1.8]], 1.7, '#10161c'), box(1.74, .5, 2.4, 0, 1.45, .6, '#10161c'), ...wheelsAt([-1.5, 1.5], .78, .33)], t: [.75, .95, 2.36] },
-  truck: { L: 8.6, W: 2.4, g: c => [box(2.2, 1.9, 1.8, 0, 1.55, -3.2, c), box(2.05, .75, .06, 0, 1.95, -4.12, '#10161c'), box(2.35, 2.5, 5.9, 0, 2.3, 1.15, '#d9dcd6'), box(2.1, .3, 8.2, 0, .75, 0, '#26282b'), ...wheelsAt([-2.9, 1.9, 3], 1, .48)], t: [.95, .8, 4.13] },
-  trailer: { L: 15, W: 2.5, g: c => [box(2.4, 2.4, 2.2, 0, 1.9, -6.2, '#e8e6df'), box(2.2, .85, .06, 0, 2.4, -7.32, '#10161c'), box(2.44, 2.6, 11.6, 0, 2.7, 1.5, c), ...Array.from({ length: 12 }, (_, i) => box(2.5, 2.5, .12, 0, 2.7, -3.9 + i * .98, c)), box(1.2, .3, 14, 0, 1.1, .4, '#26282b'), ...wheelsAt([-6.3, -3.6, 4.4, 5.6, 6.6], 1.02, .5)], t: [1, 1.1, 7.32] },
-  bus: { L: 12, W: 2.5, g: c => [box(2.5, 1.5, 12, 0, 1.15, 0, c), box(2.46, 1.15, 11.9, 0, 2.45, 0, '#10161c'), box(2.5, .45, 12, 0, 3.2, 0, c), ...wheelsAt([-4, 3.6], 1.05, .5)], t: [1, 1.2, 6.02] },
-};
+const SIZE = { sedan: [4.6, 1.8], suv: [4.7, 1.9], van: [4.8, 1.8], truck: [8.6, 2.4], trailer: [15, 2.5], bus: [12, 2.5] };
 const COLORS = { sedan: ['#e9ebea', '#aeb4b8', '#22262b', '#f3f3ef', '#8d1f22', '#27466b', '#f2b600', '#f2b600'], suv: ['#e9ebea', '#33383d', '#8c9296', '#5c2020', '#2b3c33'], van: ['#eceeea', '#c9cdca', '#2d5c8a'], truck: ['#2a6fb0', '#e8e8e2', '#d98a1c'], trailer: ['#1f7a4d', '#a8322a', '#28508c', '#c77a1d'], bus: ['#e9e4d6', '#c9372c', '#2f7f6a', '#d9a520'] };
-const cache = {}, vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .25 }), red = new THREE.MeshBasicMaterial({ color: '#c81810' }), white = new THREE.MeshBasicMaterial({ color: '#fff6da' });
+const ROUTE = new URLSearchParams(globalThis.location?.search).get('route'), FARM = ['east', 'south', 'ali', 'suhua'].includes(ROUTE), HILL = ['central', 'ali', 'wuling', 'south'].includes(ROUTE);
+const variant = (type, c, u) => {
+  if (type === 'sedan') return c === '#f2b600' && !['central', 'wuling'].includes(ROUTE) ? 'taxi' : u < .4 ? 'hatch' : 'sedan';
+  if (type === 'suv') return 'suv';
+  if (type === 'van') return u < (FARM ? .55 : ROUTE ? .35 : .16) ? 'pickup' : u < (FARM ? .8 : .62) ? 'mpv' : 'van';
+  if (type === 'truck') return u < .18 ? 'tank' : u < (ROUTE ? .65 : .45) ? 'dump' : 'box';
+  if (type === 'trailer') return u < .2 ? 'tanker' : 'container';
+  return u < (HILL ? .85 : ROUTE ? .4 : .55) ? 'coach' : 'bus';
+};
+const cache = {};
 export function makeVehicle(type, r) {
-  const list = COLORS[type], c = list[Math.floor(r * list.length)], T = TYPES[type], key = type + c;
-  if (!cache[key]) {
-    const l = z => merge([-1, 1].map(k => box(.3, .14, .05, k * T.t[0], T.t[1], z, '#fff')));
-    cache[key] = [merge(T.g(c)), l(T.t[2]), l(-T.t[2] - .01)];
-  }
-  const g = new THREE.Group(), [b, t, f] = cache[key], m = new THREE.Mesh(b, vmat); m.castShadow = true;
-  g.add(m, new THREE.Mesh(t, red), new THREE.Mesh(f, white));
-  return { g, type, L: T.L, W: T.W };
+  const list = COLORS[type], u = r * 997 % 1, cell = Math.floor(r * 4091) % 6, [L, W] = SIZE[type];
+  let c = list[Math.floor(r * list.length)];
+  const kind = variant(type, c, u);
+  if (kind === 'pickup') c = u * 131 % 1 < .85 ? '#2457a8' : '#e4e6e2';
+  else if (kind !== 'taxi' && c === '#f2b600') c = '#9aa0a6';
+  const plate = kind === 'taxi' ? 6 + cell % 3 : L > 6 ? 9 + cell % 3 : cell, key = kind + c + plate;
+  const q = cache[key] ??= { ...BUILD[kind](c, plate), far: low(kind, c, plate) }, m = materials();
+  const g = new THREE.Group(), body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true;
+  g.add(body, new THREE.Mesh(q.tail, m.tail), new THREE.Mesh(q.head, m.head));
+  g.userData = { wheels: q.wheels, shadow: q.shadow, blink: q.blink, front: g.children[2], rear: g.children[1], lod: [q.body, q.far] };
+  return { g, type, L, W };
 }
-export const parked = (type, i) => { const c = COLORS[type][i % COLORS[type].length], key = type + c; if (!cache[key]) makeVehicle(type, (i % COLORS[type].length + .5) / COLORS[type].length); return [cache[key][0], vmat]; };
 
 const G = '#27343f', K = '#141518', lamp2 = (x, y, z, w, c) => [-1, 1].map(k => box(w, .13, .06, k * x, y, z, c));
 const trim = (w, len, y, z0, z1) => [...[-1, 1].map(k => box(.22, .16, .12, k * (w / 2 + .08), y, z0 + .15, K)), box(w - .1, .26, .14, 0, .48, z0 - .95, K), box(w - .1, .26, .14, 0, .48, z1 - .05, K), box(.42, .13, .03, 0, .62, -len / 2 - .02, '#eef0ee'), box(.42, .13, .03, 0, .68, len / 2 + .02, '#eef0ee')];

@@ -20,6 +20,7 @@ import { corner } from './corner.js';
 import { Closures } from './closures.js';
 import { World, Sky, loaded } from './world.js';
 import { makeVehicle } from './cars.js';
+import { fleet } from './vehicles.js';
 import { makeF1 } from './f1.js';
 import { Standings, ME, dist } from './hud.js';
 import { Course, buildRest } from './rest.js';
@@ -64,7 +65,7 @@ const draw = () => {
   cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
   if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
   if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt * Math.max(0, 1 - G.shake * 5) : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
-  const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
+  syncFleet(dt, sky.night, !lite(), O); const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
 let ratio = 1;
 const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
 const tier = () => {
@@ -147,7 +148,7 @@ const blip = () => { if (!ac || !vol) return; const t = ac.currentTime, g = ac.c
 const showVol = () => { $('#mute').textContent = '聲音：' + VOLN[vol]; if (snd && !asleep) snd.out.gain.value = VOL[vol]; }; $('#mute').onclick = () => { vol = (vol + 1) % 4; store.set('vol', vol); audio(); rouse(); showVol(); blip(); if (silent()) lull(); }; showVol();
 
 // traffic
-const cars = []; G.cars = cars;
+const cars = []; G.cars = cars; const syncFleet = fleet(scene, cars, T, G, '');
 const MIX = [['sedan', .42], ['suv', .2], ['van', .14], ['truck', .11], ['trailer', .08], ['bus', .05]];
 const pick = elev => { let r = Math.random() * (elev ? .8 : 1); for (const [t, w] of MIX) if ((r -= w) < 0) return t; return 'bus'; };
 const spawn = (c, s, dir) => { const via = !X && dir > 0 && s > SPLIT && s < JOIN && Math.random() < (G.via ? .65 : .35), elev = via || T.at(T.up, clamp(s, 0, T.length)) > 5; if (c) scene.remove(c.g); const v = Object.assign(makeVehicle(pick(elev), Math.random()), { dir, s, via, lane: 0, seen: false, spin: 0, spinV: 0 }), n = lanesOf(T, clamp(s, 0, T.length), via); v.lane = v.type === 'trailer' || v.type === 'truck' ? n - 1 - (Math.random() * Math.min(2, n - 1) | 0) : n > 2 && Math.random() > .3 / n ? 1 + (Math.random() * (n - 1) | 0) : Math.random() * n | 0; v.d = (v.lane + .5) * LANE; v.v = (v.type === 'trailer' || v.type === 'truck' ? 23 : 28 - v.lane * 1.6) + Math.random() * 3; v.cruise = v.v; v.cool = 0; v.heavy = /truck|trailer|bus/.test(v.type); v.next = 3 + Math.random() * 9; scene.add(v.g); return v; };
@@ -157,7 +158,7 @@ const free = (s, lane, self, gap) => cars.every(o => o === self || o.dir < 0 || 
 const unwall = v => { for (let t = 0; t < 8 && v.dir > 0 && G.density >= 1; t++) { const used = new Set([v.lane]); for (const o of cars) if (o !== v && o.dir > 0 && same(o, v) && Math.abs(o.s - v.s) < 60) used.add(o.lane); if (used.size < lanesOf(T, clamp(v.s, 0, T.length), v.via)) return v; v.s += 70; } return v; };
 const reset = () => { for (const c of cars) scene.remove(c.g); cars.length = 0; const k = G.density, ahead = Math.round(22 * k), total = ahead + Math.round(12 * k); for (let i = 0; i < total; i++) { const fw = i < ahead; cars.push(unwall(spawn(null, G.s + (fw ? 160 + i * 75 / k : 60 + (i - ahead) * 190 / k) + Math.random() * 40, fw ? 1 : -1))); } };
 const quiet = c => G.br || c.s - G.s < -30 || c.s - G.s > 60 + Math.max(0, G.v - c.v) * 5;
-const AMBER = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.9, .1) }), LAMP = new THREE.BoxGeometry(.22, .18, .1), blink = c => { if (!c.sig && !c.lamps) return; c.lamps ??= [-1, 1].flatMap(x => [-1, 1].map(z => { const m = new THREE.Mesh(LAMP, AMBER); m.position.set(x * (c.W / 2 - .08), c.heavy ? 1.2 : .85, z * (c.L / 2 + .04)); c.g.add(m); return Object.assign(m, { side: x }); })); const on = c.sig && performance.now() % 660 < 380; for (const m of c.lamps) m.visible = on && m.side === c.sig; };
+const AMBER = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.9, .1) }), LAMP = new THREE.BoxGeometry(.22, .18, .1), blink = c => { if (!c.sig && !c.lamps) return; c.lamps ??= [-1, 1].flatMap(x => [-1, 1].map(z => { const m = new THREE.Mesh(LAMP, AMBER); m.position.set(x * (c.W / 2 - .08), c.heavy ? 1.2 : .85, z * (c.L / 2 + .04)); c.g.add(m); return Object.assign(m, { side: x }); })); const on = c.sig && performance.now() % 660 < 380; const b = c.g.userData.blink; for (const m of c.lamps) { if (b) m.position.set(m.side * b.x, b.y, m.position.z < 0 ? b.zf : b.zr); m.visible = on && m.side === c.sig; } };
 const P = {}, O = {}, TEAMS = [['#1c3f8f', '#e3c23a', '#e9ece6'], ['#8f2438', '#d9dcd6', '#2a2a2c'], ['#b8683a', '#22304c', '#e9ece6'], ['#c3c9cc', '#2a2f36', '#2a2a2c'], ['#5a3d86', '#d9dcd6', '#e3c23a']];
 let rivalsOn = store.get('rivals', true); const rivals = G.rivals = TEAMS.map(t => { const car = makeF1(...t); car.root.visible = false; scene.add(car.root); for (const m of car.mats) Object.assign(m, { transparent: true, opacity: 0, blending: THREE.NoBlending }); return { car, s: 0, d: 0, v: 0, vd: 0, spin: 0 }; });
 const fx = G.fx = sfx(() => snd && !asleep && { ac, bus: snd.bus }, G, T, course, cars);

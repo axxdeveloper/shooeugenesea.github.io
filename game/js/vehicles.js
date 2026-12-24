@@ -1,0 +1,622 @@
+import * as THREE from 'three';
+
+const col = new THREE.Color(), WHITE = [.004, .996], PAINT = 0, GLASS = 1, MATTE = 2, CHROME = 3;
+const DARK = '#141518', TRIM = '#23262a', SEAM = '#202226', PANE = '#8b959c', SIDE = '#737d85', STEEL = '#a9b0b5', AMBER = '#c9731a';
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let LOW = false;
+
+class Body {
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.k = []; }
+  push(p, n, color, surf, uv = WHITE) { col.set(color); this.p.push(...p); this.n.push(...n); this.c.push(col.r, col.g, col.b); this.u.push(...uv); this.k.push(surf); }
+  tri(a, b, c, color, surf = PAINT) {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1;
+    for (const q of [a, b, c]) this.push(q, [n[0] / l, n[1] / l, n[2] / l], color, surf);
+  }
+  quad(a, b, c, d, color, surf = PAINT) { this.tri(a, b, c, color, surf); this.tri(a, c, d, color, surf); }
+  plate(z, y, w, dir, cell) {
+    const h = w * .46, x = w / 2 * dir, u0 = (cell % 4) * .25 + .01, v0 = 1 - (cell >> 2) * .25 - .25 + .06, u1 = u0 + .23, v1 = v0 + .12, n = [0, 0, dir];
+    const a = [[-x, y - h / 2, z], [u0, v0]], b = [[x, y - h / 2, z], [u1, v0]], c = [[x, y + h / 2, z], [u1, v1]], d = [[-x, y + h / 2, z], [u0, v1]];
+    for (const [p, uv] of [a, b, c, a, c, d]) this.push(p, n, '#ffffff', MATTE, uv);
+  }
+  geo(g, color, surf = PAINT) {
+    const t = g.index ? g.toNonIndexed() : g, p = t.attributes.position, n = t.attributes.normal;
+    for (let i = 0; i < p.count; i++) this.push([p.getX(i), p.getY(i), p.getZ(i)], [n.getX(i), n.getY(i), n.getZ(i)], color, surf);
+  }
+  box(w, h, d, x, y, z, color, surf = PAINT, rx = 0, ry = 0, rz = 0) { if (LOW && (Math.max(w, h, d) < .9 || [w, h, d].sort((a, b) => a - b)[1] < .25)) return; this.geo(new THREE.BoxGeometry(w, h, d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z), color, surf); }
+  tube(r1, r2, h, x, y, z, color, surf = PAINT, seg = 8, rx = 0, rz = 0) { if (LOW && Math.max(r1, r2) < .6) return; this.geo(new THREE.CylinderGeometry(r1, r2, h, seg).rotateX(rx).rotateZ(rz).translate(x, y, z), color, surf); }
+  bar(a, b, t, color, surf = PAINT) {
+    if (LOW && t < .1) return;
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length();
+    this.geo(new THREE.BoxGeometry(t, t, l).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), color, surf);
+  }
+  loft(rows, color, surf = PAINT, ox = 0) {
+    const rings = rows.map(([z, hw, yb, yt, r = .13]) => {
+      const mid = yb + (yt - yb) * .52, half = [[hw * .84, yb], [hw * .975, yb + r * .7], [hw, mid], [hw * .985, yt - r], [hw * .93, yt - r * .28], [hw * .76, yt]];
+      return [...half, [0, yt + r * .16], ...half.slice().reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector3(x + ox, y, z));
+    });
+    const m = rings[0].length, norm = rings.map(() => Array.from({ length: m }, () => new THREE.Vector3())), e = new THREE.Vector3(), f = new THREE.Vector3();
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
+      const k = (j + 1) % m, a = rings[i][j], b = rings[i][k], c = rings[i + 1][k], d = rings[i + 1][j];
+      e.subVectors(c, a); f.subVectors(d, b); e.cross(f); for (const v of [norm[i][j], norm[i][k], norm[i + 1][k], norm[i + 1][j]]) v.add(e);
+    }
+    for (const r of norm) for (const v of r) v.normalize();
+    const put = (i, j, under) => this.push(rings[i][j].toArray(), norm[i][j].toArray(), under ? '#1b1d20' : color, under ? MATTE : surf);
+    for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) { const k = (j + 1) % m, u = j === m - 1; put(i, j, u); put(i, k, u); put(i + 1, k, u); put(i, j, u); put(i + 1, k, u); put(i + 1, j, u); }
+    for (const [i, dir] of [[0, -1], [rings.length - 1, 1]]) {
+      const ring = rings[i], c = ring.reduce((s, v) => s.add(v), new THREE.Vector3()).divideScalar(m).toArray();
+      for (let j = 0; j < m; j++) { const k = (j + 1) % m; dir < 0 ? this.tri(c, ring[k].toArray(), ring[j].toArray(), color, surf) : this.tri(c, ring[j].toArray(), ring[k].toArray(), color, surf); }
+    }
+  }
+  done() {
+    const g = new THREE.BufferGeometry();
+    for (const [name, data, size] of [['position', this.p, 3], ['normal', this.n, 3], ['color', this.c, 3], ['uv', this.u, 2], ['surf', this.k, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(data, size));
+    g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  }
+}
+
+const driver = (b, lo, hi, x, front) => {
+  if (LOW) return;
+  const at = (t, u, lift) => [x + u, lo[0] + (hi[0] - lo[0]) * t, lo[1] + (hi[1] - lo[1]) * t + (front ? -lift : lift)];
+  const fan = pts => { const c = pts.reduce((s, q) => [s[0] + q[0] / pts.length, s[1] + q[1] / pts.length], [0, 0]); pts.forEach((q, i) => { const r = pts[(i + 1) % pts.length], v = [at(...c, .012), at(...q, .012), at(...r, .012)]; b.tri(...front ? [v[0], v[2], v[1]] : v, '#141c25', GLASS); }); };
+  fan([[.04, -.25], [.04, .25], [.28, .2], [.36, .07], [.36, -.07], [.28, -.2]]);
+  fan([[.34, -.07], [.34, .07], [.45, .12], [.6, .11], [.68, .04], [.68, -.04], [.6, -.11], [.45, -.12]]);
+};
+
+const arches = (b, wheels, hw) => {
+  for (const [x, r, z] of wheels) {
+    const k = Math.sign(x), e = k * (hw + .006), n = 10, pt = (a, q) => [e, r + Math.sin(a) * q, z + Math.cos(a) * q];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, dark = [[e, r, z], pt(a, r * 1.18), pt(a1, r * 1.18)];
+      b.tri(...k > 0 ? [dark[0], dark[2], dark[1]] : dark, '#0b0c0e', MATTE);
+      const lip = [pt(a, r * 1.17), pt(a1, r * 1.17), pt(a1, r * 1.29), pt(a, r * 1.29)].map(q => [q[0] + k * .008, q[1], q[2]]);
+      b.quad(...k > 0 ? lip : lip.reverse(), TRIM, MATTE);
+    }
+  }
+};
+const sideLine = (b, hw, y0, y1, z0, z1, color = SEAM, w = .014) => { for (const k of [-1, 1]) b.bar([k * (hw + .004), y0, z0], [k * (hw + .004), y1, z1], w, color, MATTE); };
+const wheelSet = (zs, x, r, w) => zs.flatMap(z => [-1, 1].map(k => [k * x, r, z, w]));
+const duals = (zs, x, r) => [...wheelSet(zs, x, r, .27), ...wheelSet(zs, x - .33, r, .27)];
+const axles = (b, zs, x, r) => { for (const z of zs) { b.tube(.07, .07, x * 2, 0, r, z, '#1d1f22', MATTE, 7, 0, Math.PI / 2); b.tube(.17, .17, .3, 0, r, z, '#26282b', MATTE, 8, 0, Math.PI / 2); } };
+const blot = (b, X, y, z, rz, ry, color, R) => { if (LOW) return; const k = Math.sign(X), n = 8, ring = []; for (let i = 0; i < n; i++) { const a = i / n * 6.2832, q = .55 + R() * .6; ring.push([X, y + Math.max(-.3, Math.sin(a)) * ry * q, z + Math.cos(a) * rz * q]); } for (let i = 0; i < n; i++) { const v = [[X, y, z], ring[i], ring[(i + 1) % n]]; b.tri(...k > 0 ? [v[0], v[2], v[1]] : v, color, MATTE); } };
+const dirt = (b, x, y0, z0, z1, seed, n) => { let h = seed * 577 + 31; const R = () => (h = (h * 75 + 74) % 65537) / 65537; for (let i = 0; i < n; i++) blot(b, (i % 2 ? 1 : -1) * (x + R() * .002), y0 + .05, z0 + R() * (z1 - z0), .12 + R() * .3, .04 + R() * .08, ['#8b8272', '#80776a', '#968d7c'][i % 3], R); };
+const mirrors = (b, hw, y, z, c) => { if (LOW) return; for (const k of [-1, 1]) { b.bar([k * (hw - .1), y - .05, z], [k * (hw + .08), y, z], .05, TRIM, MATTE); b.geo(new THREE.SphereGeometry(1, 9, 6).scale(.11, .075, .085).translate(k * (hw + .13), y + .02, z), c); b.box(.15, .09, .012, k * (hw + .13), y + .02, z + .08, '#93a7b8', GLASS); } };
+const lampPair = (l, x, y, z, w, h, dir, slant = 0) => {
+  for (const k of [-1, 1]) {
+    const q = [[k * (x - w / 2), y - h / 2, z], [k * (x + w / 2), y - h / 2 + slant, z - dir * .02], [k * (x + w / 2), y + h / 2 + slant, z - dir * .02], [k * (x - w / 2), y + h / 2, z]];
+    l.quad(...k * dir > 0 ? q : q.reverse(), '#ffffff');
+  }
+};
+const housing = (b, x, y, z, w, h, dir, color = DARK) => { for (const k of [-1, 1]) b.box(w + .035, h + .035, .03, k * x, y, z - dir * .022, color, MATTE); };
+
+const smooth = (keys, z, i) => {
+  let n = 0; while (n < keys.length - 2 && z > keys[n + 1][0]) n++;
+  const a = keys[n], b = keys[n + 1], h = b[0] - a[0], u = clamp((z - a[0]) / h, 0, 1), d = (b[i] - a[i]) / h;
+  const slope = m => { const p = keys[m - 1], q = keys[m + 1]; if (!p || !q) return d; const l = (keys[m][i] - p[i]) / (keys[m][0] - p[0]), r = (q[i] - keys[m][i]) / (q[0] - keys[m][0]); return l * r <= 0 ? 0 : 2 * l * r / (l + r); };
+  const m0 = slope(n) * h, m1 = slope(n + 1) * h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * a[i] + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b[i] + (u3 - u2) * m1;
+};
+const within = (z, r) => r && z > r[0] && z < r[1];
+const shade = (c, k, dirty = 0) => { const q = new THREE.Color(c).multiplyScalar(k); if (dirty) q.lerp(new THREE.Color('#6e6558'), dirty); return '#' + q.getHexString(); };
+const shell = (b, t, f, c, d) => {
+  const { keys, rw = .66, axles = [], r = .34 } = d, zf = keys[0][0], zr = keys[keys.length - 1][0], R = r + .055;
+  const zs = new Set(keys.filter((k, i) => !LOW || i % 3 === 0 || i === keys.length - 1).map(k => k[0]));
+  for (const z of [...(d.side ?? []), ...(LOW ? [] : [...(d.screen ?? []), ...(d.back ?? [])])]) zs.add(z);
+  if (!LOW) {
+    for (const z of d.pillars ?? []) zs.add(z - .045), zs.add(z + .045);
+    for (const z of d.gaps ?? []) zs.add(z - .007), zs.add(z + .007);
+    for (let i = 0; i + 1 < keys.length; i++) { const n = Math.ceil((keys[i + 1][0] - keys[i][0]) / .28); for (let j = 1; j < n; j++) zs.add(keys[i][0] + (keys[i + 1][0] - keys[i][0]) * j / n); }
+    zs.add(zf + .26); zs.add(zr - .2);
+  }
+  for (const za of axles) for (const q of LOW ? [0] : [-1, -.97, -.88, -.7, -.45, -.15, .15, .45, .7, .88, .97, 1]) zs.add(za + q * R);
+  const list = [...zs].filter(z => z >= zf && z <= zr).sort((p, q) => p - q).filter((z, i, l) => !i || z - l[i - 1] > .004);
+  const idx = LOW ? [0, 3, 6, 8, 11] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  const section = z => {
+    let w = smooth(keys, z, 1), yb = smooth(keys, z, 2); const belt = smooth(keys, z, 3), top = Math.max(smooth(keys, z, 4), belt + .012), h = top - belt;
+    for (const za of axles) { const e = Math.abs(z - za); if (e < R) yb = Math.max(yb, Math.min(r + Math.sqrt(R * R - e * e), belt - .13)); }
+    const tall = clamp(h / .4, 0, 1), gw = w * (d.gw ?? .895), top8 = w * (.8 - (.8 - rw) * tall);
+    const y2 = Math.min(yb + .15, belt - .13), y3 = Math.max(y2 + .015, belt - (d.band ?? .24)), y4 = Math.max(y3 + .015, belt - .085), y5 = Math.max(y4 + .012, belt - .02);
+    const half = [[w * .84, yb], [w * .965, yb + .045], [w * .99, y2], [w, y3], [w * .993, y4], [w * .955, y5], [gw, belt + Math.min(.02, h * .1)], [(gw + top8) / 2 + w * .012, belt + h * .52], [top8, belt + h * .88], [top8 * .84, belt + h * .98], [top8 * .5, top + .012], [0, top + .022]];
+    const pick = idx.map(i => half[i]);
+    return { z, yb, belt, top, w, gw, pts: [...pick, ...pick.slice(0, -1).reverse().map(([x, y]) => [-x, y])] };
+  };
+  const S = list.map(section), m = S[0].pts.length, n = idx.length, jOf = k => idx[k < n - 1 ? k : m - 2 - k];
+  const rings = S.map(q => q.pts.map(([x, y]) => new THREE.Vector3(x, y, q.z)));
+  const norm = rings.map(() => Array.from({ length: m }, () => new THREE.Vector3())), e = new THREE.Vector3(), g = new THREE.Vector3();
+  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
+    const k = (j + 1) % m, A = rings[i][j], B = rings[i][k], C = rings[i + 1][k], D = rings[i + 1][j];
+    e.subVectors(C, A); g.subVectors(D, B); e.cross(g); for (const v of [norm[i][j], norm[i][k], norm[i + 1][k], norm[i + 1][j]]) v.add(e);
+  }
+  for (const row of norm) for (const v of row) v.normalize();
+  const glassAt = (y, q) => shade('#3d5266', .5 + .8 * clamp((y - q.belt) / Math.max(.2, q.top - q.belt), 0, 1));
+  const paintAt = (y, q) => { const u = clamp((y - q.yb) / Math.max(.2, q.belt - q.yb), 0, 1); return shade(c, .7 + .3 * Math.min(1, u * 1.6), LOW ? 0 : Math.max(0, .34 - u) * .9); };
+  for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < m; j++) {
+    const k = (j + 1) % m, p = S[i], q = S[i + 1], z = (p.z + q.z) / 2, under = j === m - 1, seg = under ? -1 : jOf(j), h = (p.top + q.top - p.belt - q.belt) / 2;
+    let kind = 'paint';
+    if (under || seg === 0 && !LOW) kind = 'trim';
+    else if ((seg === 6 || seg === 7) && h > .12 && within(z, d.side)) kind = (d.pillars ?? []).some(v => Math.abs(z - v) < .046) ? 'pillar' : 'glass';
+    else if (seg >= (d.screenFrom ?? 9) && within(z, d.screen) || seg >= 8 && !LOW && within(z, d.back) && seg >= 9 || LOW && seg >= 8 && (within(z, d.screen) || within(z, d.back))) kind = 'glass';
+    else if (seg >= 1 && seg <= 5 && (d.gaps ?? []).some(v => Math.abs(z - v) < .008)) kind = 'gap';
+    const put = (a, v) => {
+      const y = rings[a][v].y, col = kind === 'glass' ? glassAt(y, S[a]) : kind === 'trim' ? '#17191c' : kind === 'pillar' ? '#0f1215' : kind === 'gap' ? shade(c, .28) : paintAt(y, S[a]);
+      b.push(rings[a][v].toArray(), norm[a][v].toArray(), col, kind === 'glass' || kind === 'pillar' ? GLASS : kind === 'trim' ? MATTE : PAINT);
+    };
+    put(i, j); put(i, k); put(i + 1, k); put(i, j); put(i + 1, k); put(i + 1, j);
+    const front = d.frontLamp && z < zf + d.frontLamp, rear = t && d.rearLamp && z > zr - d.rearLamp;
+    if (!LOW && (front || rear) && seg === 3) {
+      const o = (a, v, lift) => rings[a][v].clone().addScaledVector(norm[a][v], lift).toArray(), up = j < n - 1 ? k : j, low = up === k ? j : k;
+      const mix = (a, u, lift) => { const p = o(a, low, lift), q = o(a, up, lift); return p.map((v, i) => v + (q[i] - v) * u); };
+      if (front) { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#2a3540', GLASS); f.quad(mix(i, .42, .012), mix(i, .88, .012), mix(i + 1, .88, .012), mix(i + 1, .42, .012), '#ffffff'); }
+      else { b.quad(o(i, j, .006), o(i, k, .006), o(i + 1, k, .006), o(i + 1, j, .006), '#4a100d', GLASS); t.quad(mix(i, 0, .011), mix(i, .7, .011), mix(i + 1, .7, .011), mix(i + 1, 0, .011), '#ffffff'); }
+    }
+  }
+  const F = LOW ? [1, -1] : [1, .8, .58, .36, 0, -.36, -.58, -.8, -1], caps = [];
+  for (const [i, dir] of [[0, -1], [S.length - 1, 1]]) {
+    const q = S[i], half = q.pts.slice(0, n), bulge = dir < 0 ? d.noseBulge ?? .06 : d.tailBulge ?? .045;
+    const at = (j, u, lift = 0) => [u * half[j][0], half[j][1], q.z + dir * (bulge * (1 - u * u) + lift)];
+    caps.push({ q, at, z: q.z + dir * bulge });
+    for (let j = 0; j + 1 < n; j++) {
+      const seg = idx[j], glass = dir < 0 ? within(seg, d.capFront) : within(seg, d.capBack), trim = seg < (d.dark ?? 1);
+      for (let a = 0; a + 1 < F.length; a++) {
+        const u = F[a], v = F[a + 1], inner = glass && Math.max(Math.abs(u), Math.abs(v)) <= .81, col = inner ? glassAt(half[j][1], q) : trim ? '#17191c' : paintAt(half[j][1], q), surf = inner ? GLASS : trim ? MATTE : PAINT;
+        const quad = dir > 0 ? [at(j, v), at(j, u), at(j + 1, u), at(j + 1, v)] : [at(j, u), at(j, v), at(j + 1, v), at(j + 1, u)];
+        b.quad(...quad, col, surf);
+        const outer = Math.min(Math.abs(u), Math.abs(v)) >= .57, lamp = dir < 0 ? d.frontLamp : t && d.rearLamp;
+        if (lamp && !LOW && outer && seg === 3) {
+          const out = (p, lift) => [p[0], p[1], p[2] + dir * lift];
+          if (dir > 0) { const y0 = half[j][1], h = half[j + 1][1] - y0; b.quad(...quad.map(p => out(p, .006)), '#4a100d', GLASS); t.quad(...quad.map(p => out([p[0], y0 + h * (p[1] > y0 + h / 2 ? .7 : 0), p[2]], .012)), '#ffffff'); }
+          else {
+            b.quad(...quad.map(p => out(p, .006)), '#2a3540', GLASS);
+            const y0 = half[j][1], h = half[j + 1][1] - y0;
+            f.quad(...quad.map(p => out([p[0], y0 + h * (p[1] > y0 + h / 2 ? .88 : .42), p[2]], .012)), '#ffffff');
+          }
+        }
+      }
+    }
+  }
+  return { section, front: caps[0], rear: caps[1] };
+};
+const silhouette = (b, sh, x, z0, z1) => {
+  if (LOW) return;
+  const at = (u, v) => { const z = z0 + (z1 - z0) * v, q = sh.section(z), h = q.top - q.belt; return [x + u, q.belt + h * .995 + .016, z]; };
+  const shape = [[-.23, 0], [.23, 0], [.2, .32], [.08, .4], [.1, .55], [.06, .68], [-.06, .68], [-.1, .55], [-.08, .4], [-.2, .32]];
+  for (let i = 1; i + 1 < shape.length; i++) b.tri(at(...shape[0]), at(...shape[i]), at(...shape[i + 1]), '#131b23', GLASS);
+};
+const sideDriver = (b, sh, z) => {
+  if (LOW) return;
+  for (const k of [-1, 1]) {
+    const at = (v, dz) => { const q = sh.section(z + dz), h = q.top - q.belt; return [k * (q.gw + .024 - v * (q.gw - q.w * .66)), q.belt + h * v + .012, z + dz]; };
+    const shape = [[0, -.2], [.28, -.15], [.4, -.06], [.62, -.07], [.72, .02], [.64, .11], [.42, .11], [.3, .2], [0, .22]];
+    for (let i = 1; i + 1 < shape.length; i++) { const v = [shape[0], shape[i], shape[i + 1]].map(p => at(...p)); b.tri(...k < 0 ? v : [v[0], v[2], v[1]], '#131b23', GLASS); }
+  }
+};
+
+const car = d => (c, cell) => {
+  const b = new Body(), t = new Body(), f = new Body(), hw = d.hw, r = d.r, zf = d.keys[0][0], zr = d.keys[d.keys.length - 1][0];
+  const wheels = wheelSet(d.axles, hw - .115, r, .24), roofZ = (d.screen[1] + d.back[0]) / 2;
+  const sh = shell(b, t, f, c, { ...d, frontLamp: .26, rearLamp: .2 }), F = sh.front, B = sh.rear, q0 = F.q, q1 = B.q;
+  for (const za of d.axles) b.box(hw * 1.5, r * 1.1, r * 2 + .08, 0, r * .95, za, '#0b0c0e', MATTE);
+  mirrors(b, hw * .96, sh.section(d.screen[0] + .2).belt + .09, d.screen[0] + .2, c);
+  sideDriver(b, sh, d.side[0] + (d.side[1] - d.side[0]) * .34);
+  silhouette(b, sh, -.36, d.screen[0] + .06, d.screen[1]);
+  for (const z of d.handles) for (const k of [-1, 1]) b.box(.03, .035, .17, k * (hw * .99), sh.section(z).belt - .17, z, STEEL, CHROME);
+  const ny = q0.belt - .15, gy = q0.yb + .11;
+  b.box(q0.w * .98, .13, .03, 0, ny, F.z - .002, '#101215', MATTE);
+  for (let i = 0; i < 3; i++) b.box(q0.w * .92, .012, .02, 0, ny - .04 + i * .04, F.z - .02, STEEL, CHROME);
+  b.box(q0.w * 1.36, .1, .03, 0, gy - .07, F.z + .006, '#101215', MATTE);
+  b.plate(F.z - .035, gy + .03, .34, -1, cell);
+  const py = d.plateY ?? q1.belt - .17;
+  b.box(.5, .22, .03, 0, py, B.z - .006, '#2a2e33', MATTE);
+  b.plate(B.z + .018, py, .4, 1, cell);
+  b.box(q1.w * 1.15, .03, .02, 0, q1.belt - .045, B.z - .004, STEEL, CHROME);
+  for (const k of [-1, 1]) { b.box(.11, .07, .02, k * q1.w * .5, q1.belt - (d.band ?? .24) + .03, B.z - .016, '#e6ebef', GLASS); b.box(.16, .04, .02, k * q1.w * .6, q1.yb + .14, B.z - .01, '#b9211a', MATTE); }
+  b.tube(.045, .045, .16, q1.w * .55, q1.yb + .02, zr - .05, '#aeb3b7', CHROME, 9, Math.PI / 2);
+  if (d.rails) for (const k of [-1, 1]) { const top = sh.section(roofZ).top; b.bar([k * hw * .6, top + .045, d.screen[1] + .2], [k * hw * .6, top + .045, d.back[0] - .25], .04, TRIM, CHROME); for (const z of [d.screen[1] + .22, d.back[0] - .27]) b.box(.05, .09, .07, k * hw * .6, top, z, TRIM, MATTE); }
+  if (d.wiper && !LOW) { const z = d.back[1] - .08, y = sh.section(z).top; b.bar([-.02, y + .045, z], [-.34, y + .035, z + .02], .02, DARK, MATTE); }
+  if (!LOW) { const z = d.screen[0] + .08, y = sh.section(z).top + .035; b.bar([-.55, y, z], [-.05, y + .02, z + .05], .018, DARK, MATTE); b.bar([.02, y, z], [.5, y + .02, z + .05], .018, DARK, MATTE); }
+  if (d.taxi) { const y = sh.section(roofZ).top; b.box(.6, .05, .22, 0, y + .045, roofZ, TRIM, MATTE); b.loft([[roofZ - .09, .24, y + .07, y + .2, .05], [roofZ, .29, y + .07, y + .235, .06], [roofZ + .09, .24, y + .07, y + .2, .05]], '#f7f4e6', MATTE); b.box(.57, .03, .2, 0, y + .14, roofZ, '#1b1d20', MATTE); }
+  return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: q1.w - .08, y: q1.belt - .2, zf: F.z + .02, zr: B.z - .01 }, shadow: [hw * 2.35, zr - zf + .55] };
+};
+
+const SEDAN = { hw: .9, r: .34, axles: [-1.4, 1.36], rw: .63, handles: [-.12, .9], gaps: [-.92, .1, 1.1], pillars: [.12],
+  screen: [-1.0, -.28], side: [-.86, 1.38], back: [.86, 1.55],
+  keys: [[-2.3, .68, .34, .71, .72], [-2.24, .8, .29, .76, .77], [-2.1, .87, .25, .8, .815], [-1.7, .9, .23, .85, .875], [-1.0, .9, .22, .95, .98], [-.62, .9, .22, .97, 1.24], [-.28, .9, .22, .975, 1.42], [.25, .9, .22, .98, 1.455], [.86, .9, .22, .99, 1.42], [1.22, .9, .23, 1.0, 1.26], [1.55, .895, .24, 1.01, 1.08], [2.0, .875, .27, 1.04, 1.06], [2.19, .83, .32, 1.03, 1.045], [2.27, .72, .4, .98, .99]] };
+const HATCH = { ...SEDAN, axles: [-1.33, 1.3], handles: [-.1, .85], gaps: [-.9, .1, 1.05], pillars: [.1, 1.12], wiper: true,
+  screen: [-.98, -.24], side: [-.84, 1.55], back: [1.52, 2.0],
+  keys: [[-2.15, .68, .34, .71, .72], [-2.09, .8, .29, .77, .78], [-1.95, .87, .25, .82, .83], [-1.55, .9, .23, .87, .895], [-.98, .9, .22, .96, .99], [-.6, .9, .22, .98, 1.27], [-.24, .9, .22, .985, 1.45], [.5, .9, .22, .99, 1.5], [1.52, .9, .23, 1.01, 1.44], [1.82, .89, .26, 1.03, 1.24], [2.0, .86, .3, 1.03, 1.06], [2.1, .74, .42, .98, .99]] };
+const SUV = { hw: .945, r: .37, axles: [-1.42, 1.38], rw: .7, rails: true, wiper: true, handles: [-.1, .9], gaps: [-.92, .14, 1.18], pillars: [.16, 1.24], band: .27,
+  screen: [-1.05, -.38], side: [-.9, 1.82], back: [1.78, 2.2],
+  keys: [[-2.32, .72, .44, .82, .83], [-2.25, .86, .36, .9, .915], [-2.08, .92, .32, .97, .99], [-1.6, .945, .3, 1.04, 1.075], [-1.05, .945, .29, 1.11, 1.15], [-.72, .945, .29, 1.12, 1.47], [-.38, .945, .29, 1.13, 1.69], [.6, .945, .29, 1.14, 1.735], [1.78, .94, .3, 1.16, 1.68], [2.08, .93, .33, 1.17, 1.46], [2.22, .9, .39, 1.17, 1.2], [2.3, .78, .5, 1.11, 1.12]] };
+const MPV = { hw: .91, r: .34, axles: [-1.52, 1.5], rw: .72, wiper: true, handles: [-.3, .35], gaps: [-1.1, -.02, 1.2], pillars: [-.04, 1.15], plateY: .82, band: .3,
+  screen: [-1.5, -.6], side: [-1.3, 2.05], back: [2.1, 2.34],
+  keys: [[-2.38, .7, .4, .76, .77], [-2.3, .85, .32, .85, .865], [-2.1, .9, .28, .93, .95], [-1.5, .91, .26, 1.05, 1.1], [-1.05, .91, .26, 1.07, 1.52], [-.6, .91, .26, 1.08, 1.79], [.5, .91, .26, 1.09, 1.83], [2.1, .91, .28, 1.11, 1.77], [2.3, .89, .34, 1.12, 1.3], [2.38, .8, .46, 1.07, 1.08]] };
+const VAN = { ...MPV, wiper: false, handles: [-.45], gaps: [-1.2, -.08, 1.2], pillars: [-1.05], side: [-1.75, -.08], screen: [-2.08, -1.45], back: [2.12, 2.36],
+  keys: [[-2.38, .78, .4, .92, .93], [-2.3, .89, .32, .99, 1.01], [-2.08, .92, .28, 1.05, 1.09], [-1.78, .92, .27, 1.08, 1.55], [-1.45, .92, .27, 1.09, 1.88], [-.5, .92, .27, 1.1, 1.97], [2.12, .92, .28, 1.11, 1.93], [2.32, .9, .33, 1.11, 1.5], [2.38, .84, .44, 1.08, 1.09]] };
+
+const pickup = (c, cell) => {
+  const b = new Body(), t = new Body(), f = new Body(), wheels = wheelSet([-1.52, 1.3], .71, .32, .23);
+  const sh = shell(b, null, f, c, { keys: [[-2.24, .7, .44, .9, .91], [-2.19, .79, .38, 1.02, 1.05], [-2.08, .82, .36, 1.07, 1.45], [-1.9, .825, .36, 1.08, 1.8], [-1.6, .825, .36, 1.08, 1.86], [-.85, .825, .36, 1.08, 1.85], [-.74, .79, .4, 1.07, 1.78]], rw: .7, axles: [-1.52], r: .32, screen: [-2.14, -1.9], screenFrom: 8, side: [-2.0, -1.05], gaps: [-1.98, -.98], band: .22 });
+  const fz = sh.front.z;
+  b.box(1.2, .3, .05, 0, 1.55, -.73, '#3d5266', GLASS);
+  b.box(1.3, .18, 4.0, 0, .58, -.02, DARK, MATTE); b.box(1.66, .09, 2.85, 0, .86, .74, c);
+  for (const k of [-1, 1]) { b.box(.07, .4, 2.85, k * .82, 1.1, .74, c); b.box(.05, .045, 2.85, k * .845, 1.31, .74, shade(c, .8)); for (let i = 0; i < 4; i++) b.box(.02, .38, .04, k * .862, 1.1, -.45 + i * .8, shade(c, .4), MATTE); b.box(.3, .34, .03, k * .66, .48, 2.16, '#141516', MATTE); b.box(.05, .12, .9, k * .7, .66, 1.3, DARK, MATTE); }
+  b.box(1.7, .4, .07, 0, 1.1, 2.14, c); b.box(1.5, .03, .02, 0, 1.2, 2.182, shade(c, .4), MATTE); b.box(1.7, .045, .09, 0, 1.31, 2.14, shade(c, .8));
+  b.box(1.66, .05, .06, 0, 1.93, -.66, STEEL, CHROME); for (const k of [-1, 1]) b.box(.05, 1.02, .05, k * .79, 1.42, -.66, STEEL, CHROME);
+  const tarp = cell % 2 ? '#2a5da8' : '#3f6b45';
+  b.loft([[-.55, .55, .9, 1.24, .14], [-.4, .7, .9, 1.5, .24], [-.1, .76, .9, 1.66, .3], [.45, .74, .9, 1.54, .28], [.72, .72, .9, 1.42, .2], [.9, .6, .9, 1.2, .14]], tarp, MATTE);
+  for (const z of [-.15, .5]) b.bar([-.74, 1.63, z], [.74, 1.63, z], .02, '#d8c27a', MATTE);
+  for (const [x, z, w, h, dd, q] of [[-.4, 1.28, .6, .44, .48, '#b9894e'], [.36, 1.36, .6, .34, .52, '#c2403a'], [.34, 1.84, .62, .46, .4, '#8a8f93'], [-.42, 1.84, .5, .3, .4, '#d9d5c8']]) { b.box(w, h, dd, x, .9 + h / 2, z, q, MATTE); b.box(w + .012, .03, dd + .012, x, .9 + h * .66, z, '#6d5638', MATTE); }
+  for (const x of [-.14, .02]) b.tube(.045, .045, 1.5, x, 1.34, 1.4, '#c9b48a', MATTE, 7, Math.PI / 2);
+  sideDriver(b, sh, -1.55);
+  mirrors(b, .82, 1.32, -2.02, TRIM);
+  b.loft([[fz - .07, .74, .42, .62, .07], [fz + .02, .81, .38, .66, .07], [fz + .2, .83, .38, .64, .07]], TRIM, MATTE);
+  b.box(.86, .15, .03, 0, .82, fz - .004, '#101215', MATTE); for (let i = 0; i < 3; i++) b.box(.82, .012, .02, 0, .775 + i * .045, fz - .022, STEEL, CHROME);
+  b.box(.3, .03, .02, 0, .96, fz - .004, STEEL, CHROME);
+  for (const k of [-1, 1]) { b.box(.07, .11, .02, k * .72, .82, fz - .006, AMBER, GLASS); if (!LOW) b.bar([k * .08, 1.16, -2.15], [k * .55, 1.22, -2.14], .02, DARK, MATTE); }
+  b.box(1.62, .09, .08, 0, .66, 2.14, DARK, MATTE);
+  b.plate(2.19, .66, .34, 1, cell); b.plate(fz - .085, .5, .34, -1, cell);
+  housing(b, .67, .66, 2.19, .22, .12, 1); lampPair(t, .67, .66, 2.192, .22, .12, 1);
+  housing(b, .55, .83, fz - .012, .24, .14, -1, '#2c3136'); lampPair(f, .55, .83, fz - .03, .22, .12, -1);
+  return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: .76, y: .82, zf: fz - .04, zr: 2.21 }, shadow: [2.05, 5] };
+};
+
+const cab = (b, f, c, z0, z1, hw, top, floor, cell) => {
+  const belt = top - 1.22;
+  const sh = shell(b, null, f, c, { keys: [[z0, hw * .92, floor + .12, belt, top - .26], [z0 + .06, hw * .975, floor + .04, belt, top - .2], [z0 + .2, hw * .995, floor, belt, top - .16], [z0 + .5, hw, floor, belt, top - .02], [z0 + .9, hw, floor, belt, top], [z1 - .14, hw, floor, belt, top], [z1, hw * .95, floor + .06, belt, top - .1]], rw: .84, gw: .975, screen: [z0 + .03, z0 + .24], screenFrom: 7, capFront: [5.5, 12], side: [z0 + .34, z0 + 1.3], gaps: [z0 + .26, z0 + 1.42], band: .3 });
+  const fz = sh.front.z, wy0 = belt + .03;
+  driver(b, [belt + .06, fz - .006], [top - .34, fz - .006], -hw * .45, true); sideDriver(b, sh, z0 + .85);
+  b.box(.045, top - .3 - belt, .02, 0, (top - .26 + belt) / 2, fz - .004, TRIM, MATTE);
+  b.box(hw * 1.66, .05, .02, 0, belt + .01, fz - .002, TRIM, MATTE);
+  for (const k of [-1, 1]) {
+    const x = k * (hw + .006);
+    b.box(.03, .05, .16, x, belt - .16, z0 + 1.2, STEEL, CHROME);
+    b.bar([k * hw, belt + .5, z0 + .22], [k * (hw + .24), belt + .5, z0 - .02], .04, TRIM, MATTE);
+    b.loft([[z0 - .09, .03, belt + .08, belt + .5, .03], [z0 - .02, .07, belt + .05, belt + .53, .04], [z0 + .04, .06, belt + .08, belt + .5, .03]], TRIM, MATTE, k * (hw + .26));
+    b.box(hw * .14, .5, .9, k * (hw - .06), floor - .12, z0 + .65, TRIM, MATTE);
+    for (const [y, dx] of [[floor - .28, .02], [floor - .52, .09]]) b.box(.2, .05, .46, k * (hw - dx), y, z0 + .62, '#8d9296', CHROME);
+    b.bar([k * (hw + .02), belt - .2, z0 + .3], [k * (hw + .02), belt + .6, z0 + .34], .03, STEEL, CHROME);
+    b.box(.13, .08, .06, k * hw * .66, top + .01, z0 + .55, AMBER, GLASS);
+    if (!LOW) b.bar([k * hw * .1, wy0 + .06, fz - .008], [k * hw * .72, wy0 + .22, fz - .008], .022, DARK, MATTE);
+    b.box(.09, .14, .02, k * (hw * .8), floor + .06, fz - .02, AMBER, GLASS);
+  }
+  b.loft([[fz - .11, hw * .88, floor - .18, floor + .12, .07], [fz - .02, hw * 1.01, floor - .22, floor + .16, .08], [z0 + .2, hw * 1.02, floor - .2, floor + .14, .08]], '#3a3d40', MATTE);
+  b.box(hw * 1.3, .42, .04, 0, belt - .34, fz - .004, '#101215', MATTE);
+  for (let i = 0; i < 4; i++) b.box(hw * 1.24, .022, .02, 0, belt - .5 + i * .1, fz - .03, STEEL, CHROME);
+  b.box(hw * 1.5, .07, .02, 0, belt - .08, fz - .014, STEEL, CHROME);
+  b.loft([[z0 - .05, hw * .9, top - .2, top - .13, .03], [z0 + .25, hw * .96, top - .17, top - .06, .04]], '#24272a', MATTE);
+  dirt(b, hw + .004, floor + .02, z0 + .2, z1 - .2, cell + 3, 12);
+  b.plate(fz - .12, floor - .02, .46, -1, cell);
+  for (const k of [-1, 1]) b.box(.44, .23, .02, k * hw * .68, floor + .04, fz - .11, STEEL, CHROME);
+  lampPair(f, hw * .68, floor + .04, fz - .15, .36, .16, -1);
+};
+const rust = (b, x, y0, y1, z0, z1, seed, n) => {
+  let h = seed * 977 + 13; const R = () => (h = (h * 75 + 74) % 65537) / 65537;
+  for (let i = 0; i < n; i++) {
+    const k = i % 2 ? 1 : -1, z = z0 + R() * (z1 - z0), X = k * x, tone = R() < .5 ? '#6e452c' : '#86603f';
+    if (R() < .65) blot(b, X, y0 + .04 + R() * .1, z, .05 + R() * .14, .03 + R() * .07, tone, R);
+    else { const top = y1 - .05 - R() * .2, len = .15 + R() * .5, w = .012 + R() * .025, q = [[X, top, z - w], [X, top, z + w], [X, top - len, z + w * .2], [X, top - len, z - w * .2]]; b.quad(...k < 0 ? q : q.slice().reverse(), tone, MATTE); blot(b, X + k * .001, top, z, w * 2.4, w * 1.6, tone, R); }
+  }
+};
+const rearEnd = (b, t, z, hw, y, cell) => {
+  b.box(hw * 2, .13, .1, 0, .62, z - .08, '#2b2e31', MATTE);
+  for (const k of [-1, 1]) {
+    b.box(.1, .42, .08, k * hw * .55, .85, z - .12, '#2b2e31', MATTE);
+    b.box(.56, .62, .035, k * (hw - .34), .46, z - .3, '#101113', MATTE);
+    b.box(.54, .03, .04, k * (hw - .34), .76, z - .3, STEEL, CHROME);
+    b.box(.46, .2, .06, k * (hw - .36), y, z - .04, DARK, MATTE);
+    b.box(.13, .13, .012, k * (hw - .5), y, z - .004, AMBER, GLASS);
+    b.box(.1, .13, .012, k * (hw - .65), y, z - .004, '#e8ecef', GLASS);
+    for (let i = 0; i < 4; i++) b.box(.16, .08, .012, k * (hw - .1 - i * .17), .62, z - .022, i % 2 ? '#e8e8e2' : '#c8261c', MATTE);
+  }
+  lampPair(t, hw - .24, y, z - .004, .2, .16, 1);
+  b.plate(z - .016, y - .02, .4, 1, cell);
+};
+const dumpBed = (b, c, z0, z1, cell) => {
+  const lo = .98, hi = 1.2, y0 = 1.28, y1 = 2.5, dark = col.set(c).multiplyScalar(.6).getStyle(), mid = col.set(c).multiplyScalar(.82).getStyle();
+  const face = (a, d, e, f, color) => { b.quad(a, d, e, f, color); };
+  face([-lo, y0, z0], [lo, y0, z0], [lo, y0, z1], [-lo, y0, z1], dark);
+  for (const k of [-1, 1]) {
+    const q = [[k * lo, y0, z0], [k * lo, y0, z1], [k * hi, y1, z1], [k * hi, y1, z0]]; face(...k < 0 ? q : q.slice().reverse(), c);
+    const i = [[k * (lo - .05), y0 + .05, z0], [k * (lo - .05), y0 + .05, z1], [k * (hi - .05), y1, z1], [k * (hi - .05), y1, z0]]; face(...k < 0 ? i.slice().reverse() : i, dark);
+    b.bar([k * hi, y1, z0], [k * hi, y1, z1], .13, mid); b.bar([k * lo, y0, z0], [k * lo, y0, z1], .12, dark);
+    for (let z = z0 + .08; z <= z1; z += (z1 - z0 - .16) / 6) b.bar([k * (lo + .02), y0, z], [k * (hi + .02), y1, z], .09, mid);
+  }
+  for (const [z, top] of [[z0, y1 + .42], [z1, y1]]) {
+    const q = [[-lo, y0, z], [lo, y0, z], [hi, y1, z], [-hi, y1, z]]; face(...q, c);
+    b.bar([-hi, y1, z], [hi, y1, z], .13, mid); for (const k of [-1, 1]) b.bar([k * lo, y0, z], [k * hi, y1, z], .12, mid);
+    if (top > y1) { b.box(hi * 2, top - y1, .08, 0, (top + y1) / 2, z, c); b.box(hi * 1.6, .05, .7, 0, top, z - .3, mid); }
+  }
+  b.bar([-1.1, y0 + .45, z1 + .02], [1.1, y0 + .45, z1 + .02], .08, mid);
+  for (const k of [-1, 1]) { b.box(.12, .24, .12, k * (hi - .06), y1 + .04, z1 + .02, TRIM, MATTE); b.box(.18, .2, .07, k * .7, y0 + .08, z1 + .04, TRIM, MATTE); }
+  b.tube(.09, .09, 1, 0, 1.75, z0 - .12, STEEL, CHROME, 9); b.tube(.13, .13, .7, 0, 1.2, z0 - .12, '#2b2e31', MATTE, 9);
+  let h = cell * 331 + 7; const R = () => (h = (h * 75 + 74) % 65537) / 65537, nx = LOW ? 3 : 8, nz = LOW ? 4 : 16, P = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, v = j / nz, heap = Math.max(0, 1 - u * u) * Math.sin(Math.PI * Math.min(.97, Math.max(.03, v))) ** .6; P.push([u * (hi - .09) + (R() - .5) * .08, y1 - .22 + heap * (.62 + (R() - .5) * .24), z0 + .1 + v * (z1 - z0 - .2) + (R() - .5) * .1]); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, q = a + nx + 1, tone = () => ['#7d786f', '#8f887c', '#6c675f', '#9a9082'][R() * 4 | 0]; b.tri(P[a], P[q], P[a + 1], tone(), MATTE); b.tri(P[a + 1], P[q], P[q + 1], tone(), MATTE); }
+  rust(b, hi + .03, y0 + .05, y1 - .05, z0 + .1, z1 - .1, cell + 5, 12); dirt(b, lo + .09, y0, z0, z1 - .5, cell, 24);
+};
+const cargo = (b, c, z0, z1, y0, y1, hw, { ribs = .5, doors = true, stripe } = {}) => {
+  b.box(hw * 2, y1 - y0, z1 - z0, 0, (y0 + y1) / 2, (z0 + z1) / 2, c);
+  const dark = col.set(c).multiplyScalar(.72).getStyle(), rib = col.set(c).multiplyScalar(.88).getStyle();
+  for (let z = z0 + ribs; z < z1 - .2; z += ribs) for (const k of [-1, 1]) b.box(.035, y1 - y0 - .14, ribs * .34, k * (hw + .012), (y0 + y1) / 2, z, rib);
+  for (const y of [y0 + .05, y1 - .05]) for (const k of [-1, 1]) b.box(.06, .11, z1 - z0 + .02, k * hw, y, (z0 + z1) / 2, dark);
+  for (const k of [-1, 1]) for (const z of [z0 + .05, z1 - .03]) b.box(.11, y1 - y0 + .02, .11, k * (hw - .03), (y0 + y1) / 2, z, dark);
+  b.box(hw * 2, .11, .06, 0, y1 - .05, z1 + .01, dark); b.box(hw * 2, .13, .06, 0, y0 + .06, z1 + .01, dark);
+  if (doors) {
+    b.box(.03, y1 - y0 - .2, .02, 0, (y0 + y1) / 2, z1 + .012, DARK, MATTE);
+    for (const x of [-.72, -.3, .3, .72]) { b.tube(.022, .022, y1 - y0 - .1, x * hw, (y0 + y1) / 2, z1 + .035, STEEL, CHROME, 5); b.box(.26, .045, .03, x * hw + .1, y0 + .62, z1 + .055, STEEL, CHROME); for (const y of [y0 + .12, y1 - .12]) b.box(.09, .08, .04, x * hw, y, z1 + .03, TRIM, MATTE); }
+    for (const k of [-1, 1]) for (let i = 0; i < 4; i++) b.box(.07, .11, .04, k * (hw - .09), y0 + .35 + i * (y1 - y0 - .7) / 3, z1 + .02, TRIM, MATTE);
+  }
+  if (stripe) for (const k of [-1, 1]) b.box(.02, .34, z1 - z0 - .3, k * (hw + .034), y0 + .5, (z0 + z1) / 2, stripe);
+};
+const chassis = (b, z0, z1, x = .5) => { for (const k of [-1, 1]) b.box(.14, .3, z1 - z0, k * x, .95, (z0 + z1) / 2, '#26282b', MATTE); for (let z = z0 + .4; z < z1; z += 1.6) b.box(x * 2, .1, .12, 0, .92, z, '#26282b', MATTE); };
+const tankBody = (b, c, z0, z1, y, r, cell) => {
+  const g = new THREE.CylinderGeometry(r, r, z1 - z0, 20, 1, true).rotateX(Math.PI / 2).scale(1.04, .94, 1).translate(0, y, (z0 + z1) / 2);
+  b.geo(g, c);
+  for (const [z, k] of [[z0, -1], [z1, 1]]) b.geo(new THREE.SphereGeometry(r, LOW ? 8 : 20, LOW ? 2 : 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.04, .34, .94).rotateX(k * Math.PI / 2).translate(0, y, z), c);
+  for (let z = z0 + .12; z < z1; z += (z1 - z0 - .24) / 3) b.geo(new THREE.CylinderGeometry(r + .025, r + .025, .12, LOW ? 8 : 20, 1, true).rotateX(Math.PI / 2).scale(1.04, .94, 1).translate(0, y, z), '#8d9296', CHROME);
+  for (const k of [-1, 1]) { b.bar([k * .18, y - r * .9, z1 + .36], [k * .18, y + r * .95, z1 + .36], .04, STEEL, CHROME); b.box(.06, .2, z1 - z0 - .6, k * (r * .8), y - r * .72, (z0 + z1) / 2, '#2b2e31', MATTE); }
+  for (let i = 0; i < 8; i++) b.box(.36, .03, .03, 0, y - r * .85 + i * r * .25, z1 + .36, STEEL, CHROME);
+  b.box(.7, .06, z1 - z0 - 1, 0, y + r * .96, (z0 + z1) / 2, '#555a5e', MATTE);
+  for (let z = z0 + 1; z < z1 - .5; z += 2.4) b.tube(.28, .28, .14, 0, y + r, z, STEEL, CHROME, 10);
+  b.box(.42, .32, .02, -.55, y - .15, z1 + r * .34 + .03, '#e8772a', MATTE);
+};
+
+const sideGuard = (b, x, z0, z1) => { for (const k of [-1, 1]) { for (const y of [.52, .8]) b.bar([k * x, y, z0], [k * x, y, z1], .07, STEEL, CHROME); for (let z = z0; z <= z1 + .01; z += (z1 - z0) / 2) b.box(.06, .52, .08, k * (x - .04), .74, z, '#2b2e31', MATTE); } };
+const rigid = load => (c, cell) => {
+  const b = new Body(), t = new Body(), f = new Body(), wheels = [...wheelSet([-3.1], 1.02, .5, .32), ...duals([1.9, 3.15], 1.05, .5)];
+  axles(b, [-3.1, 1.9, 3.15], 1, .5); sideGuard(b, 1.14, -2.2, 1.1);
+  cab(b, f, c, -4.26, -2.3, 1.12, 3.05, .95, cell);
+  chassis(b, -3.9, 4.1);
+  arches(b, wheelSet([-3.1], 1.0, .5, .3), 1.12);
+  if (load === 'tank') tankBody(b, '#d5d9dc', -1.75, 3.6, 2.3, 1.08, cell);
+  else if (load === 'dump') dumpBed(b, ['#d98a1c', '#2a5d9e', '#b23a2a', '#8c9094'][cell % 4], -1.95, 4.1, cell);
+  else { cargo(b, '#dfe1dc', -2.05, 4.12, 1.22, 3.55, 1.19, { ribs: .62, stripe: c }); rust(b, 1.236, 1.24, 3.5, -2, 3.9, cell, 14); }
+  b.box(.5, .42, 1.1, -.86, .72, -.9, '#6d7277', CHROME); b.tube(.3, .3, 1.2, .84, .74, -.8, STEEL, CHROME, 12, Math.PI / 2);
+  rearEnd(b, t, 4.28, 1.18, .9, cell);
+  return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: 1.1, y: 1.12, zf: -4.34, zr: 4.3 }, shadow: [2.9, 9.2] };
+};
+const semi = tank => (c, cell) => {
+  const b = new Body(), t = new Body(), f = new Body(), wheels = [...wheelSet([-6.35], 1.06, .52, .34), ...duals([-4.4, -3.2], 1.09, .52), ...duals([4.3, 5.45, 6.6], 1.09, .52)];
+  axles(b, [-6.35, -4.4, -3.2, 4.3, 5.45, 6.6], 1.02, .52); dirt(b, 1.235, 1.34, -4.4, 7, cell + 11, 40);
+  const head = ['#e8e7e1', '#c43a2c', '#2459a6', '#e8e7e1', '#3a3f45'][cell % 5];
+  cab(b, f, head, -7.42, -5.2, 1.18, 3.3, 1.02, cell);
+  b.box(2.2, .5, .5, 0, 3.4, -5.75, head, PAINT, -.35);
+  chassis(b, -6.9, 7.2, .52);
+  for (const z of [-4.4, -3.2]) for (const k of [-1, 1]) b.box(.62, .07, 1.0, k * .94, 1.12, z, '#1b1c1e', MATTE);
+  for (const k of [-1, 1]) { b.box(.62, .5, .03, k * .92, .55, -2.45, '#101113', MATTE); b.bar([k * .95, .78, -2], [k * .95, .78, 3.4], .08, STEEL, CHROME); b.bar([k * .95, .52, -2], [k * .95, .52, 3.4], .08, STEEL, CHROME); b.box(.12, 1.0, .12, k * .8, .55, -1.9, '#2b2e31', MATTE); }
+  b.tube(.32, .32, 1.3, -.88, .86, -5.0, STEEL, CHROME, 12, Math.PI / 2);
+  if (tank) tankBody(b, '#cfd4d8', -3.9, 6.9, 2.55, 1.16, cell);
+  else { cargo(b, c, -4.5, 7.3, 1.32, 3.92, 1.22, { ribs: .3 }); rust(b, 1.262, 1.34, 3.86, -4.4, 7.1, cell * 3, 34); }
+  rearEnd(b, t, 7.46, 1.22, 1.05, cell);
+  return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: 1.14, y: 1.28, zf: -7.5, zr: 7.48 }, shadow: [3, 15.6] };
+};
+
+const bus = coach => (c, cell) => {
+  const b = new Body(), t = new Body(), f = new Body(), hw = 1.22, floor = coach ? .48 : .38, top = coach ? 3.42 : 3.14, w0 = coach ? 1.9 : 1.38, w1 = coach ? 2.98 : 2.6, roofC = '#e9e7e0';
+  const wheels = [...wheelSet([-3.9], 1.04, .5, .34), ...wheelSet(coach ? [2.9, 4.05] : [3.5], .96, .5, .56)];
+  const base = coach ? c : c;
+  b.loft([[-5.98, hw * .92, floor + .1, w1 - .1, .22], [-5.82, hw, floor, w1 + .1, .24], [5.82, hw, floor, w1 + .1, .2], [5.96, hw * .95, floor + .08, w1, .18]], base);
+  b.loft([[-5.9, hw * .9, w1, top - .22, .2], [-5.6, hw * .985, w1, top, .26], [5.6, hw * .985, w1, top, .26], [5.9, hw * .92, w1, top - .14, .2]], coach ? roofC : c);
+  b.box(1.9, .24, coach ? 4.2 : 6, 0, top + .1, 1.2, '#d0d2ce', MATTE);
+  for (const k of [-1, 1]) {
+    const x = k * (hw + .012), band = (za, zb, ya, yb, color, surf) => { const q = [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]]; b.quad(...k < 0 ? q : q.slice().reverse(), color, surf); };
+    band(-5.6, 5.4, w0, w1 - .02, SIDE, GLASS);
+    for (let z = -4.3; z < 5.2; z += coach ? 1.7 : 1.35) b.bar([x, w0, z], [x, w1 - .02, z + (coach ? .28 : 0)], .075, DARK, MATTE);
+    b.bar([x, w0, -5.6], [x, w0, 5.4], .05, TRIM, MATTE);
+    b.box(.016, .12, 11.2, k * (hw + .008), w0 - .22, 0, roofC, MATTE);
+    if (coach) { for (let z = -2.6; z < 2.4; z += 1.25) { sideLine(b, hw, .7, 1.55, z, z); b.box(.02, .04, .2, k * (hw + .012), 1.42, z + .6, STEEL, CHROME); } b.bar([x, 1.05, -5.4], [x, 1.62, 5.5], .11, '#e8c34a', MATTE); }
+    b.bar([k * hw, w1 + .05, -5.7], [k * (hw + .2), w1 - .2, -6.2], .05, TRIM, MATTE); b.box(.14, .38, .12, k * (hw + .22), w1 - .42, -6.2, TRIM, MATTE);
+  }
+  for (const z of [-4.95, coach ? -4.95 : -.2]) for (const dz of [-.45, 0, .45]) b.bar([hw + .016, floor + .1, z + dz], [hw + .016, w1 - .05, z + dz], .03, dz ? DARK : SEAM, MATTE);
+  arches(b, wheels, hw);
+  const fz = -6.045;
+  b.quad([1.08, coach ? 1.35 : 1.22, fz], [-1.08, coach ? 1.35 : 1.22, fz], [-1.04, w1 - .08, fz + .045], [1.04, w1 - .08, fz + .045], PANE, GLASS);
+  driver(b, [coach ? 1.35 : 1.22, fz], [w1 - .08, fz + .045], -.62, true);
+  b.box(.04, w1 - 1.4, .02, 0, (w1 + 1.3) / 2, fz + .02, TRIM, MATTE);
+  b.box(1.5, .24, .04, 0, w1 + .12, -5.93, DARK, MATTE); b.box(1.1, .07, .02, 0, w1 + .12, -5.955, '#e8a02a', MATTE);
+  b.box(2.3, .34, .12, 0, floor + .14, -5.94, TRIM, MATTE);
+  b.plate(-6.012, floor + .18, .46, -1, cell);
+  lampPair(f, .8, floor + .52, -6.07, .5, .22, -1, .04);
+  housing(b, .8, floor + .52, -6.045, .52, .24, -1, '#8d949a');
+  b.box(.9, .2, .03, 0, floor + .52, -6.0, DARK, MATTE); for (let i = 0; i < 3; i++) b.box(.86, .014, .02, 0, floor + .46 + i * .06, -6.02, STEEL, CHROME);
+  b.box(2.3, .05, .02, 0, (coach ? 1.3 : 1.17), -6.04, STEEL, CHROME);
+  for (const k of [-1, 1]) { b.bar([k * .1, (coach ? 1.4 : 1.27), -6.07], [k * .85, (coach ? 1.7 : 1.55), -6.06], .025, DARK, MATTE); b.box(.12, .1, .02, k * 1.08, floor + .14, -6.012, AMBER, GLASS); }
+  const rz = 5.975;
+  b.box(1.96, .56, .03, 0, w1 - .42, rz, DARK, MATTE);
+  b.quad([-.92, w1 - .66, rz + .02], [.92, w1 - .66, rz + .02], [.9, w1 - .18, rz + .02], [-.9, w1 - .18, rz + .02], PANE, GLASS);
+  b.box(1.3, .17, .03, 0, w1 + .06, rz, DARK, MATTE); b.box(.5, .06, .012, 0, w1 + .06, rz + .024, '#e8a02a', MATTE);
+  if (coach) b.box(1.7, .07, .34, 0, top - .04, 5.86, c);
+  b.box(2.02, .86, .02, 0, floor + .86, rz + .006, col.set(base).multiplyScalar(.82).getStyle());
+  b.box(1.42, .62, .02, 0, floor + .86, rz + .018, DARK, MATTE);
+  for (let i = 0; i < 8; i++) b.box(1.36, .028, .03, 0, floor + .6 + i * .075, rz + .026, '#6d7277', CHROME);
+  b.bar([0, floor + .5, rz + .034], [0, floor + 1.22, rz + .034], .02, SEAM, MATTE);
+  for (const k of [-1, 1]) {
+    b.box(.22, .8, .04, k * 1.0, floor + .84, rz + .008, DARK, MATTE);
+    b.box(.14, .2, .012, k * 1.0, floor + .84, rz + .034, AMBER, GLASS);
+    b.box(.14, .14, .012, k * 1.0, floor + .55, rz + .034, '#e8ecef', GLASS);
+    b.box(.14, .05, .02, k * .7, top - .3, rz - .02, '#c8261c', MATTE);
+  }
+  lampPair(t, 1.0, floor + 1.09, rz + .034, .16, .24, 1);
+  b.box(2.36, .32, .12, 0, floor + .14, rz - .02, TRIM, MATTE);
+  b.plate(rz + .046, floor + .18, .46, 1, cell);
+  b.tube(.075, .075, .2, -.8, floor - .02, rz - .1, '#3a3d40', CHROME, 8, Math.PI / 2);
+  return { body: b.done(), tail: t.done(), head: f.done(), wheels, blink: { x: 1.0, y: floor + .84, zf: -6.03, zr: rz + .05 }, shadow: [3.1, 12.8] };
+};
+
+export const two = (kind, shirt, helmet, paintC) => {
+  const b = new Body(), bike = kind === 'bicycle', r = bike ? .34 : kind === 'motor' ? .31 : .24, z = bike ? .53 : .66, skin = '#c9956f', pants = bike ? '#17191d' : '#343b4a';
+  const ball = (rx, ry, rz, x, y, zz, color, surf = MATTE) => b.geo(new THREE.SphereGeometry(1, 9, 7).scale(rx, ry, rz).translate(x, y, zz), color, surf);
+  const limb = (p, q, w, color) => b.bar(p, q, w, color, MATTE);
+  let hip, sh, hand, foot;
+  if (bike) {
+    for (const [p, q] of [[[0, .34, .53], [0, .3, .06]], [[0, .3, .06], [0, .82, .18]], [[0, .82, .18], [0, .34, .53]], [[0, .3, .06], [0, .78, -.34]], [[0, .82, .18], [0, .8, -.34]], [[0, .9, -.37], [0, .34, -.53]]]) b.bar(p, q, .035, paintC);
+    for (const zz of [-.53, .53]) { b.geo(new THREE.TorusGeometry(.32, .022, 5, 20).rotateY(Math.PI / 2).translate(0, .34, zz), '#141517', MATTE); for (let i = 0; i < 4; i++) b.box(.008, .62, .008, 0, .34, zz, STEEL, CHROME, i * Math.PI / 4); }
+    b.box(.1, .04, .26, 0, .93, .2, DARK, MATTE); b.box(.44, .035, .04, 0, .97, -.4, DARK, MATTE);
+    hip = [0, .99, .17]; sh = [0, 1.36, -.14]; hand = [.19, .98, -.4]; foot = [.12, .3, .06];
+  } else {
+    const moto = kind === 'motor';
+    if (moto) { b.loft([[-.34, .1, .55, .82, .06], [-.1, .19, .5, .95, .08], [.18, .15, .5, .84, .06]], paintC); b.loft([[.14, .12, .6, .8, .05], [.66, .1, .66, .86, .05], [.92, .06, .74, .88, .03]], paintC); b.box(.22, .26, .4, 0, .42, -.05, '#4a4e53', CHROME); b.tube(.05, .06, .66, .17, .36, .55, '#9aa0a5', CHROME, 8, Math.PI / 2); }
+    else { b.loft([[.08, .14, .38, .72, .08], [.3, .2, .34, .8, .1], [.78, .19, .42, .82, .1], [.93, .12, .54, .76, .06]], paintC); b.box(.3, .07, .42, 0, .34, -.12, TRIM, MATTE); b.loft([[-.56, .13, .42, .78, .07], [-.46, .2, .34, 1.02, .1], [-.32, .17, .34, .96, .08]], paintC); b.tube(.04, .05, .4, .14, .28, .62, '#70757a', CHROME, 7, Math.PI / 2); }
+    b.box(.24, .08, .56, 0, moto ? .9 : .84, .34, DARK, MATTE);
+    for (const k of [-1, 1]) b.bar([k * .05, r, -z], [k * .05, .96, -.44], .045, '#8d9296', CHROME);
+    b.box(.62, .04, .05, 0, 1.07, -.4, DARK, MATTE);
+    for (const k of [-1, 1]) { b.bar([k * .22, 1.08, -.4], [k * .34, 1.24, -.42], .02, '#77797c', CHROME); ball(.055, .04, .02, k * .35, 1.26, -.42, '#4a5660', CHROME); }
+    b.box(.18, .1, .05, 0, 1.0, -.5, '#eef0e0', GLASS);
+    b.plate(z + .24, moto ? .66 : .56, .2, 1, kind === 'motor' ? 5 : 2);
+    b.box(.06, .05, .28, 0, moto ? .74 : .66, z + .1, TRIM, MATTE);
+    if (kind === 'scooter') { b.box(.34, .28, .3, 0, .96, .72, '#2b2e31', MATTE); }
+    hip = [0, moto ? 1.0 : .95, .22]; sh = [0, 1.44, moto ? -.04 : .1]; hand = [.27, 1.08, -.38]; foot = [.15, .38, moto ? .02 : -.18];
+  }
+  const mid = [0, (hip[1] + sh[1]) / 2, (hip[2] + sh[2]) / 2], lean = Math.atan2(sh[2] - hip[2], sh[1] - hip[1]);
+  b.geo(new THREE.CylinderGeometry(.19, .14, Math.hypot(sh[1] - hip[1], sh[2] - hip[2]), 9).scale(1, 1, .68).rotateX(lean).translate(...mid), shirt, MATTE);
+  ball(.2, .1, .12, sh[0], sh[1] - .03, sh[2], shirt); ball(.15, .1, .13, hip[0], hip[1], hip[2], pants);
+  for (const k of [-1, 1]) {
+    const s = [k * .2, sh[1] - .03, sh[2]], h = [k * hand[0], hand[1], hand[2]], el = [(s[0] + h[0]) / 2 + k * .07, (s[1] + h[1]) / 2 - .03, (s[2] + h[2]) / 2 + .04];
+    limb(s, el, .085, shirt); limb(el, h, .062, bike ? skin : shirt); ball(.04, .04, .05, ...h, bike ? skin : '#2a2c30');
+    const hp = [k * .1, hip[1], hip[2]], f = [k * foot[0], foot[1], foot[2]], knee = [k * .15, bike ? .66 : hip[1] - .1, bike ? -.1 : hip[2] - .42];
+    limb(hp, knee, .13, pants); limb(knee, f, .09, bike ? skin : pants); b.box(.1, .07, .22, f[0], f[1] - .02, f[2] - .04, '#222428', MATTE);
+  }
+  const head = [0, sh[1] + .18, sh[2] - .05];
+  limb([0, sh[1] - .02, sh[2]], head, .09, skin);
+  ball(.095, .11, .1, ...head, skin);
+  if (bike) ball(.125, .085, .15, 0, head[1] + .07, head[2] + .01, helmet, PAINT);
+  else { ball(.15, .14, .16, 0, head[1] + .035, head[2] + .015, helmet, PAINT); b.box(.2, .075, .04, 0, head[1] + .02, head[2] - .135, '#27313c', GLASS); }
+  const tl = new Body(); tl.box(.11, .07, .04, 0, bike ? .9 : kind === 'motor' ? .8 : .72, bike ? .34 : z + .2, '#ffffff');
+  return { body: b.done(), tail: tl.done(), wheels: bike ? [] : [[0, r, -z, .13], [0, r, z, .15]], shadow: [.7, bike ? 1.8 : 2] };
+};
+
+export const low = (kind, c, cell) => { LOW = true; try { return BUILD[kind](c, cell).body; } finally { LOW = false; } };
+export const BUILD = { sedan: car(SEDAN), taxi: car({ ...SEDAN, taxi: true }), hatch: car(HATCH), suv: car(SUV), mpv: car(MPV), van: car(VAN), pickup, box: rigid('box'), tank: rigid('tank'), dump: rigid('dump'), container: semi(false), tanker: semi(true), bus: bus(false), coach: bus(true) };
+
+const atlas = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 512, 512);
+  const kinds = [['#f4f4f0', '#141414'], ['#f4f4f0', '#b4161c'], ['#1f7a3e', '#f4f4f0']], numbers = ['BKD-5728', 'AGH-3061', 'RBE-9142', 'ATK-2705', 'BQF-6613', 'ALM-8350', 'KEA-417', 'TDC-926', '358-V7', 'KLB-2039', 'FAE-716', 'HBA-5082'];
+  numbers.forEach((text, i) => {
+    const [bg, ink] = kinds[i < 6 ? 0 : i < 9 ? 1 : 2], u = (i % 4) * 128, v = (i >> 2) * 128 + 24;
+    x.fillStyle = bg; x.fillRect(u, v, 128, 70); x.strokeStyle = ink; x.lineWidth = 3; x.strokeRect(u + 5, v + 6, 118, 58);
+    x.fillStyle = ink; x.font = '700 27px "Helvetica Neue",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, u + 64, v + 37, 108);
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+};
+
+const patch = (m, coat) => {
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'attribute float surf; varying float vSurf;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSurf = surf;');
+    s.fragmentShader = 'varying float vSurf;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+if (vSurf > 2.5) { roughnessFactor = .28; metalnessFactor = .85; } else if (vSurf > 1.5) { roughnessFactor = .85; metalnessFactor = 0.; } else if (vSurf > .5) { roughnessFactor = .06; metalnessFactor = .85; }`);
+    if (coat) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n material.clearcoat *= step(vSurf, .5);');
+    s.fragmentShader = s.fragmentShader.replace('#include <envmap_physical_pars_fragment>', '#include <envmap_physical_pars_fragment>').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n if (vSurf > .5 && vSurf < 1.5) reflectedLight.indirectSpecular *= 1.9;');
+  };
+  m.customProgramCacheKey = () => 'vehicle' + coat; return m;
+};
+
+let shared;
+export const materials = () => shared ??= (() => {
+  const map = atlas(), base = { vertexColors: true, map, roughness: .38, metalness: .28, side: THREE.DoubleSide };
+  return {
+    fine: patch(new THREE.MeshPhysicalMaterial({ ...base, clearcoat: .7, clearcoatRoughness: .08 }), 1),
+    plain: patch(new THREE.MeshStandardMaterial(base), 0),
+    tail: new THREE.MeshBasicMaterial({ color: '#8e140f', side: THREE.DoubleSide }),
+    brake: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, .12, .08), side: THREE.DoubleSide }),
+    head: new THREE.MeshBasicMaterial({ color: '#e6eff6', side: THREE.DoubleSide }),
+    lit: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.4, 1.9), side: THREE.DoubleSide }),
+  };
+})();
+
+const wheelGeo = () => {
+  const b = new Body(), n = 14;
+  b.geo(new THREE.CylinderGeometry(1, 1, .74, n, 1, true).rotateZ(Math.PI / 2), '#17181a', MATTE);
+  for (const k of [-1, 1]) {
+    b.geo(new THREE.CylinderGeometry(.9, 1, .13, n, 1, true).rotateZ(-k * Math.PI / 2).translate(k * .435, 0, 0), '#1d1e21', MATTE);
+    const face = (r0, r1, x, color, surf) => { const g = new THREE.RingGeometry(r0, r1, n).rotateY(k * Math.PI / 2).translate(k * x, 0, 0); b.geo(g, color, surf); };
+    face(.64, .9, .5, '#1d1e21', MATTE); face(.55, .64, .51, '#c4cace', CHROME); face(0, .55, .43, '#3c4044', MATTE);
+    for (let i = 0; i < 5; i++) b.box(.05, .5, .17, k * .48, Math.cos(i * 1.2566) * .34, Math.sin(i * 1.2566) * .34, '#b4babf', CHROME, i * 1.2566);
+    b.tube(.17, .17, .08, k * .5, 0, 0, '#9aa0a5', CHROME, 8, 0, Math.PI / 2);
+  }
+  return b.done();
+};
+const blobTex = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.filter = 'blur(6px)'; x.fillStyle = 'rgba(0,0,0,.95)'; x.fillRect(12, 9, 40, 46);
+  return new THREE.CanvasTexture(c);
+};
+
+const MAX = 640, M = new THREE.Matrix4(), L = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
+const SHIRTS = ['#c25a44', '#2f5f8a', '#d9a62c', '#48705a', '#33353b', '#e3e1da'], HELMETS = ['#e8e8e4', '#1b1d21', '#c0392b', '#2b5ea8', '#e0a526'], BODIES = ['#e4e5e2', '#22252a', '#b4352c', '#3a78b0', '#8a8f94'];
+function riders(scene, T, G, route) {
+  const kinds = ['central', 'wuling'].includes(route) ? ['motor', 'scooter', 'bicycle', 'bicycle', 'motor', 'bicycle'] : ['scooter', 'scooter', 'motor', 'scooter', 'motor', 'scooter'];
+  const made = new Map(), P = {}, list = route && T.width ? kinds.map((kind, i) => ({ kind, i, s: -1e9, v: 0, d: 0, off: 0, dir: i % 3 === 2 ? -1 : 1, g: null })) : [];
+  return (dt, O, m, out) => {
+    for (const c of list) {
+      const rel = c.s - G.s;
+      if (rel < -90 || rel > 1100 || !c.g) {
+        c.s = G.s + (c.g ? 420 : 90) + c.i * 110 + Math.random() * 90;
+        const key = c.kind + (c.i + (Math.random() * 3 | 0)) % 6;
+        let q = made.get(key); if (!q) made.set(key, q = two(c.kind, SHIRTS[+key.slice(-1)], HELMETS[(+key.slice(-1) * 2 + c.i) % 5], BODIES[+key.slice(-1) % 5]));
+        if (c.g) scene.remove(c.g);
+        c.g = new THREE.Group(); const body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true; c.g.add(body, new THREE.Mesh(q.tail, m.tail)); c.g.userData = { wheels: q.wheels, shadow: q.shadow }; scene.add(c.g);
+        c.v = c.kind === 'bicycle' ? 3.5 + Math.random() * 2 : c.kind === 'scooter' ? 10 + Math.random() * 3 : 13 + Math.random() * 4; c.off = 0;
+      }
+      c.s += c.v * dt * c.dir;
+      c.g.visible = c.s > 5 && c.s < T.length - 5 && !T.inTunnel?.(c.s) && !(c.dir < 0 && T.oneway?.(c.s));
+      if (!c.g.visible) continue;
+      const W = T.width(c.s), edge = c.dir > 0 ? W - .34 : .34, gap = c.s - G.s;
+      let off = 0, fear = 0;
+      for (const o of [G, ...G.rivals ?? []]) {
+        if (o.on === false) continue;
+        const e = c.s - o.s; if (!(e > -4 && e < 22)) continue;
+        const near = Math.abs(edge - o.d); if (near < 2.6) fear = Math.max(fear, 1), off = Math.max(off, .28);
+        if (e < 5 && Math.abs(edge + c.dir * off - o.d) < 1.35) off = Math.max(off, (o.d - edge) * c.dir + 1.4);
+      }
+      c.off += (off - c.off) * Math.min(1, dt * (off > c.off ? 9 : 1.5));
+      c.d = edge + c.dir * c.off;
+      T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z);
+      const wob = fear ? Math.sin(c.s * 2.3) * .09 : Math.sin(c.s * .5 + c.i) * (c.kind === 'bicycle' ? .035 : .012);
+      c.g.rotation.set(Math.atan((T.roadY(Math.min(T.length, c.s + 2)) - T.roadY(Math.max(0, c.s - 2))) / 4) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0), wob, 'YXZ');
+      out.push(c);
+    }
+  };
+}
+
+export function fleet(scene, cars, T, G, route) {
+  const two2 = riders(scene, T, G, route), extra = [];
+  const m = materials(), wheels = new THREE.InstancedMesh(wheelGeo(), m.plain, MAX), shadows = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: blobTex(), color: '#000', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 80);
+  for (const q of [wheels, shadows]) { q.frustumCulled = false; q.count = 0; scene.add(q); }
+  wheels.receiveShadow = true; shadows.renderOrder = 1;
+  return function sync(dt, night, fine, O) {
+    let n = 0, k = 0;
+    extra.length = 0; two2(G.mode === 'pause' ? 0 : dt, O, m, extra);
+    for (const c of [...cars, ...extra]) {
+      const g = c.g; if (!g.visible || !g.parent) { c.last = null; continue; }
+      const u = g.userData, [body, tail, head] = g.children, last = c.last ??= { v: c.v, d: c.d, lat: 0, acc: 0, roll: 0, pitch: 0, brake: 0 };
+      if (dt > .001) {
+        const acc = clamp((c.v - last.v) / dt, -12, 12), lat = clamp((c.d - last.d) / dt, -4, 4);
+        last.acc += (acc - last.acc) * Math.min(1, dt * 6);
+        const side = clamp((lat - last.lat) / dt, -6, 6) * (c.dir ?? 1);
+        last.roll += (clamp(side * .012, -.035, .035) - last.roll) * Math.min(1, dt * 5);
+        last.pitch += (clamp(last.acc * .004, -.022, .016) - last.pitch) * Math.min(1, dt * 5);
+        last.brake = acc < -1.4 ? .45 : last.brake - dt;
+        last.lat += (lat - last.lat) * Math.min(1, dt * 8); last.v = c.v; last.d = c.d;
+        u.spin = (u.spin ?? 0) - c.v * dt;
+      }
+      const soft = c.wreck ? 0 : c.heavy ? .6 : 1;
+      body.material = fine ? m.fine : m.plain;
+      const away = Math.abs(c.s - G.s) > 60 && !c.wreck;
+      if (u.lod && !body.userData.whole) body.geometry = u.lod[away ? 1 : 0];
+      body.castShadow = !away;
+      if (head) {
+        for (const q of [body, tail, head]) q.rotation.set(last.pitch * soft, 0, last.roll * soft);
+        if (!(c.lamp > 0)) tail.material = last.brake > 0 ? m.brake : m.tail;
+        const flash = g.userData.flash > 0 ? (g.userData.flash -= dt) : c.dir < 0 ? c.lamp : 0;
+        head.material = flash > 0 ? (flash * 7 % 1 < .5 ? m.lit : m.head) : night > .25 || T.inTunnel?.(c.s) || T.inShed?.(c.s) ? m.lit : m.head;
+      }
+      g.updateMatrix();
+      for (const [x, r, z, w] of away && Math.abs(c.s - G.s) > 140 ? [] : u.wheels) {
+        if (n >= MAX) break;
+        M.compose(V.set(x, r, z), Q.setFromEuler(E.set((u.spin ?? 0) / r, 0, 0)), S.set(w, r, r)); wheels.setMatrixAt(n++, L.multiplyMatrices(g.matrix, M));
+      }
+      if (k < 80 && Math.abs(g.rotation.z) < .4) { M.compose(V.set(0, .03, 0), Q.identity(), S.set(u.shadow[0], 1, u.shadow[1])); shadows.setMatrixAt(k++, L.multiplyMatrices(g.matrix, M)); }
+    }
+    wheels.count = n; shadows.count = k; wheels.instanceMatrix.needsUpdate = shadows.instanceMatrix.needsUpdate = true;
+  };
+}

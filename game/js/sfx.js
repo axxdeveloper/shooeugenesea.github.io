@@ -89,7 +89,7 @@ export function sfx(get, G, T, course, cars) {
   let quiet = 0, last = 0, lastAt = 0, clock = 0, next = 0, hot = null, glare = null, voices = [];
   const met = new WeakMap(), flashing = new Set();
   const dark = c => { const m = c.head; if (m) m.material = c.plain; c.head = null; flashing.delete(c); };
-  const flash = (c, len) => { const m = c.head ?? lamp(c, true); if (!m) return; if (!c.head) c.head = m, c.plain = m.material; glare ??= c.plain.clone(); glare.color.setRGB(5, 4.6, 3.4); c.flash = len; flashing.add(c); };
+  const flash = (c, len) => { c.g.userData.flash = len; };
   const A = {}, B = {}, P = {};
   const sight = (c, rel) => {
     T.pos(c.s, c.d, A); T.pos(G.s, G.d, B); const n = Math.min(8, Math.max(2, Math.ceil(rel / 25)));
