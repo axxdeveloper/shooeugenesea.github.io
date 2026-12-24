@@ -325,7 +325,7 @@ export default function (world) {
     strip(lay((s, c, y) => [[c - 5.2, y, TARMAC], [c, y, TARMAC], [c + 5.2, y, TARMAC]]), M.road);
     for (const e of [-4.4, 4.5]) strip(lay((s, c, y) => [[c + e - .07, y + .025], [c + e + .07, y + .025]]), M.white);
     for (let s = Math.ceil(s0 / 10) * 10; s < s1 - 4; s += 10) strip(lay((s, c, y) => [[c - .07, y + .025], [c + .07, y + .025]]), M.white, { a: s, b: s + 4 });
-    for (const [e, tall] of [[5.3, .55], [-5.3, .55]]) strip(lay((s, c, y) => [[c + e - .22, y - .05], [c + e - .12, y + tall], [c + e + .12, y + tall], [c + e + .22, y - .05]]), M.conc, { uv: (s, d, y) => [s / 4, (d + y) / 3] });
+    for (const e of [5.3, -5.3]) strip(lay((s, c, y) => { const tall = e < 0 && s > 29200 ? .25 : .55; return [[c + e - .22, y - .05], [c + e - .12, y + tall], [c + e + .12, y + tall], [c + e + .22, y - .05]]; }), M.conc, { uv: (s, d, y) => [s / 4, (d + y) / 3] });
     strip(lay((s, c, y) => T.onBridge(s) ? [[c - 5.5, y], [c - 5.5, y - .6], [c - 4.2, y - 1.7], [c + 4.2, y - 1.7], [c + 5.5, y - .6], [c + 5.5, y]] : [[c - 6.6, y - 1.8], [c - 5.4, y - .05], [c + 5.4, y - .05], [c + 6.6, y - 1.8]]), M.conc, { uv: (s, d, y) => [s / 6, (d + y) / 6], shadow: true });
     const piers = [];
     every(15, 30, s0, s1, s => { if (!offAt(s) || !T.onBridge(s)) return; const d = c(s), g = Math.max(q.ground(s, d), -3) - 1.5, top = Y(s) - 1.6; if (top - g > 1.5) piers.push([s, d, (top + g) / 2, 4, top - g, 1.8]); });
@@ -416,7 +416,7 @@ export default function (world) {
         n++;
       }
       for (const { mesh } of fleet) { mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
-      if (st.G?.mode === 'race' && said < X1 && st.s >= X1 && st.s - said < 200) st.G.say?.('蘭陽平原', '左側外海就是龜山島', 3.5);
+      if (st.G?.mode === 'race' && said < X1 && st.s >= X1 && st.s - said < 200) st.G.say?.('蘭陽平原', '右側是雪山山脈', 3.5);
       said = st.s;
     },
   });

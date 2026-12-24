@@ -43,7 +43,7 @@ export const grime = (m, fade = .16) => wrap(m, 'grime' + fade, s => {
     diffuseColor.rgb *= (1. - .34 * streak) * (.84 + .3 * kn(vec2(u * .45, y * .55) + 9.));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), ${fade.toFixed(2)}); }`);
 });
-export const POST_HEAD = 'uniform float near, far, haze, ao, focal; uniform vec3 hazeCol; uniform vec2 texel;\n';
+export const POST_HEAD = 'uniform float near, far, haze, ao, focal, thin; uniform vec3 hazeCol; uniform vec2 texel;\n';
 export const POST_SCENE = `
     if (o.a > .5) { highp float d0 = texture2D(z, u).r;
       if (d0 < .999999) { highp float k = far - near, w0 = (far - d0 * k) / (near * far); float dist = 1. / w0;
@@ -52,7 +52,7 @@ export const POST_SCENE = `
             highp float wa = (far - texture2D(z, u + off).r * k) / (near * far), wb = (far - texture2D(z, u - off).r * k) / (near * far);
             float c = ((wa + wb) * .5 - w0) / w0; occ += smoothstep(.008, .045, c) * (1. - smoothstep(.06, .14, max(wa, wb) / w0 - 1.)) * step(.5, min(texture2D(t, u + off).a, texture2D(t, u - off).a)); }
           s *= 1. - ao * min(occ * .26, .5) * (1. - smoothstep(28., 45., dist)); }
-        s = mix(s, hazeCol, min(.6, 1. - exp(-max(dist - 50., 0.) / 2200.)) * haze); } }
+        s = mix(s, hazeCol, min(.6, 1. - exp(-max(dist - 50., 0.) / 2200.)) * haze * (1. - thin * smoothstep(1500., 3500., dist))); } }
 `;
 export const POST_GRADE = `
     { vec3 c = gl_FragColor.rgb; float l = dot(c, vec3(.299, .587, .114)), g = clamp((c.g - max(c.r, c.b)) * 5., 0., 1.);
@@ -63,7 +63,7 @@ export const POST_GRADE = `
       c *= 1. - .17 * smoothstep(.32, .8, length((u - .5) * vec2(1.1, 1.)));
       gl_FragColor.rgb = c + (fract(sin(dot(gl_FragCoord.xy, vec2(41.3, 289.1))) * 43758.5453) - .5) / 160.; }
 `;
-export const postUniforms = () => ({ near: { value: .1 }, far: { value: 9000 }, haze: { value: 0 }, ao: { value: 0 }, focal: { value: 500 }, hazeCol: { value: new THREE.Color() }, texel: { value: new THREE.Vector2() } });
+export const postUniforms = () => ({ near: { value: .1 }, far: { value: 9000 }, haze: { value: 0 }, thin: { value: 0 }, ao: { value: 0 }, focal: { value: 500 }, hazeCol: { value: new THREE.Color() }, texel: { value: new THREE.Vector2() } });
 const TINT = new THREE.Color(.9, .97, 1.08);
 export const postFrame = (u, cam, rt, scene, night, lite) => {
   detail.value = lite ? 0 : 1;

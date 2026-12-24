@@ -126,12 +126,14 @@ export default function (world) {
   const riseAt = (s, side, e) => { const p = point(s, side, e, {}); return height(p.x, p.z) - T.roadY(clamp(s, 0, T.length - 1)); };
   world.ownWall = (s, side) => {
     if (inside(GRASS, s) || calla(s, side) || paddy(s, side) || inside(BAYAN, s) || s > 9850 && s < 10100 && side < 0) return .05;
-    if (s < 1150 || s > 11000) return 0;
+    if (s < 1150 || s > 31000 || s > 13200 && s < 18600) return 0;
     if (gate(s, side, 15) || dorm(s, side, 9) || s > SHOPS[0] - 10 && s < SHOPS[1] + 10 || CLOSED.some(([a, b, k]) => k === side && s > a - 8 && s < b + 8)) return .05;
     const r = riseAt(s, side, 6), p = point(s, side, 2.5, {});
+    if (s > 11000) { const near = riseAt(s, side, 4.6); return near > 2.2 && riseAt(s, side, 9) > 4 && noise(s / 140, side * 4.1 + 2) >= .46 && world.roadDist(p.x, p.z) > 1.2 ? clamp(near * .5, 1.1, 1.9) : .05; }
     return r > .5 && world.roadDist(p.x, p.z) > 1.2 ? clamp(1.3 + r * .35, 1.5, 2.8) : .05;
   };
 
+  const wallH = (s, side) => [-9, -3, 3, 9].reduce((a, k) => { const v = open(s + k) ? world.ownWall(clamp(s + k, 0, T.length - 1), side) : 0; return a + (v < .5 ? 0 : v); }, 0) / 4;
   const yard = (s, side, e, rs, re, dy = -.15) => ({ ...point(s, side, e, {}), s, side, e, rs, re, y: T.roadY(s) + dy });
   const pads = [yard(9970, -1, 16, 40, 12), yard(14330, 1, 13, 26, 9), yard(25300, -1, 62, 16, 12, -5)];
   world.shapers.push((x, z, h) => { for (const a of pads) if (Math.abs(x - a.x) < a.rs + 16 && Math.abs(z - a.z) < a.rs + 16) h = lerp(h, a.y, 1 - smooth(a.rs, a.rs + 14, Math.hypot(x - a.x, z - a.z))); return h; });
@@ -387,8 +389,8 @@ export default function (world) {
       inst(flowerG, flowerM, list); yield;
     }
     for (const [v, side] of VILLAS) for (const [a, b] of [[-14, -2.3], [2.3, 14]]) if (v + b > s0 && v + a < s1) strip(s => { const d = at_(s, side, 3.9), Y = T.roadY(s); return [[d, Y - 1.8], [d, Y + 2], [d + side * .45, Y + 2.05], [d + side * .5, Y - 1.8]]; }, stoneM, { a: v + a, b: v + b, uv: (s, d, h) => [s / 2.8, (h * 1.5 + d * side) / 1.6] });
-    if (s1 > 1150 && s0 < 11000) for (const side of [-1, 1]) {
-      strip(s => { if (s < 1150 || s > 11000 || !open(s) || Math.floor(s / 260) % 4 === 3) return null; const h = world.ownWall(s, side); if (h < .5) return null; const d = at_(s, side, 1.38), Y = T.roadY(s); return [[d, Y - .2], [d + side * .3, Y + h + .1], [d + side * .75, Y + h + .12]]; }, stoneM, { a: s0, b: s1, uv: (s, d, h) => [s / 2.6, (h * 1.6 + d * side) / 1.7] });
+    if (s1 > 1150 && s0 < 31000) for (const side of [-1, 1]) {
+      strip(s => { if (s < 1150 || s > 31000 || !open(s) || s < 11000 && Math.floor(s / 260) % 4 === 3) return null; const h = wallH(s, side); if (h < .15) return null; const d = at_(s, side, 1.38), Y = T.roadY(s); return [[d, Y - .2], [d + side * .3, Y + h + .1], [d + side * .75, Y + h + .12]]; }, stoneM, { a: s0, b: s1, uv: (s, d, h) => [s / 2.6, (h * 1.6 + d * side) / 1.7] });
       yield;
     }
     if (s1 > 1150 && s0 < 9600) {

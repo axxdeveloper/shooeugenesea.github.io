@@ -90,7 +90,7 @@ export default function (world) {
       }
 
       const m = K.mesh(false); if (m) group.add(m);
-      if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); group.add(new THREE.LineSegments(g, wireM)); }
+      if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); g.computeBoundingSphere(); const { center, radius } = g.boundingSphere, lod = new THREE.LOD(); lod.position.copy(center); g.translate(-center.x, -center.y, -center.z); lod.addLevel(new THREE.LineSegments(g, wireM), 0); lod.addLevel(new THREE.Object3D(), radius + 90); group.add(lod); }
       const t = q.inst(F.shrub, F.leaves, grove); if (t) t.userData.shared = true;
     },
   });

@@ -126,9 +126,9 @@ export function barriers(world, q) {
         line([[.14, 1.02], [.14, 1.14]], M.steel);
         each(3, .14, .5, .08, .62, '#a9b0b3');
       } else if (kind === 'deck') {
-        solid([[0, -.02], [0, .28], [.3, .28], [.3, -.02]], M.conc);
-        line([[.14, .66], [.14, .76]], M.steel); line([[.14, .96], [.14, 1.04]], M.steel);
-        each(3, .12, .28, .07, .74, '#a9b0b3');
+        solid([[0, -.02], [0, .14], [.3, .14], [.3, -.02]], M.conc);
+        line([[.14, .5], [.14, .57]], M.steel);
+        each(3, .12, .14, .06, .52, '#a9b0b3');
       } else if (kind === 'seawall') solid([[0, -.15], [0, .75], [.16, .75], [.54, -1.8]], M.conc);
       else if (kind === 'parapet') {
         line([[0, -.15], [0, .26]], MATS.verge, DARK);
