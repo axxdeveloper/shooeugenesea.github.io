@@ -6,13 +6,23 @@ import { MATS } from './eworld.js';
 const col = h => new THREE.Color(h).toArray();
 const STONE = [col('#a5a49a'), col('#8f8e86'), col('#b2afa3')], DARK = col('#66645a'), RAILW = col('#dedfd9'), DIRT = col('#8a8270');
 const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
-let postM = null;
+let postM = null, boardM = null;
+export const CLOSED = [[159370, 159450, -1], [169470, 169560, 1], [226240, 226310, -1], [258000, 258080, -1], [258062, 258110, 1], [263960, 264110, 1], [270100, 270740, 1], [339180, 339320, 1], [339870, 339950, 1], [394270, 394500, 1], [445225, 445290, 1]];
+const cone = new THREE.CylinderGeometry(.045, .18, .72, 8).translate(0, .36, 0), band = new THREE.CylinderGeometry(.088, .118, .16, 8, 1, true).translate(0, .4, 0), board = new THREE.PlaneGeometry(1, .56);
+const boardMat = (label = '封閉', bg = '#c4231c', w = 256) => {
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: 144 }), x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, w, 144); x.strokeStyle = '#fff'; x.lineWidth = 10; x.strokeRect(9, 9, w - 18, 126);
+  x.fillStyle = '#fff'; x.font = '900 84px "PingFang TC", "Noto Sans TC", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, w / 2, 76, w - 40);
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+};
 
 export function barrierKind(world, s, side, ground) {
   const T = world.T;
   if (T.inTunnel(s)) return 'tunnel';
   if (T.inShed(s)) return 'shed';
   if (T.onBridge(s)) return 'bridge';
+  if (CLOSED.some(q => q[2] === side && s >= q[0] && s <= q[1])) return 'closed';
   if (world.seaWall?.(s, side)) return s > 150000 && s < 166000 ? 'parapet' : 'seawall';
   if ((townAt(s) ?? 'farm') !== 'farm') return 'town';
   const e = T.barrier(s, side).e, d = side > 0 ? T.width(s) + e + 3.5 : -e - 3.5;
@@ -23,7 +33,7 @@ export function barrierKind(world, s, side, ground) {
 }
 
 export function barriers(world, q) {
-  const { T, s0, s1, strip, inst, group, at } = q, Y = s => T.roadY(s), posts = [];
+  const { T, s0, s1, strip, inst, group, at } = q, Y = s => T.roadY(s), posts = [], cones = [], bands = [], boards = [];
   postM ??= new THREE.MeshStandardMaterial({ roughness: .55, metalness: .2 });
   for (const side of [-1, 1]) {
     const d = (s, o) => { const e = T.barrier(s, side).e + o; return side > 0 ? T.width(s) + e : -e; };
@@ -47,7 +57,15 @@ export function barriers(world, q) {
           g.setIndex(rows.slice(2).flatMap((_, k) => [0, k + 1, k + 2])); g.computeVertexNormals(); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; group.add(mesh);
         }
       };
-      if (kind === 'tunnel') {
+      if (kind === 'closed') {
+        solid([[.2, -.15], [.2, .42], [.3, .42], [.3, -.15]], M.conc);
+        for (let s = Math.ceil(a / 2) * 2; s < b; s += 2) {
+          const red = s % 4 === 0 ? '#c9261d' : '#e8e7e2';
+          posts.push([s, d(s, .14), Y(s), .24, .62, 1.45, 0, red], [s, d(s, .14), Y(s) + .62, .14, .16, 1.3, 0, red]);
+          cones.push([s + 1, d(s + 1, .2), Y(s + 1), 1, 1, 1, 0, new THREE.Color('#f26a10')]); bands.push([s + 1, d(s + 1, .2), Y(s + 1)]);
+        }
+        for (let s = Math.ceil(a / 24) * 24 + 1; s < b; s += 24) { posts.push([s, d(s, .55), Y(s), .08, .95, .08, 0, '#8d9092']); boards.push([s - .08, d(s, .55), Y(s) + 1.2]); }
+      } else if (kind === 'tunnel') {
         line([[-.33, -.012], [0, -.012]], MATS.verge, DIRT);
         solid([[0, -.05], [0, .3], [.17, .3], [.17, -.05]], M.conc);
       } else if (kind === 'shed') solid([[0, -.15], [0, .45], [.25, .45], [.25, -.15]], M.conc);
@@ -77,6 +95,13 @@ export function barriers(world, q) {
       }
     }
   }
+  for (const [s, label] of [[45380, '宜蘭縣界']]) if (s >= s0 && s < s1) {
+    const W = T.width(s), h = W / 2 + 2.9, face = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), boardMat(label, '#0b6b41', 576)), p = at(s, W / 2, Y(s) + 6.3);
+    face.position.set(p.x, p.y, p.z); face.rotation.y = -p.h; group.add(face);
+    for (const e of [-1, 1]) posts.push([s + .15, W / 2 + e * h, Y(s) - .5, .3, 7.6, .3, 0, '#8d9092']);
+    posts.push([s + .15, W / 2, Y(s) + 5.45, h * 2, .16, .16, 0, '#8d9092'], [s + .15, W / 2, Y(s) + 7.05, h * 2, .16, .16, 0, '#8d9092']);
+  }
   const list = posts.map(p => [p[0], p[1], p[2], p[3], p[4], p[5], p[6], new THREE.Color(p[7])]);
   inst(unit, postM, list);
+  inst(cone, postM, cones); inst(band, postM, bands); if (boards.length) inst(board, boardM ??= boardMat(), boards);
 }

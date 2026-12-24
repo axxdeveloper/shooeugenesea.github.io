@@ -40,7 +40,7 @@ export class Course {
   next(s) { const a = this.areas.find(a => a.s0 >= s), e = this.exit; return e && e.s0 >= s && !(a && a.s0 < e.s0) ? e : a; }
   lo(s) { let v = this.T.lo(s); const a = this.next(s); if (a && s > a.s0 - a.fun) v = Math.max(v, lerp(.1, a.d0 + a.lo(0), smooth(a.s0 - a.fun, a.s0 - a.fun * .3, s))); return v; }
   hi(s) { return this.T.hi?.(s) ?? this.T.width(s) + 1.7 + this.T.ramp(s); }
-  bounds(o) { return o.br ? [o.br.d0 + o.br.lo(o.u), o.br.d0 + o.br.hi(o.u)] : [this.lo(o.s), this.hi(o.s)]; }
+  bounds(o) { const b = o.br; return b ? [Math.max(b.d0 + b.lo(o.u), b.kind === 'off' ? .1 - b.at(b.d, o.u) + b.d0 : -1e9), b.d0 + b.hi(o.u)] : [this.lo(o.s), this.hi(o.s)]; }
   curve(o) { return o.br ? o.br.curve(o.u) : this.T.curve(o.s); }
   mid(o) { const b = o.br, m = this.T.width(o.s) / 2 + this.T.ramp(o.s); return b ? lerp(m, b.d0, smooth(0, 90, b.kind === 'on' ? b.L - o.u : b.kind === 'off' ? o.u : Math.min(o.u, b.L - o.u))) : m; }
   sync(o) { if (o.br) { const b = o.br, e = o.d - b.d0; o.s = b.at(b.s, o.u) - Math.sin(b.at(b.h, o.u) - this.T.heading(b.at(b.s, o.u))) * e; } o.c = this.c(o); o.pit = !!o.br && !o.br.kind; }
@@ -57,7 +57,7 @@ export class Course {
   slope(o) { return (this.pose(o, 8, o.d).y - this.pose(o, -8, o.d).y) / 16; }
   shut(s, d, car) {
     const a = this.areas.find(a => s > a.s0 - a.fun - 60 && s < a.s1 + 150); if (a) return a;
-    for (const r of this.ramps) { const on = r.kind === 'on', from = on ? r.s0 : r.s0 - r.fun - 60, to = on ? r.s1 + 300 : r.s1; if (s <= from - 320 || s >= to) continue; if (s < from) { if (car) car.lane = Math.min(car.lane, Math.max(0, this.T.laneCount(s) - 3)); } else if (d > this.T.width(s) - 2 * 3.65) return r; }
+    for (const r of this.ramps) { const on = r.kind === 'on', from = on ? r.s0 : r.s0 - r.fun - 60, to = on ? r.s1 + 300 : r.s1; if (s <= from - 320 || s >= to) continue; if (s < from) { if (car) car.lane = Math.min(car.lane, Math.max(0, this.T.laneCount(s) - 3)); } else if (on && s < r.s1 + 80 || d > this.T.width(s) - 2 * 3.65) return r; }
   }
 }
 export { buildRest } from './stations.js';

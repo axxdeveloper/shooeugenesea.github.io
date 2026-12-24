@@ -5,6 +5,7 @@ import { M } from '../world.js';
 import { roadFinder, shaper, paint, CoastMap, paintLand, params, coastal, shoreDist, HARBOUR, viewCap, coastRibbon, despike } from './shore.js';
 import { coarseH } from './erelief.js';
 import { makeSea, hideFarWater, prepare } from './sea.js';
+import { gaps } from './sights.js';
 
 const std = o => new THREE.MeshStandardMaterial({ roughness: .95, ...o });
 const lumpy = (g, amt, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * (Math.sin(x * 5.1 + seed) * Math.sin(y * 4.3 + seed * 2) + Math.sin(z * 6.7 + x * 3.1 + seed)) / 2; p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
@@ -108,7 +109,7 @@ export default function (world) {
     return km > 150 && km < 166 ? c.dist < 700 : (km > 270.8 && km < 283.8 || km > 372 && km < 377 || km > 208 && km < 209.2) && c.dist < 120;
   };
   prepare();
-  world.viewCap = viewCap(T);
+  { const open = viewCap(T), gap = gaps(T); world.viewCap = (x, z) => Math.min(open(x, z), Math.max(2, gap(x, z))); world.sightGap = gap; }
   world.shapers.push(despike(T));
   world.shapers.push((x, z, h) => Math.min(h, world.viewCap(x, z)));
   world.shapers.push(shaper(T, road));

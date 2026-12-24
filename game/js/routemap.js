@@ -47,6 +47,9 @@ export class RouteMap {
     used.push([s0[0] - 6, s0[1] - 6, s0[0] + 6, s0[1] + 6], [s1[0] - 8, s1[1] - 8, s1[0] + 8, s1[1] + 8]); for (const { p } of areas) used.push([p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4]);
     const nameOf = i => STAGES[i]; label(s0, nameOf(G.full ? 0 : G.stage)[2], '#fff', true); label(s1, (G.full ? STAGES.at(-1) : nameOf(G.stage))[3], '#fff', true);
     for (const { q, p } of areas) label(p, short(q.name), '#9cc8ff', !G.full);
+    const seen = (G.sights ?? []).map(q => ({ q, c: this.K.of(q.s) })).filter(q => q.c > s0[2] + 200 && q.c < s1[2] - 200).map(({ q }) => ({ q, p: m(...(o => [o.x, o.z])(this.T.pos(q.s, this.T.width(q.s), {}))) }));
+    for (const { p } of seen) { b.beginPath(); b.arc(p[0], p[1], small ? 2.5 : 3, 0, 7); b.fillStyle = '#ffd23a'; b.fill(); b.lineWidth = 1.2; b.strokeStyle = '#04110b'; b.stroke(); }
+    if (!small) for (const { q, p } of seen) label(p, q.name, '#ffd23a');
     const names = new Set([nameOf(G.full ? 0 : G.stage)[2], (G.full ? STAGES.at(-1) : nameOf(G.stage))[3]].map(short)), ics = T.ic.filter(q => q[0] > L.from + (L.to - L.from) * .08 && q[0] < L.to - (L.to - L.from) * .08 && !/服務區|休息站/.test(q[1]));
     for (let i = 1, done = 0; i < n && done < n - 1; i++) { const want = L.from + (L.to - L.from) * i / n, near = ics.filter(q => !names.has(short(q[1]))).sort((u, v) => Math.abs(u[0] - want) - Math.abs(v[0] - want))[0]; if (!near || Math.abs(near[0] - want) > (L.to - L.from) / n) continue; names.add(short(near[1])); const q = T.pos(near[0], T.axis?.(near[0]) ?? T.width(near[0]) / 2, {}), p = m(q.x, q.z), before = used.length; label(p, short(near[1]), '#d4ddd7'); if (used.length > before) { done++; x.fillStyle = '#d4ddd7'; x.beginPath(); x.arc(p[0], p[1], 2, 0, 7); x.fill(); } }
     for (const { p } of areas) { x.beginPath(); x.arc(p[0], p[1], small ? 3.5 : 4.5, 0, 7); x.fillStyle = '#4f9dff'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#fff'; x.stroke(); }

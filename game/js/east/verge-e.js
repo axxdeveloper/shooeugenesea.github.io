@@ -250,6 +250,7 @@ export default function (world) {
     const place = (kind, s, side, e, scale, tint, o = {}) => {
       const reach = (RAD[kind] ?? 3) * scale; if (e < 32 && inTown(s)) return false; if (e < reach + 5 && (T.inTunnel(clamp(s - reach, 0, T.length - 1)) || T.inTunnel(clamp(s + reach, 0, T.length - 1)))) return false;
       const d = edge(s, side, e), p = T.pos(clamp(s, 0, T.length - 1), d, P), x = p.x, z = p.z, h = p.h;
+      if (world.sightGap?.(x, z) < 1e8 && (HIGH[kind] ?? 2.6) * scale > 1.6) return false;
       const other = world.roadDist(x, z, s); if (other < (o.over ? 2.2 : 1.1)) return false;
       if (world.roadDist(x, z) < Math.max(.7, (RAD[kind] ?? 0) * scale - .4)) return false;
       const y = o.y ?? Math.max(q.groundAt(x, z), o.floor ?? -1e9); if (y < .4 || y > Y(s) + (o.hi ?? 60)) return false;

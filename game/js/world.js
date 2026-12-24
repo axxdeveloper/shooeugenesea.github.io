@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { LANE, clamp, lerp, noise, rng, smooth, zone } from './track.js';
 import { box, cyl, merge, paint } from './cars.js';
 import { Terrain, landMaterial, height, night, CELL } from './relief.js';
-import { Landmarks } from './landmarks.js';
+import { Landmarks, hides, lid } from './landmarks.js';
 import { verge, greenness, leafMat, sight, lit, wind, PLANTS, CUTS, BELTS, PADDY, within } from './verge.js';
 import { facadeMaterial } from './facades.js';
 export const CH = 400;
@@ -144,6 +144,7 @@ export class World {
     const X = new THREE.Object3D(), batch = new Map(), lod = [], inst = (geo, mat, list, shadow, own) => {
       const big = mat === M.build || mat === M.corr || geo === roofGeo; if (T.areas.length) list = list.filter(q => !T.blocked(q[0], q[1]) && !T.onLoop(q[0], q[1], big ? Math.max(8.6, Math.hypot(q[3], q[5]) / 2 + 4) : 8.6));
       if (!own) list = list.filter(([s, d]) => { const e = Math.abs(d) - W(s); return !(d > 0 ? e > 4.4 && e < (big ? 40 : 22) && within(CUTS, s) : e > 6.5 && e < (big ? 115 : 105) && within(PADDY, s)); }); if (!list.length) return;
+      if (!own && (mat === M.leaf || mat === M.prop || mat === leafMat || big)) { if (!geo.boundingBox) geo.computeBoundingBox(); list = list.filter(([s, d, y, , sy = 1]) => { const p = T.pos(s, d, P); return !hides(T, p.x, p.z, y + geo.boundingBox.max.y * sy); }); if (!list.length) return; }
       const k = geo.id + ':' + mat.id + ':' + !!shadow + !!own; (batch.get(k) ?? batch.set(k, { geo, mat, shadow, own, list: [] }).get(k)).list.push(...list);
     };
     const flush = function* () { let done = 0; for (const { geo, mat, shadow, own, list } of batch.values()) {
@@ -155,7 +156,7 @@ export class World {
     const underDeck = (s, d) => [T.deckR(s), T.deckL(s)].some(q => q && d > q[0] - 5 && d < q[1] + 5);
     const Y = s => T.roadY(s), G = s => T.at(T.gy, s), W = s => T.width(s), ruv = (s, d) => [d / LANE, (s - s0) / 4], cuv = (s, d, y, j) => [(s - s0) / 6, j * .35];
     // the terrain mesh is coarser than the ramps, so it is cut below them
-    const under = (s, d, y) => { if (d > W(s) + 4 && d < W(s) + 24 && within(CUTS, s)) y = Math.min(y, Y(s) - .5); for (const a of T.areas) if (a.ramp && Math.abs(d) < 200 && s > a.sMin - 40 && s < a.sMax + 40) { const p = T.pos(s, d, P); for (let k = 0; k < a.n; k += 2) { const e = Math.hypot(a.x[k] - p.x, a.z[k] - p.z); if (e < 45) y = Math.min(y, a.y[k] - .25 + Math.max(0, e - 20) * .35); } } return y; };
+    const under = (s, d, y) => { if (d > W(s) + 4 && d < W(s) + 24 && within(CUTS, s)) y = Math.min(y, Y(s) - .5); for (const a of T.areas) if (a.ramp && Math.abs(d) < 200 && s > a.sMin - 40 && s < a.sMax + 40) { const p = T.pos(s, d, P); for (let k = 0; k < a.n; k += 2) { const e = Math.hypot(a.x[k] - p.x, a.z[k] - p.z); if (e < 45) y = Math.min(y, a.y[k] - .25 + Math.max(0, e - 20) * .35); } } if (d > W(s) + 6 || d < -W(s) - 10) { const p = T.pos(s, d, P); y = Math.min(y, Math.max(lid(T, p.x, p.z) - .5, Y(s) - .5)); } return y; };
     // terrain
     const ds = [], land = strip(25, s => { const w = W(s), row = [-470, -452, -400, -345, -290, -235, -185, -140, -104, -72, -46, -w - 19, -w - 13, -w - 7.5, 0, w + 4.5, w + 9, w + 13, w + 17, w + 24, w + 34, w + 48, w + 68, w + 95, w + 130, w + 175, w + 225, w + 280, w + 340, w + 400, w + 452, w + 470]; return row.map((d, j) => { ds.push(s, d); return [d, under(s, d, T.ground(s, d)) - (j === 0 || j === row.length - 1 ? 30 : 0)]; }); }, M.land, (s, d, y, j, p) => [p.x, p.z]).geometry;
     { const at = land.attributes.uv, lw = land.attributes.lw; for (let k = 0; k < at.count; k++) { const s = ds[2 * k], d = ds[2 * k + 1], x = at.getX(k), zz = at.getY(k), a = Math.abs(d) - W(s); const q = T.land(x, zz, height(x, zz), height, CELL), farm = zone(s).f; if (a < 200) q[1] *= 1 - farm * .75; if (a < 17 - farm * 9) { q[1] = a > 14 ? q[1] * .5 : 0; q[0] = 0; q[2] = clamp(T.berm(s, d) / 4, 0, .6); } lw.setXYZW(k, ...q); } }

@@ -19,10 +19,12 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   const clock = new Float64Array(T.n); for (let i = 1; i < T.n; i++) clock[i] = clock[i - 1] + 5 / Math.max(8, Math.min(75, T.vl[i]) * .93);
   const meet = (s, v, dir) => { const t0 = T.at(clock, G.s); let lo = G.s, hi = Math.min(T.length, dir > 0 ? G.s + 6000 : s); for (let n = 0; n < 18; n++) { const m = (lo + hi) / 2, t = T.at(clock, m) - t0; if (m < s + dir * v * t) lo = m; else hi = m; } return lo; };
   const open = (a, b) => { for (let s = Math.min(a, b); s <= Math.max(a, b) + 5; s += 5) if (bannedAt(s)) return false; return true; };
-  const fits = (s, v, dir, self) => s > 200 && s < T.length - 200 && open(s, meet(s, v, dir) + (dir > 0 ? 220 : -60)) && cars.every(o => o === self || !o.on || (o.dir === dir ? Math.abs(o.s - s) > 110 : Math.abs(meet(o.s, o.v, o.dir) - meet(s, v, dir)) > 90));
+  const dens = () => G.density ?? 1, spread = () => 1 / clamp(dens() || 1, .5, 1.45);
+  const fits = (s, v, dir, self) => s > 200 && s < T.length - 200 && open(s, meet(s, v, dir) + (dir > 0 ? 220 : -60)) && cars.every(o => o === self || !o.on || (o.dir === dir ? Math.abs(o.s - s) > 110 * spread() : Math.abs(meet(o.s, o.v, o.dir) - meet(s, v, dir)) > 90 * spread()));
   const place = (c, first) => {
     for (let t = 0; t < 8; t++) {
-      const s = G.s + (c.dir > 0 ? (first ? 220 : 650) + Math.random() * 900 : (first ? 380 : 800) + Math.random() * 1400), v = 12 + Math.random() * 7;
+      const k = clamp(spread(), .7, 2);
+      const s = G.s + (c.dir > 0 ? (first ? 220 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = 12 + Math.random() * 7;
       if (!fits(s, v, c.dir, c)) continue;
       Object.assign(c, { s, v, cruise: v, on: true, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
     }
@@ -30,7 +32,8 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   };
   const reset = () => {
     for (const c of cars) scene.remove(c.g); cars.length = 0;
-    for (let i = 0; i < 9; i++) { const c = Object.assign(makeVehicle(pick(), Math.random()), { dir: i < 4 ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 }); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
+    const n = Math.round(9 * dens()), along = Math.round(n * 4 / 9);
+    for (let i = 0; i < n; i++) { const c = Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 }); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
   };
   const obstacles = self => {
     const out = [];

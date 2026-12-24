@@ -1,3 +1,4 @@
+import { hides } from './landmarks.js';
 import * as THREE from 'three';
 const raw = await (await fetch('relief.bin')).blob(), buf = await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
 const len = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
@@ -133,7 +134,7 @@ export class Terrain {
     let seed = (i * 73856093 ^ j * 19349663) >>> 0; const R = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296, houses = [], crowns = [], D = new THREE.Object3D();
     for (let k = 0; k < 900; k++) {
       const a = R() * N, b = R() * N, c = (Math.floor(b) * (N + 1) + Math.floor(a)) * 4, field = w[c], town = w[c + 1], wood = w[c + 2], x = x0 + a * FC, z = z0 + b * FC;
-      if (w[c + 3] > .1) continue; const q = T.near(x, z); if (q.dist < 480) continue;
+      if (w[c + 3] > .1) continue; const q = T.near(x, z); if (q.dist < 480 || hides(T, x, z, height(x, z) + 9)) continue;
       const fa = Math.floor(a), fb = Math.floor(b), ta = a - fa, tb = b - fb, y = (at(fa, fb) * (1 - ta) + at(fa + 1, fb) * ta) * (1 - tb) + (at(fa, fb + 1) * (1 - ta) + at(fa + 1, fb + 1) * ta) * tb;
       if (R() < town) for (let e = 0; e < 3; e++) houses.push([x + (R() - .5) * 46, y - .8, z + (R() - .5) * 46, 8 + R() * 14, field < .25 && R() < .04 * town ? 26 + R() * 30 : 4 + R() * (field > .45 ? 4 : 9), 7 + R() * 9, R() < .7 ? 0 : R() * 3, WALLS[R() * WALLS.length | 0]]);
       else if (R() < wood * .45 + .3) { const n = wood > .4 ? 1 : 3, ang = R() < .5 ? 0 : 1.571; for (let e = 0; e < n; e++) { const s = (wood > .4 ? 5.5 : 3) + R() * 3.5; crowns.push([x + (field > .4 ? Math.cos(ang) * e * 8 : (R() - .5) * 40), y - 1.5, z + (field > .4 ? Math.sin(ang) * e * 8 : (R() - .5) * 40), s, s * (wood > .4 ? .55 + R() * .35 : .8 + R() * .6), s, R() * 6, LEAVES[R() * LEAVES.length | 0]]); } }

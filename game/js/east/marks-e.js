@@ -21,7 +21,7 @@ const isle = ([, , turn, , st], mat, seed) => {
   const rows = st.flatMap((q, i) => i ? [[(st[i - 1][0] + q[0]) / 2, (st[i - 1][1] + q[1]) / 2, (st[i - 1][2] + q[2]) / 2 * (.9 + R() * .2)], q] : [q]).map(([u, w, h]) => K.map((k, j) => [u + (R() - .5) * 90, h * E[j] * (j === 3 ? 1 : .86 + R() * .28) - (E[j] ? 0 : 6), k * w * (.92 + R() * .16)]));
   const v = []; for (let i = 1; i < rows.length; i++) for (let j = 1; j < K.length; j++) { const a = rows[i - 1][j - 1], b = rows[i][j - 1], c = rows[i][j], d = rows[i - 1][j]; v.push(...a, ...d, ...c, ...a, ...c, ...b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.rotateY(-turn); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1.2; return m;
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = -1.2; if (seed === 40) m.scale.set(1.8, 2.2, 1.8); return m;
 };
 const isleMat = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { fogColor: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) } }, vertexShader: `varying vec3 vN; varying vec2 vFar;
 void main(){ vec4 w = modelMatrix * vec4(position, 1.); float rr = length(w.xz - cameraPosition.xz); vN = normal; vFar = vec2(rr, w.y); w.y -= rr * rr / 14640000.; gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z = (clamp(rr / 200000., 0., 1.) * 2. - 1.) * gl_Position.w; }`, fragmentShader: `uniform vec3 fogColor, sun; varying vec3 vN; varying vec2 vFar;
@@ -68,8 +68,8 @@ export default function (world) {
     for (const z of [-22, -12, 6, 24]) car(K, -2.8, 0, z, ['#d8d8d4', '#5a6068', '#8a2f2a', '#e8e8e4'][(z + 40) % 4 | 0]);
     for (let z = -30; z <= 30; z += 3) K.cyl(3.6, z, 0, .7, .24, .12, '#e8e6de', 6);
     for (let k = 0; k < 4; k++) K.box(4.2 + k * .8, 14, 0, .2 * (k + 1), -16 + k, 16 - k, k % 2 ? '#a9a499' : '#8f9a74');
-    on(s, W + 22, 0, 1.2);
-    const R = y => 2.5 * Math.pow(1 - y / 21, 1.8) + .5;
+    on(s, W + 18, 0, 1.2);
+    const R = y => 3.6 * Math.pow(1 - y / 21, 1.8) + .8;
     K.box(-5, 5, -2.5, .2, -5, 5, '#c9c6bc');
     for (let y = 0; y < 20; y += 2) K.cyl(0, 0, y, y + 2, R(y), R(y + 2), '#f2f0ea', 10, false);
     K.cyl(0, 0, 20, 20.3, .85, .85, '#e8e6de', 10); K.cyl(0, 0, 20.3, 20.8, .2, .2, '#c9c6bc', 6); K.cyl(0, 0, 20.8, 21.5, .4, .95, '#f2f0ea', 10, false); K.cyl(0, 0, 21.5, 22.3, .95, .25, '#f2f0ea', 10);
@@ -227,14 +227,66 @@ export default function (world) {
       if (n % 6 === 0) yield;
     }
     for (let s = 394150; s < 394620; s += 6) {
+      if (s > 394270 && s < 394490) continue;
       const d = T.width(s) + 3.2; on(s + 3, d, 0);
       K.box(0, .5, -1, 2.5, -3.05, 3.05, '#b9b6ab', 't'); K.box(-.02, .52, 2.5, 2.75, -3.05, 3.05, '#8f8b80');
       const col = ['#4a8ab0', '#d9a04a', '#5f9a68', '#c96a52', '#e8e2cc', '#3f6f8a'][s / 6 % 6 | 0];
       K.side(-2.9, 2.9, .3, 2.2, -.015, -1, col, TILE(12));
       K.side(-2, .5, .3, 1.2 + s % 3 * .25, -.03, -1, '#2f5d72', TILE(12));
     }
-    for (let s = 394300; s < 394470; s += 2.5) { on(s, T.width(s) + 3.6, 0, 0); K.box(-.06, .06, 2.7, 3.8, -.06, .06, '#b8342a'); K.box(-.05, .05, 3.7, 3.8, -1.3, 1.3, '#c23a2e'); K.box(-.04, .04, 3.2, 3.27, -1.3, 1.3, '#c23a2e'); }
+    { const P = (s, e, h) => at(s, T.width(s) + e, h - .15), A = 394300, Z = 394470, red = '#d8231f';
+      K.at(0, 0, 0, 0);
+      for (let s = A; s < Z; s += 10) { const v = s + 10, q = (e0, h0, e1, h1, c) => K.quad(P(s, e0, h0), P(v, e0, h0), P(v, e1, h1), P(s, e1, h1), c);
+        q(3.2, -1.5, 3.2, 3.6, '#bdb9ac'); q(3.15, 2.9, 3.15, 3.6, '#8f8b80'); q(3.2, 3.6, 8, 3.6, '#c9c4b8'); q(8, 3.6, 8, 2.9, '#8f8b80'); q(8, 2.9, 15, 2.9, '#6f665a'); q(15, 2.9, 17, 7, '#66774a');
+        for (const e of [10, 11.5]) K.bar(P(s, e, 3.05), P(v, e, 3.05), .09, '#4a3f36');
+        for (const h of [4.25, 4.75]) K.bar(P(s, 3.35, h), P(v, 3.35, h), .11, red);
+        for (let u = s; u < v; u += 2) K.bar(P(u, 3.35, 3.6), P(u, 3.35, 4.85), .09, red);
+        yield;
+      }
+      for (const [s, face] of [[394292, 1], [394476, -1]]) {
+        on(s, T.width(s) + 11, 0, 0, true); K.box(-4.6, -2.6, 0, 10, -1.2, 1.2, '#b4b0a4'); K.box(2.6, 4.6, 0, 10, -1.2, 1.2, '#b4b0a4'); K.box(-2.6, 2.6, 7.4, 10, -1.2, 1.2, '#b4b0a4'); K.box(-5.2, 5.2, 10, 10.8, -1.5, 1.5, '#8f8b80');
+        K.box(-2.6, 2.6, 2.9, 7.4, -.2, .2, '#14130f'); K.box(-5.6, 5.6, -1, 2.9, -3, 3, '#a9a59a'); for (let n = 0; n < 9; n++) { const z = face * -(3 + (n % 5) * 2.4), x = (n * 3.7) % 9 - 4.5, h = 7.5 + n * 1.3 % 4; K.cyl(x, z, 1, h, 3, 1.2, ['#4f6334', '#5d7040', '#66774a'][n % 3], 7); K.cyl(x, z, h, h + 1.6, 1.8, .2, '#566a39', 7); }
+      }
+      for (let c = 0; c < 3; c++) { on(394340 + c * 22, T.width(394340 + c * 22) + 10.75, 0, 3.2, true); K.box(-1.45, 1.45, .3, 3.5, -10, 10, '#eef0ee'); K.box(-1.5, 1.5, 1, 1.45, -10.02, 10.02, '#e8641e'); K.box(-1.5, 1.5, 1.9, 2.75, -9.4, 9.4, '#243238'); K.box(-1.3, 1.3, 3.5, 3.8, -9.6, 9.6, '#9aa0a2'); K.box(-1.2, 1.2, 0, .3, -9, 9, '#33332f'); }
+      for (let k = 0; k < 12; k++) { on(394322 + k * .55, T.width(394322) + 1.9, 0, 0, true); K.box(0, 1.5, -.5, (k + 1) * .3, -.3, .3, '#c9c4b8'); K.box(-.08, .02, (k + 1) * .3, (k + 1) * .3 + 1, -.3, .3, red); }
+      for (const s of [394312, 394420]) { on(s, T.width(s) + 2.6, -.35, 0, true); K.box(-.14, .14, 0, 8.6, -.14, .14, '#6b3a2a'); K.box(3.86, 4.14, 0, 8.6, -.14, .14, '#6b3a2a'); K.box(-.2, 4.2, 5.8, 8.8, -.1, .08, '#ffffff'); K.face(0, 4, 6, 8.6, .09, '#ffffff', NAME('多良車站'), .5); }
+    }
     on(394372, T.width(394372) + 2.2, 0); K.cyl(0, 0, -1, 3.6, .08, .08, '#8d9092', 6); K.face(-1.2, 1.2, 3.3, 4.05, .1, '#ffffff', NAME('多良'), .4); K.box(-1.22, 1.22, 3.28, 4.07, -.02, .09, '#6b3a2a', 'f');
+  });
+
+  const gate = (K, name, w, h, post) => { for (const x of [-w / 2, w / 2]) K.box(x - .3, x + .3, -1, h, -.3, .3, post); K.box(-w / 2 - .6, w / 2 + .6, h, h + .5, -.5, .5, post); K.box(-w / 2 + .3, w / 2 - .3, h - 2.6, h - .1, -.12, .1, '#6b3a2a'); K.face(-w / 2 + .5, w / 2 - .5, h - 2.45, h - .25, .11, '#ffffff', NAME(name), .5); };
+  const rocks = (K, R, n, spread, h, cols) => { for (let i = 0; i < n; i++) { const x = (R() - .5) * spread, z = (R() - .5) * spread * 1.6, y = h * (.45 + R() * .55), r = .8 + R() * 1.1; K.cyl(x, z, -2, y, r * 1.3, r * .6, cols[i % cols.length], 7); K.cyl(x, z, y, y + r * .9, r * 1.6, r * .9, cols[(i + 1) % cols.length], 7); } };
+  mark('h-nine', 51500, 9000, 7000, road(51500, 0), function* (K, on) {
+    for (let s = 45400, last = 0; s < 58000; s += 6) {
+      const k = T.curve(s); if (Math.abs(k) < 1 / 50 || T.onBridge(s) || T.inTunnel(s)) continue; const turn = Math.sign(k), e = d => turn > 0 ? -d : T.width(s) + d;
+      on(s, e(2.3), 0, 0, true); K.box(-.04, .04, -.6, 1, -.04, .04, '#8d9092'); K.box(-.45, .45, .9, 1.75, -.05, 0, '#f2bb1a');
+      for (const u of [-1, 1]) K.bar([-.2 * turn, 1.325 + u * .3, .03], [.22 * turn, 1.325, .03], .14, '#17170f');
+      if (s - last > 90) {
+        last = s; on(s - 8, e(2.2), -turn * .35, 0, true); K.cyl(0, 0, -.6, 2.5, .08, .08, '#e8641e', 7);
+        const disc = (r, z, c) => { for (const [a, b] of [[0, 1], [2, 3], [4, 5]]) { const P = i => [Math.cos(i * PI / 3) * r, 2.95 + Math.sin(i * PI / 3) * r, z]; K.quad([0, 2.95, z], P(a * 1), P(a + 1), P(a + 2), c); } };
+        disc(.62, 0, '#e8641e'); disc(.48, .03, '#b9d3e0'); disc(.2, .05, '#e9f4fa');
+      }
+      yield;
+    }
+  });
+  mark('h-qingshui', 159400, 700, 100, road(159400, 0), (K, on) => { on(159400, -5, .35, 0, true); gate(K, '清水斷崖', 7, 8, '#8d8a82'); });
+  mark('h-shitiping', 258030, 700, 100, road(258030, 0), (K, on) => { on(258030, -10, 0, 0, true); rocks(K, rng(91), 11, 11, 11, ['#d8cdb4', '#b9a98c', '#9a8b72']); on(258012, -5.5, .35, 0, true); gate(K, '石梯坪', 6, 7, '#8a7258'); });
+  mark('h-water', 339890, 700, 100, road(339890, 0), (K, on) => { on(339900, T.width(339900) / 2, 0, 0, true); gate(K, '水往上流', T.width(339900) + 5.6, 9.6, '#8a5a36'); });
+  mark('h-donghe', 324395, 900, 200, road(324395, 0), K => {
+    K.at(0, 0, 0, 0);
+    const p0 = posOf(324395, 0), P = (s, e, h) => { const p = posOf(s, -e); return [p.x - p0.x, p.y - .15 + h - (p0.y - .15), p.z - p0.z]; }, arch = t => 15 * 4 * t * (1 - t);
+    for (const e of [24, 30]) for (let i = 0; i < 16; i++) { const s = 324355 + i * 5, t = i / 16, u = (i + 1) / 16; K.bar(P(s, e, arch(t) - 2), P(s + 5, e, arch(u) - 2), .8, '#d2321f'); K.bar(P(s, e, -2), P(s + 5, e, -2), .7, '#a8281a'); if (i) K.bar(P(s, e, -2), P(s, e, arch(t) - 2), .3, '#d2321f'); K.bar(P(s, e, arch(t) - 2), P(s, e, arch(t) - 2), .1, '#d2321f'); }
+    for (const s of [324355, 324435]) for (const e of [24, 30]) K.bar(P(s, e, -20), P(s, e, -2), 1.6, '#b4b0a4');
+    for (let i = 0; i <= 16; i += 2) K.bar(P(324355 + i * 5, 24, arch(i / 16) - 2), P(324355 + i * 5, 30, arch(i / 16) - 2), .25, '#d2321f');
+  });
+  mark('h-jialulan', 349280, 700, 100, road(349280, 0), (K, on) => {
+    on(349280, -9, 0, 0, true); const R = rng(77), wood = ['#b9a079', '#9a805c', '#cbb892'];
+    for (let n = 0; n < 5; n++) for (let i = 0; i < 12; i++) { const t = i / 12 * PI, u = (i + 1) / 12 * PI, z = n * 1.3 - 2.6, r = 5.5 + R() * .8; K.bar([Math.cos(t) * r, Math.sin(t) * (r + 2), z + R() - .5], [Math.cos(u) * r, Math.sin(u) * (r + 2), z + R() - .5], .45, wood[(i + n) % 3]); }
+    on(349258, -5.5, .35, 0, true); gate(K, '加路蘭', 6, 7, '#8a7258');
+  });
+  mark('h-xiaoyeliu', 350390, 700, 100, road(350390, 0), (K, on) => { on(350395, -11, 0, 0, true); rocks(K, rng(53), 12, 12, 9, ['#c9a56a', '#a8875a', '#8f7350']); on(350372, -5.5, .35, 0, true); gate(K, '小野柳', 6, 7, '#7a6248'); });
+  mark('nanhui', 421900, 900, 200, road(421900, 0), (K, on) => {
+    for (const s of [421905, 421990]) { const W = T.width(s); on(s, W / 2, 0, 0, true); const h = W / 2 + 3.2; for (const x of [-h, h]) { K.box(x - .9, x + .9, -12, 20, -.9, .9, '#e2ded2'); K.box(x - .5, x + .5, 20, 24, -.5, .5, '#c4392b'); } K.box(-h, h, 8.4, 11.6, -.35, .35, '#e2ded2'); K.face(-h + 1.2, h - 1.2, 8.7, 11.3, .36, '#ffffff', NAME('南迴高架橋'), .5); }
   });
 
   mark('jinlun-bridge', 391560, 2600, 900, road(391560, 0), K => {

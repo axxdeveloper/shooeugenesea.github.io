@@ -1,4 +1,5 @@
 import { clamp, lerp, smooth, STAGES } from '../track.js';
+import { SIGHTS } from './sights.js';
 
 export const HALF = 1, FACE = 1.08;
 export const F = { tunnel: 1, bridge: 2, oneway: 4, shed: 8, old: 16 };
@@ -125,7 +126,18 @@ export class ETrack {
   lit() { return false; }
   zone(s) { const id = this.region(s).id, town = { xindian: 1, pinglin: .8, lanyang: .3, hualien: .45, dulan: .35, taimali: .2 }[id] ?? .05, farm = { lanyang: .9, hualien: .4, changbin: .4, sanxian: .3, dulan: .35 }[id] ?? .05; return { b: town, f: farm, t: 1 - town * .7 - farm * .5, p: s > 280000 ? .6 : .1 }; }
 }
-export const loadTrack = async () => {
+const nine = T => {
+  const [from, to] = [T.cuts[1], T.cuts[2]], clear = s => { for (let v = s - 40; v <= s + 90; v += 5) if (T.inTunnel(v) || T.onBridge(v) || Math.abs(T.curve(v)) > 1 / 70) return false; return true; };
+  let top = 45400; for (let e = 0; e <= 1500; e += 5) { const q = [45400 + e, 45400 - e].find(clear); if (q) { top = q; break; } }
+  STAGES.length = 0; STAGES.push([from, top, '坪林', '石牌縣界', '北宜公路爬升，翻越雪山山脈到北宜縣界'], [top, to, '石牌縣界', '礁溪', '九彎十八拐下山，蘭陽平原與龜山島']);
+  Object.assign(T, { key: 'nine.', title: 'F1 九彎十八拐大賽', sub: `坪林到礁溪 ${Math.round((to - from) / 1000)} 公里，北宜公路、九彎十八拐`, fullName: '全程 坪林 → 礁溪', fullKm: `${Math.round((to - from) / 1000)} km`, endName: '礁溪', span: [from, to] });
+  T.ic = T.ic.filter(q => q[0] >= from - 100 && q[0] <= to + 100); if (!T.ic.some(q => q[0] === top)) T.ic.push([top, '石牌縣界', '']); T.ic.sort((a, b) => a[0] - b[0]);
+  const seen = SIGHTS.filter(q => q.s >= from && q.s <= to); seen.push({ name: '石牌縣界', s: top, side: '右', note: '台北、宜蘭縣界，九彎十八拐起點' }); seen.sort((a, b) => a.s - b.s); SIGHTS.splice(0, SIGHTS.length, ...seen);
+};
+
+export const loadTrack = async route => {
   const j = await (await fetch('east/east.json')).json(), raw = await (await fetch('east/east.bin')).blob();
-  return new ETrack(j, await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const T = new ETrack(j, await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  if (route === 'nine') nine(T);
+  return T;
 };

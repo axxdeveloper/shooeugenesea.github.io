@@ -1,3 +1,4 @@
+import { hides } from './landmarks.js';
 import * as THREE from 'three';
 import { clamp, noise, rng, zone } from './track.js';
 
@@ -88,7 +89,8 @@ export function verge({ T, s0, len, o, inst, group, wet, elev, near, walls, cut 
       for (let s = s0; s <= s0 + len + .1; s += 8) {
         const d0 = start(s), d = side * (d0 + off + 2.4 * noise(s / 23, row * 7 + side)), show = on(s) && !(row && sight(s, side)) && !T.blocked(s, d) && !T.onLoop(s, d, 14);
         if (!show) { m = 0; continue; }
-        const y = T.ground(s, d) - sink, h = (h0 + h1 * noise(s / 37, side * 3 + row) ** 1.5 + 2.5 * noise(s / 9, row)) * cap(s), k = v.length / 3, shade = tone * (.82 + .36 * noise(s / 51, side * 11 + row));
+        const y = T.ground(s, d) - sink, h = (h0 + h1 * noise(s / 37, side * 3 + row) ** 1.5 + 2.5 * noise(s / 9, row)) * cap(s); T.pos(s, d, P); if (hides(T, P.x, P.z, y + h)) { m = 0; continue; }
+        const k = v.length / 3, shade = tone * (.82 + .36 * noise(s / 51, side * 11 + row));
         for (const [e, lift] of [[0, 0], [1, h]]) { T.pos(s, d + side * e * 1.2, P); v.push(P.x - o.x, y + lift - o.y, P.z - o.z); n.push(-side * Math.cos(P.h) * .12, .99, -side * Math.sin(P.h) * .12); u.push(s / (row ? 27 : 17) + row * .37 + (side < 0 ? .5 : 0), e); c.push(shade, shade * (e ? 1.04 : .96), shade * .92); }
         if (m) ix.push(k - 2, k - 1, k, k - 1, k + 1, k);
         m++;

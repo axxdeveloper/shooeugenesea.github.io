@@ -137,28 +137,70 @@ const tropic = (g, o) => {
 };
 // [name, lat, lon, builder]; every position is the real one, so bearing and distance from the road are true
 const MARKS = [
-  ['林口長庚', 25.0608, 121.3668, hospital],
-  ['新竹科學園區', 24.7730, 121.0150, fabs],
-  ['火炎山', 24.3670, 120.7290, huoyan],
-  ['麗寶樂園', 24.3253, 120.7003, lihpao],
-  ['台中七期', 24.1625, 120.6405, towers(11, 46, 900, 1300, 70, 190, ['#d9d2c4', '#c7bba8', '#aab4bd', '#e8e4da', '#8d9aa6'], true)],
-  ['台中市區', 24.1500, 120.6620, towers(12, 70, 1800, 2400, 35, 120, ['#d8d0c0', '#c0b4a4', '#b9bdc0', '#e2ddd0'])],
-  ['八卦山大佛', 24.0786, 120.5489, buddha],
-  ['西螺大橋', 23.8126, 120.4609, xiluo],
-  ['北回歸線標', 23.4537, 120.4147, tropic],
-  ['奇美博物館', 22.9345, 120.2262, chimei],
-  ['岡山之眼', 22.8163, 120.3348, eye],
+  ['林口長庚', 25.0608, 121.3668, hospital, { k: 1.5, up: 60, r: 130 }],
+  ['新竹科學園區', 24.7730, 121.0150, fabs, { k: 1.3, n: 1.3, up: 40, r: 350 }],
+  ['火炎山', 24.3670, 120.7290, huoyan, { up: 250, r: 900 }],
+  ['麗寶樂園', 24.3253, 120.7003, lihpao, { k: 1.3, n: 1.5, up: 180, r: 110 }],
+  ['台中七期', 24.1625, 120.6405, towers(11, 46, 900, 1300, 70, 190, ['#d9d2c4', '#c7bba8', '#aab4bd', '#e8e4da', '#8d9aa6'], true), { k: 1.2, n: 1.3, up: 130, r: 450 }],
+  ['台中市區', 24.1500, 120.6620, towers(12, 70, 1800, 2400, 35, 120, ['#d8d0c0', '#c0b4a4', '#b9bdc0', '#e2ddd0']), { k: 1.3, n: 1.5, up: 110, r: 900 }],
+  ['八卦山大佛', 24.0786, 120.5489, buddha, { k: 1.5, n: 1.5, up: 40, r: 110 }],
+  ['西螺大橋', 23.8126, 120.4609, xiluo, { k: 1.5, n: 1.5, up: 25, r: 600 }],
+  ['北回歸線標', 23.4366, null, tropic, { k: 1.5, up: 25, r: 30 }],
+  ['奇美博物館', 22.9345, 120.2262, chimei, { k: 1.5, n: 1.5, up: 35, r: 120 }],
+  ['岡山之眼', 22.8163, 120.3348, eye, { k: 1.5, n: 1.5, up: 25, r: 90 }],
   ['高雄圓山大飯店', 22.6550, 120.3465, grand],
-  ['高雄85大樓', 22.6116, 120.3003, tuntex],
-  ['高雄市區', 22.6200, 120.3070, towers(13, 90, 2600, 3600, 35, 130, ['#d8d0c0', '#c0b4a4', '#a9b4bc', '#e2ddd0', '#b98f7c'])],
+  ['高雄85大樓', 22.6116, 120.3003, tuntex, { k: 1.3, n: 1.5, up: 250, r: 60 }],
+  ['高雄市區', 22.6200, 120.3070, towers(13, 90, 2600, 3600, 35, 130, ['#d8d0c0', '#c0b4a4', '#a9b4bc', '#e2ddd0', '#b98f7c']), { k: 1.3, n: 1.5, up: 90, r: 1200 }],
 ];
+const nearest = (T, x, z) => { let e = 1e18, k = 0; for (let i = 0; i < T.n; i += 8) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < e) { e = d; k = i; } } return k * T.step; };
+const turn = (T, s, x, z) => { const p = T.pos(s, 0, {}), a = Math.atan2(x - p.x, p.z - z) - T.heading(s); return Math.atan2(Math.sin(a), Math.cos(a)); };
+let placed;
+const place = T => placed ??= MARKS.map(([name, lat, lon, build, { k = 1, n = 1, up = 40, r = 80 } = {}]) => {
+  let x, z;
+  if (lon === null) { let s = 0, best = 1e9; for (let q = 0; q < T.length; q += 25) { const p = T.pos(q, 0, {}), e = Math.abs(p.z - geo(lat, 120.4)[1]); if (e < best) best = e, s = q; } const p = T.pos(s, T.width(s) + 110, {}); x = p.x; z = p.z; }
+  else [x, z] = geo(lat, lon);
+  const s0 = nearest(T, x, z);
+  let end = s0; for (let s = s0 + 600; s > s0 - 6000; s -= 50) { const p = T.pos(s, 0, {}); if (s > 700 && Math.abs(turn(T, s, x, z)) < .68 && Math.hypot(x - p.x, z - p.z) > up * k * 4.5) { end = s; break; } }
+  const from = Math.max(100, end - 750);
+  if (n > 1) { const v = T.pos(end - 350, 0, {}); x = v.x + (x - v.x) / n; z = v.z + (z - v.z) / n; }
+  return { name, x, z, build, k, up, r, from, end, s: nearest(T, x, z) };
+});
+const CELL = 8;
+let caps;
+const NOTES = { 林口長庚: '白色醫院大樓群', 新竹科學園區: '藍白色廠房', 火炎山: '大安溪旁的赭紅惡地', 麗寶樂園: '紅色車廂的摩天輪與雲霄飛車', 台中七期: '高樓天際線', 八卦山大佛: '山頭上的黑色大佛', 西螺大橋: '濁水溪上的紅色桁架橋', 北回歸線標: '白色地標塔', 奇美博物館: '白色穹頂與噴水池', 高雄圓山大飯店: '澄清湖旁的宮殿式飯店', 高雄85大樓: '高雄港邊的高塔', 高雄市區: '港都天際線' };
+export const SIGHTS = [];
+export const listSights = T => {
+  if (!SIGHTS.length) {
+    for (const m of place(T)) if (m.name in NOTES) SIGHTS.push({ name: m.name, s: Math.round(m.end), from: Math.round(m.from), side: turn(T, Math.max(0, m.end - 300), m.x, m.z) > 0 ? '右' : '左', note: NOTES[m.name] });
+    SIGHTS.push({ name: '中沙大橋', s: 201300, from: 200900, side: '右', note: '車輪下就是濁水溪' });
+    SIGHTS.sort((a, b) => a.s - b.s);
+  }
+  return SIGHTS;
+};
+export const lid = (T, x, z) => {
+  if (!caps) {
+    caps = new Map();
+    for (const m of place(T)) {
+      const ty = height(m.x, m.z) + m.up * .25;
+      for (let s = m.from; s <= m.end; s += 30) {
+        const p = T.pos(s, T.width(s) - 5.5, {}), dx = m.x - p.x, dz = m.z - p.z, L = Math.hypot(dx, dz);
+        for (let u = 10; u < L - m.r * .8; u += CELL * .7) for (let w = -1; w <= 1; w += .25) {
+          const off = w * (5 + u / L * m.r * .7), px = p.x + dx / L * u - dz / L * off, pz = p.z + dz / L * u + dx / L * off, y = p.y + 1.5 + (ty - p.y - 1.5) * u / L, c = Math.floor(px / CELL) * 131072 + Math.floor(pz / CELL), v = caps.get(c);
+          if (v === undefined || y < v) caps.set(c, y);
+        }
+      }
+    }
+  }
+  return caps.get(Math.floor(x / CELL) * 131072 + Math.floor(z / CELL)) ?? 1e9;
+};
+export const hides = (T, x, z, top) => top > lid(T, x, z);
 export class Landmarks {
-  constructor(scene, T, tools) { this.scene = scene; this.T = T; this.tools = tools; this.marks = MARKS.map(([name, lat, lon, build]) => { const [x, z] = geo(lat, lon); let e = 1e18, k = 0; for (let i = 0; i < T.n; i += 8) { const d = (T.x[i] - x) ** 2 + (T.z[i] - z) ** 2; if (d < e) { e = d; k = i; } } return { name, x, z, build, s: k * T.step }; }); }
+  constructor(scene, T, tools) { this.scene = scene; this.T = T; this.tools = tools; this.marks = place(T); }
   update(s, o, sync, night) {
     glow.emissiveIntensity = lamp.value = night; let built = false;
     for (const m of this.marks) {
       const near = s > m.s - 7500 && s < m.s + 2500;
-      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z }; m.job = m.build(m.g, m.o, this.T, this.tools); this.scene.add(m.g); }
+      if (near && !m.g) { m.g = new THREE.Group(); m.o = { x: m.x, y: Math.round(height(m.x, m.z)), z: m.z }; m.job = m.build(m.g, m.o, this.T, this.tools); m.g.scale.setScalar(m.k); this.scene.add(m.g); }
       else if (!near && m.g) { this.scene.remove(m.g); m.g.traverse(q => { if (q.isInstancedMesh) q.dispose(); else if (q.isMesh) q.geometry.dispose(); }); m.g = m.job = null; }
       if (m.job && (sync || !built)) { built = true; if (sync) { while (!m.job.next().done); m.job = null; } else if (m.job.next().done) m.job = null; }
       m.g?.position.set(m.o.x - o.x, m.o.y - o.y, m.o.z - o.z);
