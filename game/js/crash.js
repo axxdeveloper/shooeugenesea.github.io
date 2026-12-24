@@ -67,7 +67,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       if (closing <= 0) return false;
       const dv = dvOf(closing, type, off);
       self.impacts.push({ kind, type, dv, off, t: G.t });
-      const crashed = self.over(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, v * 3.6);
+      const crashed = !(kind === 'rear' && ov > 15 && (G.level ?? 1) < 2) && self.over(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, v * 3.6);
       if (!crashed && dv < LIMIT.medium) return false;
       const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : kind === 'rear' ? LIMIT.rear : LIMIT.accident)[G.level ?? 1] && self.loses();
       const share = MASS.player / (MASS.player + (MASS[type] ?? 1400)), gain = closing * share * (1 - .6 * off) * 1.2, heavy = o.heavy, strong = dv >= LIMIT.heavy, small = TALL[type];

@@ -8,7 +8,7 @@ export const coupeDrag = car => (car.power * 1000 * .9 / car.mass / (car.top / 3
 
 export const chassis = (G, dt, o) => {
   const C = G.car, R = G.real, n = Math.max(1, Math.ceil(dt * 200)), h = dt / n, sim = o.sim, easy = (G.level ?? 1) < 2;
-  const m = C.mass, L = C.wheelbase, a = L * (1 - FRONT), b = L - a, T = C.track, high = C.size.H * .36, Iz = m * a * b * (o.sim ? .9 : .75), mu = C.mu * (sim ? 1 : 1.16) * (o.wet ?? 1) * [1.18, 1.1, 1][G.level ?? 1], Fz0 = m * GR / 4;
+  const m = C.mass, L = C.wheelbase, a = L * (1 - FRONT), b = L - a, T = C.track, high = C.size.H * .36, Iz = m * a * b * (o.sim ? .9 : .75), mu = C.mu * (sim ? 1 : 1.24) * (o.wet ?? 1) * [1.18, 1.1, 1][G.level ?? 1], Fz0 = m * GR / 4;
   if (R.gear === undefined) Object.assign(R, { gear: 1, thr: 0, shift: 0, s: 0, delta: 0, qx: 0, qy: 0, vx_: 0, vy_: 0, al: [0, 0, 0, 0], ffb: 0, odo: 0, sig: [0, 0], load: [Fz0, Fz0, Fz0, Fz0] });
   const shoved = G.v > 5 && Math.abs(G.vd) > .6 * G.v && Math.abs(Math.asin(clamp(G.vd / Math.max(G.v, 1), -1, 1)) - R.psi) > .5;
   let ud = shoved ? Math.sign(G.vd) * .3 * G.v : G.vd, us = shoved ? G.v : Math.sqrt(Math.max(0, G.v * G.v - ud * ud)), along = 0, axs = 0, ays = 0, sigF = 0, sigR = 0, use = 0, ffb = 0;
@@ -54,8 +54,10 @@ export const chassis = (G, dt, o) => {
     const cap = load.map(z => mu * z * (1 - SENS * (z / Fz0 - 1)));
     let drive = engineForce(C, vx, R.gear, R.shift ? 0 : R.thr) * (o.boost ? 1.18 : 1);
     if (R.shift && drive < 0) drive = 0;
+    if (!sim && !o.gas && !o.brake) drive -= m * Math.abs(R.s) * smooth(8, 14, V);
+    const bias = BIAS - (sim ? 0 : .1 * Math.abs(R.s));
     const brake = m * C.brake * R.pedal * (o.brk ?? 1) * (o.wet ?? 1) * (V > .5 ? 1 : 0) + m * 1.2 * push * (o.brake ? 0 : 1);
-    let fx = [-brake * BIAS / 2, -brake * BIAS / 2, -brake * (1 - BIAS) / 2 + drive / 2, -brake * (1 - BIAS) / 2 + drive / 2];
+    let fx = [-brake * bias / 2, -brake * bias / 2, -brake * (1 - bias) / 2 + drive / 2, -brake * (1 - bias) / 2 + drive / 2];
     let spin = 0;
     if (drive > 0) {
       const lim = w => .97 * cap[w];

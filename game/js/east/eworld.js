@@ -131,7 +131,7 @@ export class EWorld {
     const on = f => s => T.onBridge(s) ? f(s) : null;
     strip(on(s => { const y = Y(s), w = W(s); return [[-1.45, y + .02], [-1.45, y - .6], [-.6, y - 1.7], [w + .6, y - 1.7], [w + 1.45, y - .6], [w + 1.45, y + .02], [w + .8, y - .012]]; }), M.conc, { uv: (s, d) => [s / 6, d / 6], shadow: true });
     strip(on(s => [[-.8, Y(s) - .012], [-1.45, Y(s) + .02]]), M.conc);
-    const piers = []; for (let s = Math.ceil(s0 / 30) * 30; s < s1; s += 30) { if (!T.onBridge(s - 6) || !T.onBridge(s + 6)) continue; const d = T.axis(s), P = T.pos(s, d, {}), g = Math.max(ground(s, d), -3) - 1.5, top = Y(s) - 1.6; if (top - g > 1.5 && this.roadDist(P.x, P.z, s) > 1) piers.push([s, d, g, Math.min(5, W(s) * .55), top - g, 1.6]); }
+    const piers = []; for (let s = Math.ceil(s0 / 30) * 30; s < s1; s += 30) { if (!T.onBridge(s - 6) || !T.onBridge(s + 6) || C?.NOPIER && s > C.NOPIER[0] && s < C.NOPIER[1]) continue; const d = T.axis(s), P = T.pos(s, d, {}), g = Math.max(ground(s, d), -3) - 1.5, top = Y(s) - 1.6; if (top - g > 1.5 && this.roadDist(P.x, P.z, s) > 1) piers.push([s, d, g, Math.min(5, W(s) * .55), top - g, 1.6]); }
     inst(unitC, M.conc, piers, true);
   }
   tube(q) {

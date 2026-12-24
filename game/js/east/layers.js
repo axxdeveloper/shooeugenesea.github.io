@@ -13,7 +13,8 @@ import southScenery from '../south/scenery.js';
 import aliScenery from '../ali/scenery.js';
 import wulingScenery from '../wuling/scenery.js';
 import guo5Scenery from '../guo5/scenery.js';
+import guo3Scenery from '../guo3/scenery.js';
 import yangjinScenery from '../yangjin/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery], guo5: [guo5Scenery], yangjin: [yangjinScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], yangjin: [yangjinScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];
