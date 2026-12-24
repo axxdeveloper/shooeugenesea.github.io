@@ -1,5 +1,5 @@
 import { clamp, lerp, smooth } from './track.js';
-import { cornerSpeed, BW } from './grip.js';
+import { cornerSpeed, BW, BL } from './grip.js';
 
 export const coast = v => lerp(3.6, .8, smooth(35, 75, v));
 
@@ -65,14 +65,20 @@ export function rail(G, dt, lo, hi, k, inp = 0) {
 
 export function ram(G, o, rel, dd, width, lo, hi, head) {
   const side = dd >= 0 ? 1 : -1, room = side > 0 ? G.d - lo : hi - G.d, away = room > 1.2 ? -side : side, v = G.v, fresh = G.t - (o.touch ?? -9) > 2;
-  const kind = Math.abs(dd) > width * .6 ? 'side' : head ? 'head' : rel > 0 ? 'rear' : 'tail';
+  const kind = o.car && rel > BL * .45 && Math.abs(dd) < width * .92 ? 'rear' : Math.abs(dd) > width * .6 ? 'side' : head ? 'head' : rel > 0 ? 'rear' : 'tail';
+  if (o.car && kind === 'rear' && !o.acc && !o.retired && o.v > 8) {
+    o.away = 0; o.ghost = 0;
+    if (!fresh) { G.v = Math.min(G.v, o.v); o.touch = G.t; return null; }
+    o.touch = G.t; G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return kind;
+    const imp = Math.max(0, v - o.v); G.v = v - Math.max(imp * .56, v * .02); o.v += imp * .56; return kind;
+  }
   o.ghost = .9; o.away = away; o.touch = G.t;
   if (!fresh) return null;
   G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return o.away = 0, kind;
   G.vd = away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 1.5 : 3);
   if (kind === 'side') G.v = v * .94;
   else if (kind === 'head') G.v = Math.max(v * .45, Math.min(v, 17));
-  else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * .6, .08, .35)); o.v += imp * (o.heavy ? .15 : .3); }
+  else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * (o.heavy ? .9 : .75), .08, .5)); o.v += imp * (o.heavy ? .15 : .3); }
   else G.v = v * .97, o.v = Math.min(o.v, v * .9);
   return kind;
 }

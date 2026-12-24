@@ -72,15 +72,16 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       const out = !crashed && (kind === 'rear' || kind === 'head') && dv >= (rival ? LIMIT.rival : LIMIT.accident)[G.level ?? 1] && self.loses();
       const share = MASS.player / (MASS.player + (MASS[type] ?? 1400)), gain = closing * share * (1 - .6 * off) * 1.2, heavy = o.heavy, strong = dv >= LIMIT.heavy, small = TALL[type];
       if (kind === 'head') { G.v = Math.max(Math.min(v, 12), v - dv / 3.6); o.v = Math.max(0, ov - gain); }
+      else if (rival) { const both = (v + ov) / 2, part = closing * .06; G.v = both - part; o.v = both + part; }
       else { G.v = Math.max(Math.min(v, 9), v - dv / 3.6); o.v = ov + gain; }
       G.vd = -side * Math.min(7, dv * .07 * off * 2); G.knock = .8; G.shake = Math.max(G.shake, strong ? 1.3 : .8); G.dive = 1;
       if (G.sim) G.real.rr += -side * off * Math.min(.9, dv / 90);
       burstBits(o, strong ? 16 : 8, v); emit(G.s + 2.5, G.d + side * .6, v, strong ? 30 : 12);
       if (out) G.accident.start(`${kind === 'head' ? '對撞' : '追撞'}${NAME[type] ?? '車輛'}`, dv, -side);
       else if (!crashed && strong && off > .3 && kind !== 'side') self.slew = { t: 0, len: 1.3, dir: -side, amp: Math.min(LIMIT.twist[G.level ?? 1], dv > 85 ? Math.PI * 2 : clamp((dv - 40) / 70, .35, 1.05)) };
-      if (rival && dv >= 70) G.rivalAcc.start(o, dv, -side);
+      if (rival && (out || crashed)) G.rivalAcc.start(o, dv, -side);
       else if (rival) {
-        wreck(o, { yawTo: -side * off * .5, len: .7, cap: o.v, vd: side * off * 4, back: true });
+        wreck(o, { yawTo: -side * off * .22, len: .7, cap: o.v, vd: side * off * 1.2, back: true });
       } else {
         const roll = !heavy && strong && off > .2 ? dv >= LIMIT.roll ? Math.PI : Math.PI / 2 : 0, flat = o.wreck?.rollTo || 0;
         wreck(o, heavy ? { sway: clamp(dv / 90, .2, 1), len: 1, vd: side * off * .8 } : { yawTo: -side * off * clamp(dv / 60, .35, strong ? Math.PI : 1.2), rollTo: flat || side * roll, len: roll ? 1.1 : .9, vd: side * Math.min(5, dv * .06 * (off + .15)) });
