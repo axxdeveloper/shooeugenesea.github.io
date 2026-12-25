@@ -11,5 +11,6 @@ import * as yangjin from '../yangjin/config.js';
 import * as neicoast from '../neicoast/config.js';
 import * as nanhui from '../nanhui/config.js';
 import * as penghu from '../penghu/config.js';
+import * as mazu from '../mazu/config.js';
 
-export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, guo3n, guo3c, guo6, yangjin, neicoast, nanhui, penghu }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';
+export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, guo3n, guo3c, guo6, yangjin, neicoast, nanhui, penghu, mazu }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';

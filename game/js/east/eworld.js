@@ -95,7 +95,7 @@ export class EWorld {
     for (const side of [-1, 1]) for (let v = Math.ceil(s0); v < s1; v += .75 + Rf() * .5) {
       if (noise(v / 17, side * 5.7) < .36 || T.inTunnel(v) || T.inShed(v) || T.onBridge(v) || T.gorge(v) || this.townAt?.(v) === 'town' || T.zone(v).b > .7 || this.seaWall?.(v, side)) continue;
       const big = Math.abs(T.curve(v)) < 1 / 90 && Rf() < .16, size = big ? .8 + Rf() * .3 : .36 + Rf() * .42, e = Math.max(1.55, 1.15 + size * .9) + Rf() * .45, d = side > 0 ? W(v) + e : -e, low = ground(v, d), P = T.pos(v, d, {});
-      if (Y(v) - low > 1.3 || this.roadDist(P.x, P.z, v) < 1) continue;
+      if (Y(v) - low > 1.3 || this.roadDist(P.x, P.z, v) < 1 || Rf() > (C?.FRINGE ?? 1)) continue;
       fringe.push([v, d, Y(v) - .2, size * 1.15, size * (big ? 1.25 : .95), size * 1.15, Rf() * 6.3]);
     }
     const hem = inst(bushes.g, bushes.mat, fringe); if (hem) hem.userData.shared = true;

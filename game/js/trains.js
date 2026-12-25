@@ -97,7 +97,7 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
       }
     } else d = q.dist;
     q.X = x; q.Z = z; q.g = q.cross ? P.y : ground(x, z, q.s, d);
-    let shown = -1e9; if (!q.cross && !q.hide && c.kind !== 'forest' && q.dist < 210 && !(q.f & 1)) { T.pos(q.s, east ? T.axis(q.s) : 0, P); shown = Math.max(q.g + 2, Math.min(P.y + (ROUTE === 'neicoast' ? .3 : 2.4), q.g + 8)); }
+    let shown = -1e9; if (!q.cross && !q.hide && c.kind !== 'forest' && q.dist < 210 && !(q.f & 1) && !C?.LOWRAIL) { T.pos(q.s, east ? T.axis(q.s) : 0, P); shown = Math.max(q.g + 2, Math.min(P.y + (ROUTE === 'neicoast' ? .3 : 2.4), q.g + 8)); }
     q.base = q.cross ? P.y - .19 : Math.max(q.g + .35, q.f & 1 ? q.g + (c.kind === 'hsr' ? 12 : 4.5) : -1e9, q.lift, shown);
     return q;
   };

@@ -51,7 +51,7 @@ export class ETrack {
     const n = this.n, ok = s => { for (let v = s - 40; v <= s + 90; v += 5) { if (v < 0 || v > this.length) continue; const i = Math.round(v / 5); if (this.flags[i] & (F.tunnel | F.bridge | F.shed) || Math.abs(this.k[i]) > 1 / 70) return false; } return true; };
     const nudge = s => { for (let e = 0; e <= 1500; e += 5) for (const q of [s + e, s - e]) if (q > 60 && q < this.length - 320 && ok(q)) return q; return s; };
     const cuts = j.stages.map(q => nudge(Math.max(60, q.s0))); cuts.push(nudge(this.length - 350));
-    STAGES.length = 0; j.stages.forEach((q, i) => STAGES.push([cuts[i], cuts[i + 1], q.from, q.to, (C?.BLURB ?? BLURB)[i]])); this.cuts = cuts;
+    STAGES.length = 0; j.stages.forEach((q, i) => STAGES.push([cuts[i], C?.ENDS?.[i] ?? cuts[i + 1], q.from, q.to, (C?.BLURB ?? BLURB)[i]])); this.cuts = cuts;
     for (const [at, name] of C?.SPLITS ?? []) { const s = nudge(at), i = STAGES.findIndex(q => s > q[0] && s < q[1]); if (i < 0) continue; const [a, b, from, to, blurb] = STAGES[i]; STAGES.splice(i, 1, [a, s, from, name, blurb], [s, b, name, to, blurb]); cuts.push(s); }
     cuts.sort((a, b) => a - b);
   }

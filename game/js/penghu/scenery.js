@@ -47,7 +47,7 @@ const UV = { stone: [0, .5, .5, 1], paint: [.52, .51, .98, .99], tile: [0, 0, .5
 const RGB = new Map(), rgb = hex => { let c = RGB.get(hex); if (!c) RGB.set(hex, c = new THREE.Color(hex).toArray()); return c; };
 
 class Mass {
-  constructor() { this.p = []; this.u = []; this.c = []; this.o = [0, 0, 0]; this.cos = 1; this.sin = 0; }
+  constructor() { this.lit = []; this.p = []; this.u = []; this.c = []; this.o = [0, 0, 0]; this.cos = 1; this.sin = 0; }
   at(x, y, z, yaw) { this.o = [x, y, z]; this.cos = Math.cos(yaw); this.sin = Math.sin(yaw); }
   quad(a, b, c, d, kind, hex) {
     const span = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), U = UV[kind], col = rgb(hex), flat = kind === 'paint';
@@ -78,7 +78,16 @@ class Mass {
       const cx = x0 + step * (i + .5), door = !y && i === (n >> 1), hw = door ? .6 : .55, lo = door ? 0 : y + .9, hi = door ? 2.2 : y + 2.1;
       this.quad([cx - hw - .12, lo, z + .02], [cx + hw + .12, lo, z + .02], [cx + hw + .12, hi + .12, z + .02], [cx - hw - .12, hi + .12, z + .02], 'paint', door ? '#b23a28' : '#e9e4d8');
       this.quad([cx - hw, lo + .08, z + .035], [cx + hw, lo + .08, z + .035], [cx + hw, hi, z + .035], [cx - hw, hi, z + .035], 'paint', door ? '#5a2f22' : '#2d4656');
+      if (!door && Math.abs(Math.sin((this.o[0] + cx) * 12.9 + (this.o[2] + lo) * 78.2)) > .45) this.pane(cx - hw, cx + hw, lo + .08, hi, z + .05);
     }
+  }
+  pane(x0, x1, y0, y1, z) {
+    for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y0], [x1, y1], [x0, y1]]) this.lit.push(this.o[0] + x * this.cos + z * this.sin, this.o[1] + y, this.o[2] - x * this.sin + z * this.cos);
+  }
+  glow(origin) {
+    if (!this.lit.length) return null;
+    const p = new Float32Array(this.lit); for (let i = 0; i < p.length; i += 3) p[i] -= origin.x, p[i + 1] -= origin.y, p[i + 2] -= origin.z;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
   }
   geometry(origin) {
     if (!this.p.length) return null;
@@ -150,6 +159,7 @@ function temple(M) {
 }
 
 const std = o => new THREE.MeshStandardMaterial({ roughness: .95, ...o });
+const LIT = std({ color: '#2d4656', emissive: '#ffbe62', emissiveIntensity: 0, side: THREE.DoubleSide });
 
 function shapes() {
   const bloom = [];
@@ -255,6 +265,7 @@ export default function (world) {
     }
     yield;
     const geo = M.geometry(o); if (geo) { const m = new THREE.Mesh(geo, town); m.castShadow = m.receiveShadow = true; group.add(m); }
+    const pane = M.glow(o); if (pane) group.add(new THREE.Mesh(pane, LIT));
     const X = new THREE.Object3D();
     for (const [kind, list] of Object.entries(lists)) {
       if (!list.length) continue;
@@ -354,6 +365,7 @@ export default function (world) {
   world.layers.push({
     build,
     update(dt, st) {
+      LIT.emissiveIntensity = 1.3 * Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
       if (!tuned && st.sky) tuned = true, st.sky.tune = C.SKY, st.sky.last = -9;
       const here = T.pos(clamp(st.s, 0, T.length - 1), 0, P), hx = here.x, hz = here.z;
       for (const t of things) {

@@ -186,7 +186,7 @@ export class ETerrain {
       const corners = [c.h[o], c.h[o + 1], c.h[o + s], c.h[o + s + 1]], y = p + q <= 1 ? corners[0] + (corners[1] - corners[0]) * p + (corners[2] - corners[0]) * q : corners[3] + (corners[2] - corners[3]) * (1 - p) + (corners[1] - corners[3]) * (1 - q);
       const rise = (Math.max(...corners) - Math.min(...corners)) / st;
       if (rise > .4 || y < low) continue;
-      if (R() < .65) continue;
+      if (R() < (C?.THIN ?? .65)) continue;
       const wide = Math.min((off + .8) / .62, .55 + R() * R() * 1.3 + (off > 5 ? R() * .5 : 0));
       list.push([u * st, y + (off < 1 ? .12 : 0), v * st, wide, wide * (.6 + R() * .7) * (off < 3 ? .65 : 1), R() * 3.14, R()]);
     }
