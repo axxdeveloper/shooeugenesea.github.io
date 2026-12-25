@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng, zone, STAGES } from './track.js';
+import { bounds } from './races.js';
 import { M, tools } from './world.js';
 import { Branch, funnel, TAPER } from './rest.js';
 import { buildStreet, townGround, barrierMesh } from './entry.js';
@@ -47,10 +48,11 @@ export class Ramp extends Branch {
   }
 }
 export const loadRamps = (T, data) => {
-  const all = data.map(q => new Ramp(T, q)), on = all.filter(r => r.kind === 'on'), off = all.filter(r => r.kind === 'off');
+  const all = data.map(q => new Ramp(T, q)), ons = all.filter(r => r.kind === 'on'), offs = all.filter(r => r.kind === 'off'), at = bounds('national');
+  const on = at.slice(0, -1).map(i => ons[i]), off = at.slice(1).map(i => offs[i - 1]); on.forEach((r, i) => r.race = i); off.forEach((r, i) => r.race = i + 1);
   STAGES.forEach((S, i) => { S[0] = on[i].s1; S[1] = off[i].s0; });
   townGround(T, all);
-  return { on, off };
+  return { on, off, shut: offs.slice(0, -1).map(r => r.s0) };
 };
 
 const { canvas, fit, panel, unit, lampPole, lampHead } = tools, col = h => new THREE.Color(h), DS = THREE.DoubleSide;
@@ -138,7 +140,7 @@ export function buildRamp(b) {
     const front = U0 + 48; stripe(front, 0, 9.8, .55); arch(front, 7.6); banner(front, `起點 START`, 6.4);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(6.4, 1.5, .25), dark); b.pos(front - .3, 0, P); sign(bar, P.x, P.y + 4.75, P.z, P.h);
     b.lights = [-2, -1, 0, 1, 2].map(k => { const m = new THREE.MeshBasicMaterial({ color: LAMP_OFF, toneMapped: false }); for (const y of [4.4, 5.1]) { b.pos(front - .45, k * 1.2, P); sign(new THREE.Mesh(lampDisc, m), P.x, P.y + y, P.z, P.h); } return m; });
-    const S = STAGES[b.ic]; label([`${S[2]} → ${S[3]}`, `${name} 入口匝道`], 7.4, 3, '#00693e', b.junc + 60, 11, 3.6); inst(unit, M.steel, [8.3, 13.7].map(e => at(b.junc + 60, e, -.5, 0, .25, 2.8, .25)));
+    const S = STAGES[b.race]; label([`${S[2]} → ${S[3]}`, `${name} 入口匝道`], 7.4, 3, '#00693e', b.junc + 60, 11, 3.6); inst(unit, M.steel, [8.3, 13.7].map(e => at(b.junc + 60, e, -.5, 0, .25, 2.8, .25)));
     for (const [u, e] of [[U0 + 34, 7.9], [b.junc + 90, -7.9]]) if (e > 0 || innerOk(u)) { label(['國道 1 南下', '高雄 ↑'], 3.6, 1.9, '#00693e', u, e, 2.9); inst(unit, M.steel, [at(u, e, 0, 0, .16, 2.1, .16)]); }
     limit(U0 + 20, 7.7);
     { const u = b.junc + 130; for (const e of [-7.4, 7.4]) if (e > 0 || innerOk(u)) { inst(unit, M.steel, [at(u, e, 0, 0, .14, 3.4, .14)]); inst(unit, dark, [at(u - .08, e, 2.7, 0, .42, 1.15, .24)]); inst(disc, lit, [at(u - .22, e, 2.9, 0, 1.3, 1.3, 1)]); inst(disc, unlit, [3.28, 3.66].map(y => at(u - .22, e, y, 0, 1.3, 1.3, 1))); } label(['匝道儀控'], 2.2, .8, '#00693e', u, 8.9, 3.1); inst(unit, M.steel, [at(u + .06, 8.9, 0, 0, .1, 2.7, .1)]); }
@@ -148,7 +150,7 @@ export function buildRamp(b) {
     const F = b.fin;
     limit(60, 7.7);
     for (let i = 0; i < 2; i++) ribbon(u => [-5.9, -2.95, 0, 2.95, 5.9].map(e => [e, .02]), checkM, F - 1.6, F + 1.6, 1.6);
-    arch(F, 8); banner(F, '終點 FINISH', 6.7); label([`${name} 出口　${STAGES[b.ic - 1][2]} → ${STAGES[b.ic - 1][3]}`], 10, 1.1, '#00693e', F - .1, 0, 5.2);
+    arch(F, 8); banner(F, '終點 FINISH', 6.7); label([`${name} 出口　${STAGES[b.race - 1][2]} → ${STAGES[b.race - 1][3]}`], 10, 1.1, '#00693e', F - .1, 0, 5.2);
     for (const m of [200, 100, 50]) if (F - m > 20) for (const e of [-7.6, 7.6]) if (e > 0 ? over(F - m) > 2 : innerOk(F - m)) board(`終點 ${m}`, F - m, e, 2.1);
     const kerbs = [], sharp = [[], []], sp = [];
     for (let u = 1, i = 0; u < b.L; u += 2, i++) { const k = b.curve(u); if (Math.abs(k) < .009) continue; if (innerOk(u)) for (const e of [-5.55, 5.55]) kerbs.push(at(u, e, -.02, 0, .7, .07, 2.02, col(i % 2 ? '#d8d6cd' : '#c9252c'))); if (i % 6 === 0 && Math.abs(k) > .012 && over(u) > 6) { const e = k > 0 ? -7.6 : 7.6; if (e > 0 || innerOk(u)) { sharp[k > 0 ? 1 : 0].push(at(u, e, 1.6, 0)); sp.push(at(u, e, 0, 0, .1, 1, .1)); } } }

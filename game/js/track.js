@@ -1,3 +1,4 @@
+import { races } from './races.js';
 import { height } from './relief.js';
 export const LANE = 3.65;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -21,7 +22,7 @@ export class Track {
   constructor(r) {
     this.step = r.step; this.x = r.x; this.z = r.z; this.n = r.x.length; this.length = (this.n - 1) * r.step;
     this.areas = []; this.hl = r.hl; this.hr = r.hr; this.ic = r.ic;
-    const at = name => r.ic.find(q => q[1].startsWith(name))?.[0]; const cuts = NAMES.map(([m], i) => i === 0 ? 0 : i === NAMES.length - 1 ? this.length - 170 : at(m + '交流道') ?? at(m)); STAGES.length = 0; NAMES.slice(0, -1).forEach(([m, t], i) => STAGES.push([cuts[i], cuts[i + 1], m, NAMES[i + 1][0], t]));
+    const at = name => r.ic.find(q => q[1].startsWith(name))?.[0]; const cuts = NAMES.map(([m], i) => i === 0 ? 0 : i === NAMES.length - 1 ? this.length - 170 : at(m + '交流道') ?? at(m)); STAGES.length = 0; NAMES.slice(0, -1).forEach(([m, t], i) => STAGES.push([cuts[i], cuts[i + 1], m, NAMES[i + 1][0], t])); races(STAGES, 'national');
     const E0 = this.e0 = at('機場系統'), E1 = this.e1 = at('楊梅端'), n = this.n, lanes = new Float64Array(n), drop = new Float64Array(n), up = new Float64Array(n);
     let prev = 3;
     r.seg.forEach((g, k) => {

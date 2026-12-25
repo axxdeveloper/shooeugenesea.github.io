@@ -1,4 +1,5 @@
 import { clamp, lerp, smooth, STAGES } from '../track.js';
+import { races } from '../races.js';
 import { cornerSpeed, wetPace, brakeMax } from '../grip.js';
 import { SIGHTS } from './sights.js';
 import { C } from './cfg.js';
@@ -160,5 +161,6 @@ export const loadTrack = async route => {
   const T = new ETrack(j, await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
   if (route === 'nine') nine(T);
   if (route === 'suhua') suhua(T);
+  races(STAGES, route);
   return T;
 };

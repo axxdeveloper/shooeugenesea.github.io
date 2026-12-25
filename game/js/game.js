@@ -1,16 +1,19 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
 export const QUICK = { guo3c: { s: 29200, len: 7000, title: '火炎山下過大安溪' }, guo3n: { s: 19900, len: 7000, title: '飛越碧潭' }, guo3: { s: 25600, len: 6600, title: '飛越高屏溪' }, guo5: { s: 25800, len: 6700, title: '衝出雪山隧道' }, nanhui: { s: 33200, len: 3600, title: '壽卡髮夾彎下山' }, neicoast: { s: 46600, len: 5900, title: '龜山島在前' }, yangjin: { s: 13300, len: 4200, title: '小油坑噴煙衝頂' }, wuling: { s: 48720, len: 3400, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4000, title: '隙頂雲海茶園' }, west: { s: 125200, len: 6500, title: '火炎山下坡到后里' }, east: { s: 153600, len: 3800, title: '清水斷崖' }, nine: { s: 47000, len: 4200, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 3800, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
-const ROUTE_PACE = { central: 1.05, south: 1 }[globalThis.location && new URLSearchParams(location.search).get('route')] ?? 1;
+const ROUTE = globalThis.location && new URLSearchParams(location.search).get('route');
+const ROUTE_PACE = { central: 1.05, south: 1 }[ROUTE] ?? 1;
+const TAIL = .35, LONG = { east: 1.04, suhua: 1.045, nine: 1.05, ali: 1.02, south: 1.02, wuling: 1.03, yangjin: 1.055, neicoast: 1.075, nanhui: 1.11, guo3: 1.02, guo3c: 1.025 }[ROUTE] ?? 1;
 const FORM = [1, .8, .5, .25, 0];
+const CAPS = [[83, 80.5, 78, 75.5, 73], [91, 88, 84.5, 79, 74], [92, 89.5, 87, 84, 80]];
 export const skill = (r, level, east, i, quick, free) => {
-  const f = FORM[i]; Object.assign(r, { rank: i, mood: 0, moodT: 0, fault: undefined });
+  const tail = quick ? 1 : TAIL, long = quick ? 1 : LONG, f = 1 - (1 - FORM[i]) * tail; Object.assign(r, { rank: i, mood: 0, moodT: 0, fault: undefined });
   if (east) {
     const [corner, span, launch, spread, ers, regen, bold, late] = [[.765, .045, .87, .033, .4, .006, .4, 17], [.84, .055, .925, .042, 1, .02, .8, 27], [.865, .05, .94, .042, 1, .04, 1, 34]][level];
-    const k = free?.pace ?? ROUTE_PACE; Object.assign(r, { corner: Math.min(1, (corner - span * (1 - f) + (r.corner - 1) * .2) * k), launch: Math.min(1, (launch - spread * (1 - f)) * k), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
-    if (free) { const race = quick ? 'quick' : 'stage'; Object.assign(r, { top: free[race][level] - free.span[level] * (1 - f), launch: free.launch[level] }); }
+    const k = (free?.pace ?? ROUTE_PACE) * long; Object.assign(r, { corner: Math.min(1, (corner - span * (1 - f) + (r.corner - 1) * .2) * k), launch: Math.min(1, (launch - spread * (1 - f)) * k), ers, regen, bold: bold * (.5 + .5 * f), late: late + 2 * (f - .5), hold: r.hold + (level ? 0 : .35) });
+    if (free) { const race = quick ? 'quick' : 'stage'; Object.assign(r, { top: (free[race][level] - free.span[level] * (1 - f)) * long, launch: free.launch[level] }); }
   } else {
     const [pow, span, corner, nerve, when, gain, hold, regen, tows] = [[.945, .03, .945, .82, .6, 3, .6, 0, .15], [.985, .022, .99, .95, .15, 1, .12, .002, .45], [1, .006, 1.006, 1.1, 0, -1, 0, .014, 1]][level];
-    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: Math.min(1, corner + (r.corner - 1.0075) * .5), nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: [[83, 80.5, 78, 75.5, 73], [91, 88, 84.5, 79, 74], [92, 89.5, 87, 84, 80]][level][i] + (quick ? 0 : [4.5, 1.5, 2][level]) });
+    Object.assign(r, { pow: pow + span * f + (r.pow - 1.008) * .1, corner: Math.min(1, corner + (r.corner - 1.0075) * .5), nerve: r.nerve * nerve, when: r.when + when, gain: Math.max(1, r.gain + gain), hold: r.hold + hold, regen, tows, cap: CAPS[level][0] - (CAPS[level][0] - CAPS[level][i]) * tail + (quick ? 0 : [3, 0, 1][level]) });
   }
 };
 export const WINDOW = 4;
@@ -24,6 +27,6 @@ export const tally = (c, t, near, hits, rank) => {
   return step;
 };
 export const goal = east => east ? 3 : 5;
-export const earned = (rivals, place, hits, best, east) => (rivals && place <= 3 ? 1 : 0) | (hits <= 3 ? 2 : 0) | (best >= goal(east) ? 4 : 0);
+export const earned = (rivals, place, hits, best, east, most = 3) => (rivals && place <= 3 ? 1 : 0) | (hits <= most ? 2 : 0) | (best >= goal(east) ? 4 : 0);
 export const stars = mask => [1, 2, 4].map(k => mask & k ? '★' : '☆').join('');
-export const terms = east => ['前三名', '碰撞 3 次以內', `連續超車 x${goal(east)}`];
+export const terms = (east, most = 3) => ['前三名', `碰撞 ${most} 次以內`, `連續超車 x${goal(east)}`];

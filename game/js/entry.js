@@ -241,7 +241,7 @@ const roundSign = (text, ring = '#d8202a', bg = '#fff') => canvas(128, 128, (x, 
 const motorway = canvas(128, 160, (x, w, h) => { x.fillStyle = '#00693e'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 6; x.strokeRect(6, 6, w - 12, h - 12); x.lineWidth = 9; x.beginPath(); x.moveTo(34, 140); x.lineTo(52, 40); x.moveTo(94, 140); x.lineTo(76, 40); x.stroke(); x.lineWidth = 12; x.beginPath(); x.moveTo(18, 62); x.lineTo(110, 62); x.stroke(); });
 
 function junction(b, g, o) {
-  const on = b.kind === 'on', jn = b.junc, P = {}, S = STAGES[on ? b.ic : b.ic - 1];
+  const on = b.kind === 'on', jn = b.junc, P = {}, S = STAGES[on ? b.race : b.race - 1];
   const put = (m, u, e, y, yaw = 0) => { b.pos(u, e, P); m.position.set(P.x - o.x, P.y + y - o.y, P.z - o.z); m.rotation.set(0, -P.h - yaw, 0, 'YXZ'); g.add(m); return m; };
   const blocks = new Map(), solid = (geo, mat, u, e, y, sx, sy, sz) => { b.pos(u, e, P); const k = geo.id + ':' + mat.id; (blocks.get(k) ?? blocks.set(k, { geo, mat, list: [] }).get(k)).list.push([P.x - o.x, P.y + y - o.y, P.z - o.z, P.h, sx, sy, sz]); }, block = (mat, u, e, y, sx, sy, sz) => solid(unit, mat, u, e, y, sx, sy, sz);
   const board = (w, h, bg, u, e, y, draw) => put(panel(w, h, bg, draw), u, e, y);
