@@ -33,7 +33,7 @@ export class Standings {
     return (x0, x1) => { let top = h; for (const [a, b] of segs) { const [p, q] = a[0] < b[0] ? [a, b] : [b, a]; if (q[0] < x0 || p[0] > x1) continue; const at = x => q[0] - p[0] < 1e-6 ? Math.min(p[1], q[1]) : p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); top = Math.min(top, at(Math.max(x0, p[0])), at(Math.min(x1, q[0]))); } return top; };
   }
   chips(G, cam, w, h, o, me, off) {
-    const now = performance.now(), used = [...this.rects], near = off ? [] : this.racers.filter(r => !r.me && r.on() && r.root.visible).map(r => ({ r, rel: r.get().c - me.c })).filter(q => q.rel > (q.r.shown ? 22 : 27) && q.rel < (q.r.shown ? 365 : 345)).sort((p, q) => p.rel - (p.r.shown ? 12 : 0) - q.rel + (q.r.shown ? 12 : 0)).slice(0, 2).sort((p, q) => p.rel - q.rel);
+    const now = performance.now(), used = [...this.rects], near = off ? [] : this.racers.filter(r => !r.me && r.on() && r.root.visible && !r.get().remote).map(r => ({ r, rel: r.get().c - me.c })).filter(q => q.rel > (q.r.shown ? 22 : 27) && q.rel < (q.r.shown ? 365 : 345)).sort((p, q) => p.rel - (p.r.shown ? 12 : 0) - q.rel + (q.r.shown ? 12 : 0)).slice(0, 2).sort((p, q) => p.rel - q.rel);
     const top = near.length ? this.roadTop(G, cam, w, h) : null, done = new Set();
     for (const { r, rel } of near) {
       const e = r.tagEl, v = this.v, root = r.root.position; v.set(root.x, root.y + 1.35, root.z).project(cam); const X = (v.x + 1) / 2 * w, roof = (1 - v.y) / 2 * h, far = v.z >= 1;
