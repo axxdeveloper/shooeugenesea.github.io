@@ -8,6 +8,8 @@ const TALL = { sedan: 1.45, suv: 1.75, van: 2, rival: 1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), out3 = x => 1 - (1 - x) ** 3;
 export const dvOf = (closing, other, off) => closing * 3.6 * (other ? MASS[other] / (MASS[other] + MASS.player) : 1) * (1 - .6 * clamp(off, 0, 1));
 
+export const keep = (dv, level = 1) => 1 - [.35, .45, .6][level] * Math.min(1, dv / 90) ** 1.5;
+
 export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toast, panel, nameOf, cam, paint }) {
   const wrecks = new Set(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), P = {};
   const pool = (n, geo, mat) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; scene.add(m); return { m, list: [] }; };
@@ -46,8 +48,8 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
   };
   G.unwreck = o => { if (o.wreck) { mend(o.wreck); o.wreck = null; } o.haz = 0; o.ghost = 0; wrecks.delete(o); };
   const self = {
-    impacts: [], lean: 0, info: null, slew: null,
-    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); G.rivalAcc?.reset(); G.cliffFx?.reset(); self.info = self.slew = null; G.fling = null; },
+    impacts: [], lean: 0, info: null, slew: null, skid: null, limp: null, power: 1,
+    reset() { for (const o of wrecks) { mend(o.wreck); o.wreck = null; if (o.car) o.car.root.rotation.set(0, 0, 0); } wrecks.clear(); for (const r of rivals) r.touch = -9, r.ghost = 0; bits.list.length = 0; smoke.list.length = 0; bits.m.count = 0; for (const q of smoke.all) q.visible = false; G.accident?.reset(); G.rivalAcc?.reset(); G.cliffFx?.reset(); self.info = self.slew = self.skid = self.limp = null; self.power = 1; G.fling = null; },
     over(cause, dv, kmh) {
       if (G.mode !== 'race' || G.auto || G.acc || G.t < LIMIT.grace || dv < LIMIT.over[G.level ?? 1]) return false;
       G.mode = 'crash'; self.slew = null; self.info = { cause, dv: Math.round(dv), kmh: Math.round(kmh), t: 0, shown: false, dir: G.vd > 0 ? -1 : 1 };
@@ -75,6 +77,8 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       if (kind === 'head') { G.v = Math.max(Math.min(v, 12), v - dv / 3.6); o.v = Math.max(0, ov - gain); }
       else if (rival) { const both = (v + ov) / 2, part = closing * .06; G.v = both - part; o.v = both + part; }
       else { G.v = Math.max(Math.min(v, 9), v - dv / 3.6); o.v = ov + gain; }
+      if (!out && !crashed) self.limp = { t: 0, len: Math.min(1.2, dv / 100) };
+      if (!out && !crashed) self.skid = { t: 0, len: .5 + dv / 160, from: G.v, to: G.v * keep(dv, G.level ?? 1) };
       G.vd = -side * Math.min(7, dv * .07 * off * 2); G.knock = .8; G.shake = Math.max(G.shake, strong ? 1.3 : .8); G.dive = 1;
       if (G.sim) G.real.rr += -side * off * Math.min(.9, dv / 90);
       burstBits(o, strong ? 16 : 8, v); emit(G.s + 2.5, G.d + side * .6, v, strong ? 30 : 12);
@@ -92,6 +96,9 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
       return true;
     },
     step(dt, real) {
+      if (self.limp && ((self.limp.t += dt) >= self.limp.len || G.acc || G.mode !== 'race')) self.limp = null;
+      self.power = self.limp ? .3 + .7 * (self.limp.t / self.limp.len) ** 2 : 1;
+      if (self.skid) { const k = self.skid; k.t += dt; if (G.mode !== 'race' || G.acc || k.t >= k.len) self.skid = null; else G.v = Math.min(G.v, k.from + (k.to - k.from) * out3(k.t / k.len)); }
       const push = Math.abs(G.inp || 0) > .5 ? Math.sign(G.inp) : 0; self.lean = push && push === Math.sign(self.lean || push) ? self.lean + push * dt : 0;
       for (const o of wrecks) {
         const w = o.wreck, g = w && root(o);

@@ -540,7 +540,7 @@ float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
   steam([[13760, 9], [13800, 14], [13845, 7], [13885, 18], [13930, 10]].map(([s, e]) => onRoad(s, T.width(s) + e)), 13100, 14400, { count: 16, size: 6, rise: 17, life: 6, opacity: .7, lift: .5 });
   steam([onRoad(19700, -16), onRoad(20150, 26), onRoad(21330, -40)], 19600, 21500, { count: 14, size: 5, rise: 16, life: 7, opacity: .5, lift: .4 });
 
-  for (let s = 15900, i = 0; s < 17500; s += 160, i++) steam([-28, 8, 34].map((d, k) => onRoad(s + k * 45, d * (i % 2 ? 1 : -1))), 15000, 18200, { count: 4, size: 26, rise: 5, life: 16, opacity: .42, color: '#dde2e4', lift: 1 });
+  for (let s = 15300, i = 0; s < 19300; s += 210, i++) steam([-28, 8, 34].map((d, k) => onRoad(s + k * 45, d * (i % 2 ? 1 : -1))), 14300, 20300, { count: 4, size: 30, rise: 5, life: 16, opacity: .2, color: '#dde2e4', lift: 1 });
   const landmark = (c, from, to, build) => far.push({ from, to, x: c.x, z: c.z, make: () => { const K = new Kit(); K.at(0, 0, 0, 0); build(K, (world.land.meshY(c.x, c.z) ?? height(c.x, c.z))); const g = new THREE.Group(); g.add(K.mesh(false)); return g; } });
   const hall = (K, x, y, z, w, d, floors, roof) => {
     const h = floors * 3.4; K.box(x - w / 2, x + w / 2, y - 20, y + h, z - d / 2, z + d / 2, '#d9c8a0');
@@ -558,8 +558,8 @@ float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
     update(dt, st) {
       if (!st.scene) return;
       const k = st.s / 1000; wind.value = st.clock % 3600; blow.value = .35 + .9 * smooth(12.5, 14, k) * (1 - smooth(18.5, 20, k));
-      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = lerp(a[1], b[1], t); st.scene.fog.far = lerp(a[2], b[2], t);
-      mist = .85 * smooth(15.7, 16.3, k) * (1 - smooth(17.4, 18.6, k)); st.scene.onBeforeRender = () => { if (mist > 0) st.scene.fog.color.lerp(tone.copy(mistC).multiplyScalar(1 - .93 * THREE.MathUtils.smoothstep(dark_.value, .4, 1)), mist); };
+      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = a[1] * (b[1] / a[1]) ** t; st.scene.fog.far = a[2] * (b[2] / a[2]) ** t;
+      mist = .85 * smooth(14.4, 16.2, k) * (1 - smooth(17.8, 20.8, k)); st.scene.onBeforeRender = () => { if (mist > 0) st.scene.fog.color.lerp(tone.copy(mistC).multiplyScalar(1 - .93 * THREE.MathUtils.smoothstep(dark_.value, .4, 1)), mist); };
       for (const f of far) {
         const on = st.s > f.from && st.s < f.to;
         if (on && !f.mesh) f.mesh = f.make();

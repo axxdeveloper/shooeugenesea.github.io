@@ -34,6 +34,7 @@ export const VILLAGES = ZONES.map(z => [z[0], z[1]]);
 export const BALD = [];
 export const OWNWALL = true;
 export const PACE = 13.5;
+export const AGAINST = 3;
 export const QUIET = [[2850, 3350], [3650, 5850], [33900, 39800], [50900, 53800]];
 export const NAMES = ['瑞芳', '水湳洞', '南雅', '鼻頭', '龍洞', '和美', '澳底', '貢寮', '福隆', '卯澳', '馬崗', '萊萊', '石城', '大里', '大溪', '北關', '梗枋', '外澳', '頭城', '宜蘭', '基隆', '九份', '金瓜石', '雙溪', '礁溪', '海鮮', '活海產', '九孔', '石花凍', '漁港', '麵店', '早餐', '雜貨', '便利商店', '機車修理', '冰品', '釣具', '民宿', '咖啡', '鮮魚湯', '飛魚卵香腸', '花枝丸'];
 export const SHIELDS = ['2'];

@@ -50,8 +50,8 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   const reset = () => {
     flock = null;
     for (const c of cars) scene.remove(c.g); cars.length = 0;
-    const n = Math.round((C?.CARS ?? 9) * dens()), along = C?.CARS ? n : Math.round(n * 4 / 9);
-    for (let i = 0; i < n; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
+    const n = Math.round((C?.CARS ?? 9) * dens()), along = C?.CARS ? n : Math.round(n * 4 / 9), all = C?.AGAINST ? along + Math.round(C.AGAINST * dens()) : n;
+    for (let i = 0; i < all; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
   };
   const obstacles = self => {
     const out = [];
@@ -187,7 +187,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       T.pos(c.s, c.d, P); c.g.position.set(P.x - O.x, P.y - O.y, P.z - O.z); c.g.rotation.set(Math.atan((T.roadY(Math.min(T.length, c.s + 4)) - T.roadY(Math.max(0, c.s - 4))) / 8) * c.dir, -P.h + (c.dir < 0 ? Math.PI : 0), 0, 'YXZ');
       const now = c.s - G.s, L = long(c), wd = wide(c), dd = c.d - G.d; c.hit -= dt;
       const [lo_, hi_] = course.bounds(G); part(G, c, dt, lo_, hi_);
-      const push = go && (c.dir > 0 || c.v < 3 || c.wreck) ? shove(G, c, now, dd, L, dt) : 0; if (push) c.s += push, c.d += (dd < 0 ? -3 : 3) * dt;
+      const push = go && (c.dir > 0 || c.v < 3 || c.wreck) ? shove(G, c, now, dd, L, dt) : 0; if (push) c.s += push, c.d += (c.wreck || c.v < 3 ? 5 : 3) * (dd < 0 ? -1 : 1) * dt;
       if (go && !G.acc && !(c.ghost > 0) && Math.abs(now) < L && Math.abs(dd) < wd) {
         const closing = Math.abs(G.v - c.v * c.dir), kind = ram(G, c, now, dd, wd, lo_, hi_, c.dir < 0); if (kind) { G.hits++; burst('hit', Math.max(.3, Math.min(.9, .3 + closing / 30)), .5, c.heavy || /truck|trailer|bus/.test(c.type) ? 'truck' : 'car'); G.shake = kind === 'head' ? 1.2 : .5; }
         if (c.dir < 0) c.give = 4;

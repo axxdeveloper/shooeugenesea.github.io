@@ -477,7 +477,7 @@ export default function (world) {
       const k = st.s / 1000, amount = smooth(93, 101, k) * (1 - smooth(114, 122, k)), L = CLOUD.findIndex(c => c[0] > k), c0 = CLOUD[Math.max(0, L < 0 ? CLOUD.length - 2 : L - 1)], c1 = CLOUD[L < 0 ? CLOUD.length - 1 : Math.max(1, L)], level = lerp(c0[1], c1[1], clamp((k - c0[0]) / (c1[0] - c0[0]), 0, 1));
       air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? level : -1e6; air.uAmount.value = amount * .5;
       air.uHaze.value = .2 + .7 * smooth(60, 85, k) * (1 - smooth(140, 162, k)); air.uLake.value = -1e6; air.uCrag.value = 0;
-      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = lerp(a[1], b[1], t); st.scene.fog.far = lerp(a[2], b[2], t);
+      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = a[1] * (b[1] / a[1]) ** t; st.scene.fog.far = a[2] * (b[2] / a[2]) ** t;
       for (const l of lods) { if (!l.group.parent) { lods.delete(l); continue; } const d = l.s - st.s, close = d < 340 && d > -220; for (const m of l.near) if (m) m.visible = close; if (l.far) l.far.visible = !close; }
     },
     dispose() { lods.clear(); air.uSea.value = -1e6; },

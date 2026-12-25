@@ -13,7 +13,8 @@ export function driftState(dt, G, course, inp, brake, can) {
   const d = G.drift, k = bend(G, course, 60);
   let ended = 0;
   d.rec = Math.max(0, d.rec - dt);
-  if (brake && !d.was) d.armed = d.turning > .08 ? Math.sign(inp) : 0;
+  d.tap = Math.min(9, (d.tap ?? 9) + dt);
+  if (brake && !d.was) { d.armed = d.turning > .08 && d.tap < .45 ? Math.sign(inp) : 0; d.tap = 0; }
   if (!brake) d.armed = 0;
   d.was = brake; d.turning = Math.abs(inp) > .65 ? d.turning + dt : 0;
   d.loose = brake || G.gas ? 0 : d.loose + dt; d.free = d.on && inp * d.dir < .15 ? (d.free || 0) + dt : 0;
@@ -77,7 +78,7 @@ export function ram(G, o, rel, dd, width, lo, hi, head) {
   if (!fresh) { if (solid) G.v = Math.min(G.v, Math.max(o.v, 4)); return null; }
   G.knock = .8; if (G.law?.(o, kind, dd, width, rel)) return o.away = 0, kind;
   G.vd = solid ? 0 : away * clamp((away > 0 ? hi - G.d : G.d - lo) * 2.5, 0, kind === 'tail' ? 1.5 : 3);
-  if (kind === 'side') G.v = v * .94;
+  if (kind === 'side') G.v = v - Math.max(v * .06, Math.abs(v - o.v * (o.dir ?? 1)) * .2);
   else if (kind === 'head') G.v = Math.max(v * .45, Math.min(v, 17));
   else if (kind === 'rear') { const imp = Math.max(0, v - o.v); G.v = v * (1 - clamp(imp / Math.max(v, 1) * (o.heavy ? .9 : .75), .08, .5)); o.v += imp * (o.heavy ? .15 : .3); }
   else G.v = v * .97, o.v = Math.min(o.v, v * .9);

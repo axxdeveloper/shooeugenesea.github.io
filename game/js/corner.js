@@ -19,6 +19,6 @@ export const corner = (G, T, course, gripAt = () => 1) => {
     out.lim = Math.min(out.lim, allowed((x - v * react()) / long, vs, grip));
     if (vs < v - 1) slack = Math.min(slack, x - need(v, vs, grip) * long - v * react());
   }
-  out.turn = seen; out.state = slack < v * .2 ? 2 : slack < v * 1.5 ? 1 : 0;
+  out.turn = seen; out.state = slack < v * .2 ? 2 : slack < v * 2.2 ? 1 : 0;
   return out;
 };

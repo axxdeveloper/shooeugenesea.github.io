@@ -382,7 +382,7 @@ export default function (world) {
       air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? level : -1e6; air.uAmount.value = amount * .45;
       air.uHaze.value = .22 + .7 * smooth(60, 80, k) * (1 - smooth(140, 158, k)); air.uLake.value = st.s > LAKE.from && st.s < LAKE.to ? LAKE.y(T) : -1e6;
       air.uCrag.value = smooth(148, 163, k);
-      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = lerp(a[1], b[1], t); st.scene.fog.far = lerp(a[2], b[2], t);
+      let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = a[1] * (b[1] / a[1]) ** t; st.scene.fog.far = a[2] * (b[2] / a[2]) ** t;
       for (const l of lods) { if (!l.group.parent) { lods.delete(l); continue; } const d = l.s - st.s, close = d < 340 && d > -220; for (const m of l.near) if (m) m.visible = close; if (l.far) l.far.visible = !close; }
     },
     dispose() { lods.clear(); air.uSea.value = air.uLake.value = -1e6; air.uCrag.value = 0; },
