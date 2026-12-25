@@ -94,7 +94,7 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     glow.frustumCulled = false; glow.renderOrder = 4;
     spot = new THREE.SpotLight('#ffe2b4', 0, 240, .6, .5, 0);
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,230,200,1)'); g.addColorStop(.5, 'rgba(255,224,192,.4)'); g.addColorStop(1, 'rgba(255,220,185,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -12 }), 16);
+    pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: .13, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -24 }), 16);
     pools.frustumCulled = false; pools.renderOrder = 3; pools.count = 0;
     poles = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, 9, .2).translate(0, 4.5, 0), new THREE.MeshLambertMaterial({ color: '#8b9095' }), 16); poles.frustumCulled = false; poles.count = 0;
   };
@@ -165,7 +165,7 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
       if (b) { b.pos(s, edge, P); P.x -= ox; P.y += 9 - oy; P.z -= oz; b.pos(s, 0, Q); Q.x -= ox; Q.y += .12 - oy; Q.z -= oz; } else road(s, edge, 9, P), road(s, edge - 3.8, .12, Q);
       dot(P.x, P.y, P.z, 1, .8, .5, 3.4);
       if (own) m.makeTranslation(P.x, P.y - 9, P.z), poles.setMatrixAt(q++, m);
-      m.makeTranslation(Q.x, Q.y, Q.z); pools.setMatrixAt(k++, m); if (wet) dot(Q.x, Q.y, Q.z, .6, .4, .18, 11, 1);
+      m.makeTranslation(Q.x, Q.y + .02, Q.z); pools.setMatrixAt(k++, m); if (wet) dot(Q.x, Q.y, Q.z, .6, .4, .18, 11, 1);
     }
     pools.count = k; poles.count = q; pools.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
   };

@@ -126,8 +126,8 @@ const within = (z, r) => r && z > r[0] && z < r[1];
 const shade = (c, k, dirty = 0) => { const q = new THREE.Color(c).multiplyScalar(k); if (dirty) q.lerp(new THREE.Color('#6e6558'), dirty); return '#' + q.getHexString(); };
 const shell = (b, t, f, c, d) => {
   const { keys, rw = .66, axles = [], r = .34 } = d, zf = keys[0][0], zr = keys[keys.length - 1][0], R = r + .055;
-  const zs = new Set(keys.filter((k, i) => !LOW || i % 3 === 0 || i === keys.length - 1).map(k => k[0]));
-  for (const z of [...(d.side ?? []), ...(LOW ? [] : [...(d.screen ?? []), ...(d.back ?? [])])]) zs.add(z);
+  const zs = new Set(keys.map(k => k[0]));
+  for (const z of [...(d.side ?? []), ...(d.screen ?? []), ...(d.back ?? [])]) zs.add(z);
   if (!LOW) {
     for (const z of d.pillars ?? []) zs.add(z - .045), zs.add(z + .045);
     for (const z of d.gaps ?? []) zs.add(z - .007), zs.add(z + .007);
@@ -258,17 +258,17 @@ const car = d => (c, cell) => {
 
 const SEDAN = { name: 'sedan', hw: .9, r: .34, axles: [-1.4, 1.36], rw: .63, handles: [-.12, .9], gaps: [-.92, .1, 1.1], pillars: [.12],
   screen: [-1.0, -.28], side: [-.86, 1.38], back: [.86, 1.55],
-  keys: [[-2.3, .68, .34, .71, .72], [-2.24, .8, .29, .76, .77], [-2.1, .87, .25, .8, .815], [-1.7, .9, .23, .85, .875], [-1.0, .9, .22, .95, .98], [-.62, .9, .22, .97, 1.24], [-.28, .9, .22, .975, 1.42], [.25, .9, .22, .98, 1.455], [.86, .9, .22, .99, 1.42], [1.22, .9, .23, 1.0, 1.26], [1.55, .895, .24, 1.01, 1.08], [2.0, .875, .27, 1.04, 1.06], [2.19, .83, .32, 1.03, 1.045], [2.27, .72, .4, .98, .99]] };
+  keys: [[-2.3, .74, .32, .82, .83], [-2.24, .84, .27, .88, .89], [-2.1, .89, .24, .91, .925], [-1.7, .9, .23, .95, .975], [-1.0, .9, .22, 1.02, 1.05], [-.62, .9, .22, 1.03, 1.31], [-.28, .9, .22, 1.035, 1.47], [.25, .9, .22, 1.04, 1.51], [.86, .9, .22, 1.05, 1.48], [1.22, .9, .23, 1.07, 1.33], [1.55, .895, .24, 1.09, 1.14], [2.0, .88, .27, 1.11, 1.13], [2.19, .85, .32, 1.1, 1.115], [2.27, .76, .4, 1.05, 1.06]] };
 const HATCH = { ...SEDAN, name: 'hatch', axles: [-1.33, 1.3], handles: [-.1, .85], gaps: [-.9, .1, 1.05], pillars: [.1, 1.12], wiper: true,
   screen: [-.98, -.24], side: [-.84, 1.55], back: [1.52, 2.0],
-  keys: [[-2.15, .68, .34, .71, .72], [-2.09, .8, .29, .77, .78], [-1.95, .87, .25, .82, .83], [-1.55, .9, .23, .87, .895], [-.98, .9, .22, .96, .99], [-.6, .9, .22, .98, 1.27], [-.24, .9, .22, .985, 1.45], [.5, .9, .22, .99, 1.5], [1.52, .9, .23, 1.01, 1.44], [1.82, .89, .26, 1.03, 1.24], [2.0, .86, .3, 1.03, 1.06], [2.1, .74, .42, .98, .99]] };
+  keys: [[-2.15, .74, .32, .83, .84], [-2.09, .84, .27, .89, .9], [-1.95, .89, .24, .92, .935], [-1.55, .9, .23, .96, .985], [-.98, .9, .22, 1.02, 1.05], [-.6, .9, .22, 1.035, 1.34], [-.24, .9, .22, 1.04, 1.51], [.5, .9, .22, 1.05, 1.56], [1.52, .9, .23, 1.07, 1.5], [1.82, .89, .26, 1.08, 1.29], [2.0, .87, .3, 1.08, 1.12], [2.1, .78, .42, 1.03, 1.05]] };
 const SUV = { name: 'suv', clad: true, hw: .945, r: .37, axles: [-1.42, 1.38], rw: .7, rails: true, wiper: true, handles: [-.1, .9], gaps: [-.92, .14, 1.18], pillars: [.16, 1.24], band: .27,
   screen: [-1.05, -.38], side: [-.9, 1.82], back: [1.78, 2.2],
-  keys: [[-2.32, .72, .44, .82, .83], [-2.25, .86, .36, .9, .915], [-2.08, .92, .32, .97, .99], [-1.6, .945, .3, 1.04, 1.075], [-1.05, .945, .29, 1.11, 1.15], [-.72, .945, .29, 1.12, 1.47], [-.38, .945, .29, 1.13, 1.69], [.6, .945, .29, 1.14, 1.735], [1.78, .94, .3, 1.16, 1.68], [2.08, .93, .33, 1.17, 1.46], [2.22, .9, .39, 1.17, 1.2], [2.3, .78, .5, 1.11, 1.12]] };
-const MPV = { name: 'mpv', face: true, hw: .91, r: .34, axles: [-1.52, 1.5], rw: .72, wiper: true, handles: [-.3, .35], gaps: [-1.1, -.02, 1.2], pillars: [-.04, 1.15], plateY: .82, band: .3,
+  keys: [[-2.32, .78, .44, .94, .95], [-2.25, .89, .36, 1.01, 1.025], [-2.08, .935, .32, 1.07, 1.09], [-1.6, .945, .3, 1.12, 1.155], [-1.05, .945, .29, 1.17, 1.21], [-.72, .945, .29, 1.175, 1.52], [-.38, .945, .29, 1.18, 1.73], [.6, .945, .29, 1.19, 1.775], [1.78, .94, .3, 1.21, 1.72], [2.08, .93, .33, 1.22, 1.5], [2.22, .9, .39, 1.21, 1.24], [2.3, .8, .5, 1.15, 1.16]] };
+const MPV = { name: 'mpv', face: true, screenFrom: 7, hw: .91, r: .34, axles: [-1.52, 1.5], rw: .72, wiper: true, handles: [-.3, .35], gaps: [-1.1, -.02, 1.2], pillars: [-.04, 1.15], plateY: .82, band: .3,
   screen: [-1.5, -.6], side: [-1.3, 2.05], back: [2.1, 2.34],
-  keys: [[-2.38, .7, .4, .76, .77], [-2.3, .85, .32, .85, .865], [-2.1, .9, .28, .93, .95], [-1.5, .91, .26, 1.05, 1.1], [-1.05, .91, .26, 1.07, 1.52], [-.6, .91, .26, 1.08, 1.79], [.5, .91, .26, 1.09, 1.83], [2.1, .91, .28, 1.11, 1.77], [2.3, .89, .34, 1.12, 1.3], [2.38, .8, .46, 1.07, 1.08]] };
-const VAN = { ...MPV, name: 'van', wiper: false, handles: [-.45], gaps: [-1.2, -.08, 1.2], pillars: [-1.05], side: [-1.75, -.08], screen: [-2.08, -1.45], back: [2.12, 2.36],
+  keys: [[-2.38, .76, .4, .89, .9], [-2.3, .87, .32, .96, .975], [-2.1, .91, .28, 1.02, 1.04], [-1.5, .91, .26, 1.1, 1.15], [-1.05, .91, .26, 1.11, 1.55], [-.6, .91, .26, 1.11, 1.82], [.5, .91, .26, 1.12, 1.86], [2.1, .91, .28, 1.13, 1.8], [2.3, .89, .34, 1.14, 1.32], [2.38, .82, .46, 1.09, 1.1]] };
+const VAN = { ...MPV, name: 'van', wiper: false, handles: [-.45], gaps: [-1.2, -.08, 1.2], pillars: [-1.05], side: [-1.52, -.08], screen: [-2.08, -1.45], back: [2.12, 2.36],
   keys: [[-2.38, .78, .4, .92, .93], [-2.3, .89, .32, .99, 1.01], [-2.08, .92, .28, 1.05, 1.09], [-1.78, .92, .27, 1.08, 1.55], [-1.45, .92, .27, 1.09, 1.88], [-.5, .92, .27, 1.1, 1.97], [2.12, .92, .28, 1.11, 1.93], [2.32, .9, .33, 1.11, 1.5], [2.38, .84, .44, 1.08, 1.09]] };
 
 const pickup = (c, cell) => {
@@ -441,6 +441,12 @@ const rigid = load => (c, cell) => {
   chassis(b, -3.9, 4.1);
   arches(b, wheelSet([-3.1], 1.0, .5, .3), 1.12);
   if (load === 'tank') tankBody(b, '#d5d9dc', -1.75, 3.6, 2.3, 1.08, cell);
+  else if (load === 'flat') {
+    b.box(2.44, .12, 6.1, 0, 1.3, 1.05, '#4a4d50', MATTE); b.box(2.46, .08, 6.12, 0, 1.22, 1.05, c);
+    b.box(2.4, .9, .1, 0, 1.8, -1.98, c); for (const k of [-1, 1]) for (let z = -1.3; z < 4; z += 1.3) b.box(.07, .3, .09, k * 1.19, 1.5, z, STEEL, CHROME);
+    if (cell % 2) for (const z of [-.7, 1.2, 3.1]) { b.tube(.62, .62, 1.5, 0, 1.98, z, '#8f979e', CHROME, 16, 0, Math.PI / 2); b.tube(.24, .24, 1.52, 0, 1.98, z, '#22252a', MATTE, 12, 0, Math.PI / 2); for (const k of [-1, 1]) { b.box(.06, 1.3, .1, k * .8, 1.98, z, '#d98a1c', MATTE); b.box(1.7, .06, .1, 0, 2.63, z, '#d98a1c', MATTE); b.box(.16, .2, .5, k * .5, 1.45, z, '#6b5138', MATTE); } }
+    else { for (let y = 0; y < 3; y++) for (let x = 0; x < 4 - (y === 2 ? 1 : 0); x++) b.tube(.27, .27, 5.4, (x - 1.5 + (y === 2 ? .5 : 0)) * .56, 1.64 + y * .48, 1.15, ['#a97c50', '#96693f', '#b58a5c'][(x + y) % 3], MATTE, 9, Math.PI / 2); for (const z of [-.9, 1.15, 3.2]) { b.box(2.34, .05, .08, 0, 2.62, z, '#d98a1c', MATTE); for (const k of [-1, 1]) b.box(.05, 1.25, .08, k * 1.15, 1.98, z, '#d98a1c', MATTE); } }
+  }
   else if (load === 'dump') dumpBed(b, ['#d98a1c', '#2a5d9e', '#b23a2a', '#8c9094'][cell % 4], -1.95, 4.1, cell);
   else { cargo(b, '#dfe1dc', -2.05, 4.12, 1.22, 3.55, 1.19, { ribs: .62, stripe: c }); rust(b, 1.236, 1.24, 3.5, -2, 3.9, cell, 14); }
   b.box(.5, .42, 1.1, -.86, .72, -.9, '#6d7277', CHROME); b.tube(.3, .3, 1.2, .84, .74, -.8, STEEL, CHROME, 12, Math.PI / 2);
@@ -476,6 +482,8 @@ const bus = coach => (c, cell) => {
   for (const k of [-1, 1]) {
     const x = k * (hw + .012), band = (za, zb, ya, yb, color, surf) => { const q = [[x, ya, za], [x, ya, zb], [x, yb, zb], [x, yb, za]]; b.quad(...k < 0 ? q : q.slice().reverse(), color, surf); };
     const glass = b.k.length; band(-5.6, 5.4, w0, w1 - .02, SIDE, GLASS); b.skin(glass, b.k.length, coach ? 'coach' : 'bus', panel);
+    const lit = [[x + k * .004, w1 - .1, -5.45], [x + k * .004, w1 - .1, 5.25], [x + k * .004, w1 - .07, 5.25], [x + k * .004, w1 - .07, -5.45]]; if (!LOW) f.quad(...k < 0 ? lit : lit.slice().reverse(), '#ffd39a');
+    if (!LOW) for (const z of [-5.2, -1.8, 1.8, 5.2]) f.box(.02, .05, .12, k * (hw + .03), floor + .34, z, '#ff9a2e');
     for (let z = -4.3; z < 5.2; z += coach ? 1.7 : 1.35) b.bar([x, w0, z], [x, w1 - .02, z + (coach ? .28 : 0)], .075, DARK, MATTE);
     b.bar([x, w0, -5.6], [x, w0, 5.4], .11, '#0d0f11', MATTE);
     b.bar([x, w1 - .02, -5.6], [x, w1 - .02, 5.4], .1, '#0d0f11', MATTE);
@@ -574,7 +582,7 @@ export const low = (kind, c, cell) => { LOW = true; try { return BUILD[kind](c, 
 const parks = new Map();
 export const parked = (kind, c) => { const key = kind + c; let g = parks.get(key); if (g) return g; LOW = true; let q; try { q = BUILD[kind](c, 0); } finally { LOW = false; } const wheel = wheelGeo(); g = mergeGeometries([q.body, ...q.wheels.map(([x, r, z, w]) => wheel.clone().scale(w, r, r).translate(x, r, z))]); parks.set(key, g); return g; };
 export const PARKED = ['#e9ebea', '#aeb4b8', '#8d1f22', '#27466b', '#7d858b', '#3d5a4a', '#c7c2b4'];
-export const BUILD = { sedan: car(SEDAN), taxi: car({ ...SEDAN, taxi: true }), hatch: car(HATCH), suv: car(SUV), mpv: car(MPV), van: car(VAN), pickup, box: rigid('box'), tank: rigid('tank'), dump: rigid('dump'), container: semi(false), tanker: semi(true), bus: bus(false), coach: bus(true) };
+export const BUILD = { sedan: car(SEDAN), taxi: car({ ...SEDAN, taxi: true }), hatch: car(HATCH), suv: car(SUV), mpv: car(MPV), van: car(VAN), pickup, box: rigid('box'), tank: rigid('tank'), flat: rigid('flat'), dump: rigid('dump'), container: semi(false), tanker: semi(true), bus: bus(false), coach: bus(true) };
 
 const extent = d => ({ z0: d.keys[0][0] - .12, z1: d.keys[d.keys.length - 1][0] + .12, y1: Math.max(...d.keys.map(k => k[4])) + .12, hw: d.hw + .03 });
 const ink = a => `rgba(8,10,12,${a})`, shine = a => `rgba(225,238,248,${a})`, mud = a => `rgba(126,112,92,${a})`;

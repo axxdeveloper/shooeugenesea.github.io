@@ -5,11 +5,11 @@ export const SW = { base: 0, second: 1, accent: 2, dark: 3, white: 4, black: 5, 
 export const swatch = i => i === 8 ? [1088 / 2048, 1 - 1888 / 2048] : [(64 + 128 * i) / 2048, 1 - 1984 / 2048];
 const LIVERIES = {
   '#0a5a3a': { base: '#0f7a50', second: '#f2f4ee', accent: '#c8f53a', dark: '#0b1d17', n: '7', name: 'VOLTARA', sub: ['KESTREL', 'nimbra', 'OSVEN'], style: 0 },
-  '#1c3f8f': { base: '#1f5fe0', second: '#0b1640', accent: '#ffd23a', dark: '#0a1030', n: '22', name: 'QUENZA', sub: ['ORBIQ', 'halvard', 'PELOR'], style: 1 },
-  '#8f2438': { base: '#d81e3a', second: '#f4f1ec', accent: '#141416', dark: '#2a0a10', n: '16', name: 'ARDENTO', sub: ['VASKA', 'lumio', 'CORVA'], style: 2 },
-  '#b8683a': { base: '#ff7d14', second: '#17202c', accent: '#35d0e8', dark: '#1a1410', n: '81', name: 'SOLVIK', sub: ['BRAXA', 'ferrin', 'QUILO'], style: 3 },
-  '#c3c9cc': { base: '#e6eaec', second: '#20262e', accent: '#e4312b', dark: '#14171b', n: '5', name: 'NORDAL', sub: ['AXIVE', 'tessen', 'MIRRO'], style: 4 },
-  '#5a3d86': { base: '#7a3fd4', second: '#17102a', accent: '#3cf0c0', dark: '#140c24', n: '33', name: 'ZENTRIX', sub: ['OKARI', 'velum', 'DRAXO'], style: 5 },
+  '#1c3f8f': { base: '#1f5fe0', second: '#0b1640', accent: '#ffd23a', dark: '#0a1030', n: '58', name: 'QUENZA', sub: ['ORBIQ', 'halvard', 'PELOR'], style: 1 },
+  '#8f2438': { base: '#d81e3a', second: '#f4f1ec', accent: '#141416', dark: '#2a0a10', n: '39', name: 'ARDENTO', sub: ['VASKA', 'lumio', 'CORVA'], style: 2 },
+  '#b8683a': { base: '#ff7d14', second: '#17202c', accent: '#35d0e8', dark: '#1a1410', n: '64', name: 'SOLVIK', sub: ['BRAXA', 'ferrin', 'QUILO'], style: 3 },
+  '#c3c9cc': { base: '#e6eaec', second: '#20262e', accent: '#e4312b', dark: '#14171b', n: '28', name: 'NORDAL', sub: ['AXIVE', 'tessen', 'MIRRO'], style: 4 },
+  '#5a3d86': { base: '#7a3fd4', second: '#17102a', accent: '#3cf0c0', dark: '#140c24', n: '72', name: 'ZENTRIX', sub: ['OKARI', 'velum', 'DRAXO'], style: 5 },
 };
 export const liveryFor = (c1, c2, c3) => LIVERIES[c1] || { base: c1, second: c3, accent: c2, dark: '#101214', n: '9', name: 'VOLTARA', sub: ['KESTREL', 'nimbra', 'OSVEN'], style: 0 };
 const FONT = '"Barlow Condensed","Arial Narrow",Arial,sans-serif', HEAVY = '"Arial Black","Helvetica Neue",Arial,sans-serif';

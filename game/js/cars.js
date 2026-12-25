@@ -20,7 +20,7 @@ const variant = (type, c, u) => {
   if (type === 'sedan') return c === '#f2b600' && !['central', 'wuling'].includes(ROUTE) ? 'taxi' : u < .4 ? 'hatch' : 'sedan';
   if (type === 'suv') return 'suv';
   if (type === 'van') return u < (FARM ? .55 : ROUTE ? .35 : .16) ? 'pickup' : u < (FARM ? .8 : .62) ? 'mpv' : 'van';
-  if (type === 'truck') return u < .18 ? 'tank' : u < (ROUTE ? .65 : .45) ? 'dump' : 'box';
+  if (type === 'truck') return u < .18 ? 'tank' : u < .32 ? 'flat' : u < (ROUTE ? .65 : .45) ? 'dump' : 'box';
   if (type === 'trailer') return u < .2 ? 'tanker' : 'container';
   return u < (ROUTE === 'yangjin' ? .08 : HILL ? .85 : ROUTE ? .4 : .55) ? 'coach' : 'bus';
 };

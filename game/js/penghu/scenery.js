@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, rng, noise, smooth } from '../track.js';
 import { Kit, NAME } from '../east/towns.js';
+import { streetPlan, streetFront, streetLamp, streetMesh, uStreet } from '../east/street.js';
 import { C } from '../east/cfg.js';
 import { HOUSES } from './houses.js';
 import { PLANTS, leafMat } from '../verge.js';
@@ -198,28 +199,49 @@ export default function (world) {
   const lots = [];
   {
     const R = rng(909), used = [], near = (x, z, r) => used.some(([a, b]) => Math.hypot(a - x, b - z) < r);
-    const add = (s, x, z, yaw, yard) => { if (sacred(x, z) || near(x, z, 11.5)) return; used.push([x, z]); lots.push({ s, x, z, yaw, yard, seed: lots.length * 37 + 11 }); };
+    const add = (s, x, z, yaw, yard, front) => { if (sacred(x, z) || near(x, z, 11.5)) return; used.push([x, z]); lots.push({ s, x, z, yaw, yard, front, seed: lots.length * 37 + 11 }); };
     const facing = (s, x, z) => { const p = T.pos(clamp(s, 0, T.length - 1), T.axis(s), {}); return Math.atan2(p.x - x, p.z - z); };
     for (const [s, k] of TEMPLES) { const p = T.pos(s, k > 0 ? T.width(s) + 20 : -20, P); used.push([p.x, p.z], [p.x + 6, p.z], [p.x - 6, p.z]); }
     for (const [s, x, z] of HOUSES) { if (!open(s)) continue; let px = x, pz = z; const p = T.pos(s, T.axis(s), P), d = Math.hypot(x - p.x, z - p.z), min = T.width(s) / 2 + 9; if (d < min) px = p.x + (x - p.x) / d * min, pz = p.z + (z - p.z) / d * min; const side = (px - p.x) * Math.cos(p.h) + (pz - p.z) * Math.sin(p.h) > 0 ? 1 : -1; if (!reserved(s, side)) add(s, px, pz, facing(s, px, pz), false); }
     for (const [a, b] of C.SETTLE) for (const row of [0, 1]) for (let s = a + row * 6; s < b; s += 13) for (const side of [-1, 1]) {
       if (!open(s) || reserved(s, side) || R() < (row ? .55 : .3)) continue;
       const e = (row ? 24 : 8.5) + R() * 6, p = T.pos(s, side > 0 ? T.width(s) + e : -e, P), yaw = facing(s, p.x, p.z) + (R() - .5) * .25;
-      add(s, p.x, p.z, yaw, !row && e > 10.5 && R() < .7);
+      add(s, p.x, p.z, yaw, !row && e > 10.5 && R() < .7, !row);
     }
+  }
+  const plan = streetPlan(7717), lamps = [];
+  for (const l of lots.filter(q => q.front && !q.yard).sort((a, b) => a.s - b.s)) {
+    const city = l.s < 2600, p = T.pos(l.s, T.axis(l.s), P), side = (l.x - p.x) * Math.cos(p.h) + (l.z - p.z) * Math.sin(p.h) > 0 ? 1 : -1;
+    if (!city && rng(l.seed + 3)() > .55) continue;
+    l.pair = [plan(side, l.s - 3), plan(side, l.s + 3)];
+    if (!city) for (const q of l.pair) q.floors = Math.min(q.floors, 2);
+  }
+  for (const [a, b] of C.SETTLE) for (let s = a + 9, i = 0; s < b; s += 31, i++) {
+    const side = i % 2 ? 1 : -1;
+    if (!open(s) || reserved(s, side)) continue;
+    const p = T.pos(s, side > 0 ? T.width(s) + 2.2 : -2.2, P);
+    lamps.push({ s, x: p.x, z: p.z, yaw: -p.h - side * Math.PI / 2 });
   }
   const fields = (s, side) => !settled(s) && !settled(s + 12) && open(s) && !reserved(s, side) && noise(s / 420, side * 2.3 + 9) > .4;
 
   function* build(q) {
-    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { bloom: [], grass: [], tree: [] }, M = new Mass();
+    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { bloom: [], grass: [], tree: [] }, M = new Mass(), K = new Kit();
     const pick = a => a[R() * a.length | 0];
     const at = (s, side, e) => { const p = T.pos(clamp(s, 0, T.length - 1), side > 0 ? T.width(s) + e : -e, P); return [p.x, p.z, p.h]; };
     const put = (kind, x, z, lift, sx, sy, sz, yaw, c, clear = 4.5) => { if (world.roadDist(x, z) < clear || sacred(x, z)) return false; const y = q.groundAt(x, z); if (y < .9) return false; lists[kind].push([x, y + lift, z, sx, sy, sz, yaw, c]); return true; };
+    let made = 0;
     for (const l of lots) {
       if (l.s < s0 || l.s >= s1 || world.roadDist(l.x, l.z) < 6) continue;
       const y = q.groundAt(l.x, l.z); if (y < 1.2) continue;
+      if (l.pair) {
+        l.pair.forEach((spec, i) => { const u = (i - .5) * 5.4, out = .8 - spec.set; K.at(l.x - o.x + Math.cos(l.yaw) * u + Math.sin(l.yaw) * out, y - o.y, l.z - o.z - Math.sin(l.yaw) * u + Math.cos(l.yaw) * out, l.yaw); streetFront(K, spec, lite); });
+        if (++made % 4 === 0) yield;
+        continue;
+      }
       M.at(l.x, y, l.z, l.yaw); house(M, rng(l.seed), l.yard && world.roadDist(l.x, l.z) > 9.5);
     }
+    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > 1) { K.at(l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); streetLamp(K); }
+    const fronts = streetMesh(K, !lite); if (fronts) group.add(fronts);
     for (const [s, side, dist] of TEMPLES) if (s >= s0 && s < s1) {
       const [x, z] = at(s, side, Math.max(12, dist - 8)), p = T.pos(s, T.axis(s), P), y = Math.max(q.groundAt(x, z), p.y - .6);
       M.at(x, y, z, Math.atan2(p.x - x, p.z - z) * .55 + (-p.h) * .45); temple(M);
@@ -366,6 +388,7 @@ export default function (world) {
     build,
     update(dt, st) {
       LIT.emissiveIntensity = 1.3 * Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
+      uStreet.value = Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
       if (!tuned && st.sky) tuned = true, st.sky.tune = C.SKY, st.sky.last = -9;
       const here = T.pos(clamp(st.s, 0, T.length - 1), 0, P), hx = here.x, hz = here.z;
       for (const t of things) {

@@ -107,9 +107,12 @@ const lampGlsl = s => s.replace('#include <emissivemap_fragment>', `#include <em
 let mat = null;
 export const material = () => {
   if (mat) return mat;
-  mat = new THREE.MeshStandardMaterial({ map: atlas(false), emissive: '#fff', emissiveMap: atlas(true), vertexColors: true, roughness: .82 });
+  return mat = litMaterial(atlas(false), atlas(true), uNight);
+};
+export const litMaterial = (map, emissiveMap, night) => {
+  const mat = new THREE.MeshStandardMaterial({ map, emissive: '#fff', emissiveMap, vertexColors: true, roughness: .82 });
   mat.onBeforeCompile = s => {
-    s.uniforms.uNight = uNight;
+    s.uniforms.uNight = night;
     s.vertexShader = 'attribute float glow; varying float vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;');
     s.fragmentShader = 'uniform float uNight; varying float vGlow;\n' + lampGlsl(s.fragmentShader);
   };
@@ -159,10 +162,10 @@ export class Kit {
     const ring = p => [[p[0] + px, p[1], p[2] + pz], [p[0] + qx, p[1] + qy, p[2] + qz], [p[0] - px, p[1], p[2] - pz], [p[0] - qx, p[1] - qy, p[2] - qz]];
     const A = ring(a), B = ring(b); for (let k = 0; k < 4; k++) { const m = (k + 1) % 4; this.quad(A[m], A[k], B[k], B[m], color); this.quad(A[k], A[m], B[m], B[k], color); }
   }
-  mesh(shadow = false) {
+  mesh(shadow = false, skin) {
     if (!this.i.length) return null; const g = new THREE.BufferGeometry();
     for (const [k, a, z] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3], ['glow', this.g, 1]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, z));
-    g.setIndex(this.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, material()); m.castShadow = shadow; m.receiveShadow = true; return m;
+    g.setIndex(this.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, skin ?? material()); m.castShadow = shadow; m.receiveShadow = true; return m;
   }
 }
 
@@ -189,8 +192,8 @@ const geos = new Map(), geo = (kind, v, far) => {
   return g;
 };
 const nearest = (list, c) => { const h = new THREE.Color(c), d = list.map(q => { const o = new THREE.Color(q); return (o.r - h.r) ** 2 + (o.g - h.g) ** 2 + (o.b - h.b) ** 2; }); return d.indexOf(Math.min(...d)); };
-export const car = (K, x, y, z, color) => K.add(geo('car', nearest(CARTINT, color), false), x, y, z);
-export const scooter = (K, x, y, z, color) => K.add(geo('scooter', 0, false), x, y, z, 0, color);
+export const car = (K, x, y, z, color, far = false) => K.add(geo('car', nearest(CARTINT, color), far), x, y, z);
+export const scooter = (K, x, y, z, color, far = false) => K.add(geo('scooter', 0, far), x, y, z, 0, color);
 export const person = (K, x, y, z, shirt, R) => K.add(geo('person', R() * WEAR.length | 0, false), x, y, z, R() * 6.28);
 
 const NEAR = 40 * 40, FAR = 420 * 420, folk = () => {

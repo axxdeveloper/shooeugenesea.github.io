@@ -6,6 +6,7 @@ import { C } from '../east/cfg.js';
 import { HOUSES, TURBINES, RIVERS } from './houses.js';
 import { CROWD, soul } from '../crowd.js';
 import { PLANTS, leafMat } from '../verge.js';
+import { streetPlan, streetFront, streetLamp, streetMesh, uStreet } from '../east/street.js';
 const colored = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
 const lumpy = (g, amt, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * Math.sin(x * 9.1 + y * 5.3 + seed) * Math.sin(z * 7.7 + x * 3.9 + seed * 2); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
 
@@ -157,25 +158,6 @@ function bar(M, a, b, t, hex) {
   const c = (o, i, j) => [o[0] + p[0] * i + q[0] * j, o[1] + p[1] * i + q[1] * j, o[2] + p[2] * i + q[2] * j], S = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
   for (let k = 0; k < 4; k++) { const [i0, j0] = S[k], [i1, j1] = S[(k + 1) % 4]; M.quad(c(a, i0, j0), c(a, i1, j1), c(b, i1, j1), c(b, i0, j0), 'paint', hex); }
 }
-function townhouse(M, R) {
-  const pick = a => a[R() * a.length | 0], w = 4.2 + R() * 1.6, hw = w / 2, d = 7 + R() * 3, floors = 2 + (R() * R() * 3 | 0), h = 3.5 + (floors - 1) * 3, wall = pick(FRONT);
-  M.box(-hw, hw, -1.6, 3.5, -d, 0, 'paint', pick(['#b9b2a4', '#a9a49a', '#c3b7a6']));
-  M.box(-hw, hw, 3.5, h, -d, 1.6, 'paint', wall, '#a9a69d');
-  for (const x of [-hw + .16, hw - .16]) M.box(x - .16, x + .16, -1.6, 3.5, 1.28, 1.6, 'paint', wall);
-  const shut = R() < .3;
-  M.quad([-hw + .35, 0, .03], [hw - .35, 0, .03], [hw - .35, 2.8, .03], [-hw + .35, 2.8, .03], 'paint', shut ? pick(['#8f979c', '#7a6254']) : '#3c4a52');
-  if (!shut) M.pane(-hw + .5, hw - .5, .9, 2.6, .05);
-  for (let f = 1; f < floors; f++) {
-    const y = 3.5 + (f - 1) * 3;
-    for (const [a, b] of [[-hw + .35, -.15], [.15, hw - .35]]) { M.quad([a, y + .8, 1.63], [b, y + .8, 1.63], [b, y + 2.3, 1.63], [a, y + 2.3, 1.63], 'paint', '#31465a'); if (R() < .45) M.pane(a + .08, b - .08, y + .88, y + 2.22, 1.66); }
-    if (R() < .5) M.box(-hw + .15, hw - .15, y - .05, y + .75, 2.05, 2.15, 'paint', pick(['#8b9094', '#c9c5b8', wall]));
-  }
-  const top = R();
-  if (top < .35) M.gable(-hw, hw, h, .9, -d, 1.6, 'paint', wall, pick(METAL));
-  else { M.box(-hw, hw, h, h + .7, 1.4, 1.6, 'paint', wall); if (top < .75) M.box(-.7, .7, h, h + 1.6, -d * .6, -d * .6 + 1.3, 'paint', '#c6cbce'); }
-  const blade = R() < .35; if (blade) M.box(hw - .2, hw - .02, 3.8, 6.2, 1.7, 2.6, 'paint', pick(['#c8302a', '#e2b320', '#2f6a8c', '#3c7a52']));
-  return [-hw + .2, hw - .2, 3.55, 4.45, 1.66, pick(SHOPS)];
-}
 const SIGNTEXT = [...SHOPS, '大順加油站', '好鄰超商', '檳榔', '水果'];
 const signTex = () => {
   const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 }), x = c.getContext('2d');
@@ -241,7 +223,7 @@ function eatery(M, R) {
   M.quad([-4.7, 2.7, 1.5], [4.7, 2.7, 1.5], [4.7, 3.1, .05], [-4.7, 3.1, .05], 'tile', pick(AWN));
   return [-3.4, 3.4, 3.45, 4.55, .08, pick(SHOPS)];
 }
-const BUILD = { row: townhouse, farm: (M, R) => { farmhouse(M, R); return null; }, workshop, petrol, betel, fruit, store, eatery };
+const BUILD = { farm: (M, R) => { farmhouse(M, R); return null; }, workshop, petrol, betel, fruit, store, eatery };
 function farmhouse(M, R) {
   const brick = R() < .7 ? '#b0543c' : '#d6cdbb', roof = R() < .7 ? '#a9472f' : '#59806a';
   M.box(-6, 6, -1.6, 3, -5.5, 0, 'tile', brick); M.gable(-6, 6, 3, 1.7, -5.5, 0, 'tile', brick, roof); M.openings(-6, 6, 0, 0, 5);
@@ -333,22 +315,41 @@ export default function (world) {
     }
   }
 
+  const plan = streetPlan(5231);
+  for (const l of lots.filter(q => q.kind === 'row').sort((a, b) => a.s - b.s)) l.spec = plan(l.side, l.s);
+  const lamps = [];
+  for (const [a, b] of C.SETTLE) for (let s = a + 9, i = 0; s < b; s += 31, i++) {
+    const side = i % 2 ? 1 : -1;
+    if (!open(s) || temple_at(s, side)) continue;
+    const p = T.pos(s, D(s, side, E(s, side) + .9), P);
+    lamps.push({ s, x: p.x, z: p.z, yaw: -p.h - side * Math.PI / 2 });
+  }
+
   const GROW = { green: ['#5f9e2c', '#86c63e'], yellow: ['#b8962f', '#e0c452'], stubble: ['#9a8258', '#c2ad74'], veg: ['#8a6a48', '#4f8f3c'], garlic: ['#97795a', '#a6c884'], peanut: ['#a5855a', '#3f7430'] };
   const ONE_ = ['green', 'yellow', 'water', 'green', 'stubble', 'water', 'green', 'yellow'], TWO = ['veg', 'garlic', 'net', 'peanut', 'green', 'veg', 'water', 'yellow', 'garlic', 'net'];
   const COLS = PADDY;
   function* build(q) {
-    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { grass: [], veg: [], lantern: [], palm: [] }, M = new Mass(), W = new Mass(), G2 = new Signs();
+    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { grass: [], veg: [], lantern: [], palm: [] }, M = new Mass(), W = new Mass(), G2 = new Signs(), K = new Kit();
     const pick = a => a[R() * a.length | 0];
     const at = (s, d) => { const p = T.pos(clamp(s, 0, T.length - 1), d, P); return [p.x, p.z]; };
     const put = (kind, x, y, z, k, yaw, c) => lists[kind].push([x, y, z, k, k, k, yaw, c]);
+    let made = 0;
     for (const l of lots) {
       if (l.s < s0 || l.s >= s1 || world.roadDist(l.x, l.z) < 2) continue;
       const y = q.groundAt(l.x, l.z); if (y < .8) continue;
       const roadY = T.roadY(l.s), base = Math.max(y, roadY - .4);
+      if (l.spec) {
+        const out = 1.2 - l.spec.set;
+        K.at(l.x - o.x + Math.sin(l.yaw) * out, base - o.y, l.z - o.z + Math.cos(l.yaw) * out, l.yaw); streetFront(K, l.spec, lite);
+        if (++made % 8 === 0) yield;
+        continue;
+      }
       M.at(l.x, base, l.z, l.yaw);
       const sign = BUILD[l.kind](M, rng(l.seed));
       if (sign) { const [a, b, c, d, z, name] = sign; G2.at(M.o[0], M.o[1], M.o[2], l.yaw); G2.sign(a, b, c, d, z, Math.max(0, SIGNTEXT.indexOf(name))); }
     }
+    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > .4) { K.at(l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); streetLamp(K); }
+    const fronts = streetMesh(K, !lite); if (fronts) group.add(fronts);
     yield;
     const CL = 28, E0 = 3.4, WIDE = 15, ROWN = lite ? 3 : 5;
     for (let s = Math.ceil(s0 / CL) * CL; s < s1; s += CL) for (const side of [-1, 1]) {
@@ -639,6 +640,7 @@ export default function (world) {
       }
       if (st.sky && T.day(st.s) >= .75) { st.sky.u.cover.value = .25; st.sky.u.top.value.set(T.day(st.s) > .88 ? '#33508c' : '#3670b8'); st.sky.u.hor.value.set(T.day(st.s) > .88 ? '#ee9a68' : T.day(st.s) > .83 ? '#e8c49a' : '#b4cde6'); }
       LIT.emissiveIntensity = 1.3 * Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
+      uStreet.value = Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
       SIGNMAT.emissiveIntensity = .06 + .8 * Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
       MAT.lantern.emissiveIntensity = .35 + 1.5 * Math.max(st.sky?.night ?? 0, clamp((T.day(st.s) - .72) * 6, 0, 1));
       for (const q of gather) {
