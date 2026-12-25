@@ -30,7 +30,7 @@ export const loaded = [];
 const tex = {}, loader = new THREE.TextureLoader();
 for (const k of Object.keys(PROC)) {
   tex[k] = PROC[k]();
-  if (!k.startsWith('billboard') && !(k === 'ground' && /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|yangjin)\b/.test(location.search))) loader.load(`textures/${k}.webp`, t => { loaded.push(k); if (k === 'asphalt' || k === 'ground') t = bake(t.image, k === 'ground'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; for (const m of Object.values(M)) for (const s of ['map', 'emissiveMap']) if (m[s] === tex[k]) { m[s] = t; m.needsUpdate = true; } }, undefined, () => {});
+  if (!k.startsWith('billboard') && !(k === 'ground' && /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|yangjin|neicoast)\b/.test(location.search))) loader.load(`textures/${k}.webp`, t => { loaded.push(k); if (k === 'asphalt' || k === 'ground') t = bake(t.image, k === 'ground'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; for (const m of Object.values(M)) for (const s of ['map', 'emissiveMap']) if (m[s] === tex[k]) { m[s] = t; m.needsUpdate = true; } }, undefined, () => {});
 }
 const std = o => new THREE.MeshStandardMaterial({ roughness: .9, ...o }), D = THREE.DoubleSide;
 const leafy = canvas(512, 256, (x, w, h) => { x.fillStyle = '#2c4520'; x.fillRect(0, 0, w, h); const R = rng(9); for (let i = 0; i < 2600; i++) { const l = 48 + R() * 92; x.save(); x.translate(R() * w, R() * h); x.rotate(R() * 6.283); x.fillStyle = `rgb(${l * .72 | 0},${l | 0},${l * .4 | 0})`; x.beginPath(); x.ellipse(0, 0, 3 + R() * 3, 6 + R() * 5, 0, 0, 6.283); x.fill(); x.restore(); } });

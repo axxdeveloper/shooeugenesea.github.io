@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise } from '../track.js';
 import { height, coarseH, FC } from './erelief.js';
+import { C } from './cfg.js';
 
 const ROWS = [
   [0, .14, 0, .1, 60, .3, .05, 0, 0, 0, 0],
@@ -37,13 +38,13 @@ const ROWS = [
 ];
 const KEYS = ['tone', 'grain', 'milky', 'W', 'rise', 'slope', 'rocks', 'reef', 'plat', 'calm'];
 export function params(s, out = {}) {
-  const k = s / 1000; let i = 0; while (i < ROWS.length - 1 && k >= ROWS[i + 1][0]) i++;
-  const a = ROWS[i], prev = ROWS[i - 1], next = ROWS[i + 1], e = .35;
+  const k = s / 1000, ROWS_ = C?.SHORE ?? ROWS; let i = 0; while (i < ROWS_.length - 1 && k >= ROWS_[i + 1][0]) i++;
+  const a = ROWS_[i], prev = ROWS_[i - 1], next = ROWS_[i + 1], e = .35;
   let b = a, t = 0; if (prev && k - a[0] < e) b = prev, t = .5 - (k - a[0]) / (2 * e); else if (next && next[0] - k < e) b = next, t = .5 - (next[0] - k) / (2 * e);
   for (let j = 0; j < KEYS.length; j++) out[KEYS[j]] = lerp(a[j + 1], b[j + 1], t);
   return out;
 }
-export const coastal = (T, s) => (s > 93000 && s < 421000 || s > 436500) && T.coast(s).dist < 1500;
+export const coastal = (T, s) => (C?.SHORE || s > 93000 && s < 421000 || s > 436500) && T.coast(s).dist < 1500;
 
 const nodes = new Map();
 const landAt = (i, j) => height(i * FC, j * FC) > -1;

@@ -98,7 +98,7 @@ export class ETrack {
   region(s) { const list = C?.REGIONS ?? REGIONS; let r = list[0]; for (const q of list) if (s >= q[0] * 1000) r = q; return { id: r[1], name: r[2], s0: r[0] * 1000 }; }
   gorge(s) { return !!C && C.inGorge(s); }
   shore(s) { if (C) return { type: 'none', other: 'none', mix: 0 }; let i = 0; while (i < SHORES.length - 1 && s >= SHORES[i + 1][0] * 1000) i++; const a = SHORES[i][0] * 1000, b = (SHORES[i + 1]?.[0] ?? 447.1) * 1000, prev = s - a < 600 && i, next = b - s < 600 && i < SHORES.length - 1; return { type: SHORES[i][1], other: prev ? SHORES[i - 1][1] : next ? SHORES[i + 1][1] : null, mix: prev ? .5 - (s - a) / 1200 : next ? .5 - (b - s) / 1200 : 0 }; }
-  coast(s) { if (C) { const sign = this.valley?.(s) ?? 1; return { side: sign > 0 ? 'R' : 'L', sign, dist: 99999 }; } const c = this.data.coast, f = clamp(s / 100, 0, c.length - 1.001), i = f | 0, t = f - i, a = c[i], b = c[i + 1], side = t < .5 ? a[1] : b[1]; return { side, sign: side === 'R' ? 1 : -1, dist: lerp(a[2], b[2], t) }; }
+  coast(s) { if (C) { if (C.coast) return C.coast(s); const sign = this.valley?.(s) ?? 1; return { side: sign > 0 ? 'R' : 'L', sign, dist: 99999 }; } const c = this.data.coast, f = clamp(s / 100, 0, c.length - 1.001), i = f | 0, t = f - i, a = c[i], b = c[i + 1], side = t < .5 ? a[1] : b[1]; return { side, sign: side === 'R' ? 1 : -1, dist: lerp(a[2], b[2], t) }; }
   at(a, s) { const f = clamp(s / this.step, 0, this.n - 1.0001), i = f | 0; return a[i] + (a[i + 1] - a[i]) * (f - i); }
   width(s) { return this.at(this.w, s); }
   axis(s) { return this.at(this.wl, s); }

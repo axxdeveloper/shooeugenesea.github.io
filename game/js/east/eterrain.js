@@ -197,13 +197,14 @@ export class ETerrain {
       }
     }
     const open = ([u, y, v, sx]) => {
-      const T = this.T, x = x0 + u, z = z0 + v, at = T.near(x, z).s; if (!C?.CLEAR?.some(([a, b]) => at > a && at < b) && ![-6, 0, 6].some(e => T.inTunnel(clamp(at + e, 0, T.length - 1)))) return true;
+      const T = this.T, x = x0 + u, z = z0 + v, at = T.near(x, z).s; if (!C?.CLEAR?.some(([a, b]) => at > a && at < b) && !C?.coast && ![-6, 0, 6].some(e => T.inTunnel(clamp(at + e, 0, T.length - 1)))) return true;
       const p = T.pos(at, T.axis(at), {}), lat = Math.abs((x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h));
+      if (C?.coast && sx > .9 && T.view?.(at, (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h) < 0 ? -1 : 1)) return false;
       return lat > T.width(at) / 2 + 1.1 + sx * 1.4 || y > T.roadY(at) + 7 + sx * 1.4;
     };
     if (C?.BALD?.some(([a, b]) => { const s = this.T.near(x0 + FC / 2, z0 + FC / 2).s; return s > a && s < b; })) shrubs.length = 0;
     for (const [kind, all] of [[tufts, list], [bushes, shrubs]]) {
-      const items = C?.MOUND ? all.filter(open) : all;
+      const items = C?.MOUND || C?.coast ? all.filter(open) : all;
       if (!items.length) continue;
       const im = new THREE.InstancedMesh(kind.g, kind.mat, items.length);
       items.forEach(([x, y, z, sx, sy, ry, t], k) => { D.position.set(x - mid, y, z - mid); D.rotation.y = ry; D.scale.set(sx, sy, sx); D.updateMatrix(); im.setMatrixAt(k, D.matrix); im.setColorAt(k, tint.setRGB(.7 + t * .55, .78 + t * .38, .68 + (1 - t) * .28)); });

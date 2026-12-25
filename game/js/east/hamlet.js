@@ -21,7 +21,7 @@ export default function (world) {
   const lot = (k, side) => {
     const key = k * 2 + (side > 0); let v = lots.get(key); if (v !== undefined) return v;
     const R = rng(k * 911 + (side > 0 ? 5 : 3)), s = k * LOT + 6, p = density(s), roll = R();
-    v = !p || C.QUIET?.some(([a, b]) => s >= a && s < b) || !open(s - 7) || !open(s + 7) || Math.abs(T.curve(s)) > 1 / 30 ? null : built(s) ? (roll < .25 ? 'wall' : null) : roll < .52 * p ? 'house' : roll < .68 * p ? 'shed' : roll < .95 * p ? 'wall' : null;
+    v = !p || side < 0 && C.coast?.(s).dist < 260 || C.QUIET?.some(([a, b]) => s >= a && s < b) || !open(s - 7) || !open(s + 7) || Math.abs(T.curve(s)) > 1 / 30 ? null : built(s) ? (roll < .25 ? 'wall' : null) : roll < .52 * p ? 'house' : roll < .68 * p ? 'shed' : roll < .95 * p ? 'wall' : null;
     lots.set(key, v); return v;
   };
   world.lot = (s, d) => { const side = d < 0 ? -1 : 1, out = d < 0 ? -d : d - T.width(clamp(s, 0, T.length - 1)), v = lot(Math.floor(s / LOT), side); return (v === 'house' || v === 'shed') && out < 11; };
@@ -83,6 +83,7 @@ export default function (world) {
       for (let s = Math.ceil(s0 / 3.4) * 3.4; s < s1; s += 3.4) {
         const c = T.curve(s), bend = Math.abs(c) >= 1 / 180; if (!open(s) || T.gorge?.(s) || T.roadY(s) > 2600 || C.BALD?.some(([a, b]) => s >= a && s < b)) continue;
         for (const side of [-1, 1]) {
+          if (C.coast && T.view?.(s, side)) continue;
           const hill = rise(s, side, 8) > 1.2, inner = bend && c * side > 0 && !hill, e = (inner ? 13 : 3.4) + R() * R() * (bend ? 11 : 6), size = 1.3 + R() * 1.7; if (!bend && (!hill || R() > .5) || noise(s / 80, side * 4.4) < .26 || world.lot(s, edge(s, side, e))) continue;
           const d = edge(s, side, e), h = rise(s, side, e); if (h < -12 || h > 14 || !hill && !world.clear(s, d, size) || hill && world.roadDist(T.pos(s, d, {}).x, T.pos(s, d, {}).z) < size * .6 + .7 || T.view?.(s, side) && h + size * 2.2 > 1 && noise(s / 55, side * 9.1) < .42) continue;
           const v = .55 + R() * .35; grove.push([s + R() * 3, d, Y(s) + h - .3, size, h < -2 ? (2 + R() * 3 - h) / 1.4 : size * (1.5 + R() * .8), size, R() * 6.3, new THREE.Color(v * (.85 + R() * .25), v, v * (.8 + R() * .3))]);

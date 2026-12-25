@@ -97,7 +97,7 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
       }
     } else d = q.dist;
     q.X = x; q.Z = z; q.g = q.cross ? P.y : ground(x, z, q.s, d);
-    let shown = -1e9; if (!q.cross && !q.hide && c.kind !== 'forest' && q.dist < 210 && !(q.f & 1)) { T.pos(q.s, east ? T.axis(q.s) : 0, P); shown = Math.max(q.g + 2, Math.min(P.y + 2.4, q.g + 8)); }
+    let shown = -1e9; if (!q.cross && !q.hide && c.kind !== 'forest' && q.dist < 210 && !(q.f & 1)) { T.pos(q.s, east ? T.axis(q.s) : 0, P); shown = Math.max(q.g + 2, Math.min(P.y + (ROUTE === 'neicoast' ? .3 : 2.4), q.g + 8)); }
     q.base = q.cross ? P.y - .19 : Math.max(q.g + .35, q.f & 1 ? q.g + (c.kind === 'hsr' ? 12 : 4.5) : -1e9, q.lift, shown);
     return q;
   };
@@ -134,7 +134,7 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
       if (A.cross) continue;
       for (const e of [-1, 1]) {
         if (viaduct) b.quad(at(A, na, e * (half + .4), .35), at(B, nb, e * (half + .4), .35), at(B, nb, e * (half + .4), -1.3), at(A, na, e * (half + .4), -1.3), '#b7b5ad');
-        else b.quad(at(A, na, e * half, .05), at(B, nb, e * half, .05), at(B, nb, e * (half + .9), Math.min(-.5, B.g - B.y - .5)), at(A, na, e * (half + .9), Math.min(-.5, A.g - A.y - .5)), '#77706a');
+        else b.quad(at(A, na, e * half, .05), at(B, nb, e * half, .05), at(B, nb, e * (half + .9), Math.min(-.5, B.g - B.y - .5)), at(A, na, e * (half + .9), Math.min(-.5, A.g - A.y - .5)), ROUTE === 'neicoast' ? '#c6c4b6' : '#77706a');
       }
       if (viaduct) {
         b.quad(at(A, na, -half - .4, -1.3), at(B, nb, -half - .4, -1.3), at(B, nb, half + .4, -1.3), at(A, na, half + .4, -1.3), '#8f8d86');
@@ -171,7 +171,7 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
   const long = windows.filter(w => w.len >= (w.c.kind === 'forest' ? 60 : 400)), pick = long.length ? long : windows.slice(0, 2);
   const chosen = pick.filter((w, i) => !pick.slice(0, i).some(o => Math.min(o.s1, w.s1) - Math.max(o.s0, w.s0) > (w.s1 - w.s0) * .5)).sort((a, b) => a.s0 - b.s0);
   if (chosen.length && chosen[0].c.kind === 'forest') chosen.splice(1);
-  const tidy = clearer({ T, world, east, chains, windows: chosen, walls: new Set([ROAD.wallGreen, ROAD.wallGrey, ROAD.wallWhite]), skip: new Set([ROAD.steel, ROAD.white, ROAD.beacon]) });
+  const tidy = ROUTE === 'neicoast' ? () => {} : clearer({ T, world, east, chains, windows: chosen, walls: new Set([ROAD.wallGreen, ROAD.wallGrey, ROAD.wallWhite]), skip: new Set([ROAD.steel, ROAD.white, ROAD.beacon]) });
   const served = new Set();
   const stage = (G, w) => {
     const c = w.c, v = Math.max(G.v, 60), name = c.kind === 't' ? Math.random() < .5 ? 'express' : 'local' : c.kind, K = KIND[name];

@@ -6,6 +6,7 @@ import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { CELL } from './eterrain.js';
 import { townAt } from './towns.js';
 import { C } from './cfg.js';
+const OPEN_COAST = !!C?.coast;
 
 const TAU = Math.PI * 2, FONT = '"PingFang TC","Heiti TC",sans-serif';
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -225,7 +226,7 @@ export default function (world) {
   const lows = new Map(), lowR = (kind, v, scale) => { const key = kind + v + (scale * 4 | 0); let r = lows.get(key); if (r === undefined) { const p = tpl[kind][v].p, top = 3.8 / ((scale * 4 | 0) / 4 + .1); r = 0; for (let j = 0; j < p.length; j += 3) if (p[j + 1] < top && p[j + 1] > 0) r = Math.max(r, Math.hypot(p[j], p[j + 2])); lows.set(key, r); } return r * scale; };
   const trim = function* (bag, o) { const p = bag.p, hit = new Uint8Array(p.length / 3), keep = []; for (let k = 0; k < hit.length; k++) { if (k % 1200 === 1199) yield; const x = p[k * 3] + o.x, z = p[k * 3 + 2] + o.z; if (world.roadDist(x, z) > -.45) continue; const s = T.near(x, z).s; if (!T.inTunnel(s) && p[k * 3 + 1] + o.y < T.roadY(s) + 3) hit[k] = 1; } const I = bag.i; const mid = (a, b, c = b) => { const at = k => (p[a * 3 + k] + p[b * 3 + k] + p[c * 3 + k] + (c === b ? p[a * 3 + k] - p[c * 3 + k] : 0)) / 3, half = k => (p[a * 3 + k] + p[b * 3 + k]) / 2, q = c === b ? half : at, x = q(0) + o.x, z = q(2) + o.z; if (world.roadDist(x, z) > -.45) return false; const s = T.near(x, z).s; return !T.inTunnel(s) && q(1) + o.y < T.roadY(s) + 3; }; for (let t = 0; t < I.length; t += 3) { if (t % 2400 === 2397) yield; const a = I[t], b = I[t + 1], c = I[t + 2]; if (!hit[a] && !hit[b] && !hit[c] && !mid(a, b) && !mid(b, c) && !mid(c, a) && !mid(a, b, c)) keep.push(a, b, c); } bag.i = keep; };
   const chunks = new Map(), id = s => T.region(s).id, green = /^c-|beiyi|pinglin|nineturns|suao|nanao|baqi|shiti|changbin|sanxian|dawu|nanhui|dulan|taimali/;
-  const seaSide = s => { const c = T.coast(s); return s > 93000 && c.dist < 420 ? c.sign : 0; };
+  const seaSide = s => { const c = T.coast(s); return (C?.coast || s > 93000) && c.dist < 420 ? c.sign : 0; };
 
   world.paint.push((w, x, z, h, slope, s) => {
     const r = id(s); if (h < 3.4 || w[3] > 0) { if (r === 'nanhui' && slope < .1 && h > -.4 && h < T.roadY(s) - 7) w[3] = 1; return; }
@@ -379,7 +380,7 @@ export default function (world) {
         const kind = /beiyi|pinglin|hualien/.test(r) || /suao|nanao/.test(r) && noise(a / 300, 7) > .35 ? 0 : /taimali/.test(r) ? 2 : /nineturns|nanhui/.test(r) ? (noise(a / 300, 2) > .5 ? 0 : 2) : /baqi|shiti|sanxian/.test(r) && noise(a / 300, 2) > .45 ? 2 : 1;
         const vb = [.75, .5, .25][kind] + .004, vt = vb + .242;
         const h = s => wallAt(clamp(s, 0, T.length - 1), side) || .4, taper = s => h(s) * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
-        const sprayed = kind !== 0 && r !== 'qingshui' && noise(a / 260, side * 5 + 9) > .66, netted = !sprayed && noise(a / 210, side * 3 + 4) > .6;
+        const sprayed = !OPEN_COAST && kind !== 0 && r !== 'qingshui' && noise(a / 260, side * 5 + 9) > .66, netted = !sprayed && noise(a / 210, side * 3 + 4) > .6;
         if (netted) for (let s = a; s < b; s += 1.4) { const y = Y(s), v = taper(s), foot = at(s, edge(s, side, 1.44), y - .1), head = at(s, edge(s, side, 1.73), y + v), foot2 = at(s + .05, edge(s, side, 1.44), y - .1), head2 = at(s + .05, edge(s, side, 1.73), y + v), n = [-side * Math.cos(foot.h), .2, -side * Math.sin(foot.h)]; const q = [[foot.x, foot.y, foot.z], [foot2.x, foot2.y, foot2.z], [head2.x, head2.y, head2.z], [head.x, head.y, head.z]]; stuff.quad(...(side > 0 ? q : [q[1], q[0], q[3], q[2]]), WHITE, n, wire); }
         if (netted) for (const f of [.25, .5, .75]) band(a, b, s => { const y = Y(s), v = taper(s), o = edge(s, side, 1.45 + .3 * f); return [[o, y - .15 + (v + .17) * f], [o, y - .12 + (v + .17) * f]]; }, [cv0], [cv1], wire, 1e6, 2.5);
         const face = s => { const y = Y(s), v = taper(s); return [[edge(s, side, 1.47), y - .15], [edge(s, side, 1.77), y + v + .02], [edge(s, side, 2.05), y + v + .04], [edge(s, side, 3.3), Math.min(y + v, q.ground(s, edge(s, side, 3.3))) - .3]]; };

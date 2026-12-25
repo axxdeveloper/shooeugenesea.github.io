@@ -2,7 +2,7 @@ import { hides, lid } from './landmarks.js';
 import { GROUNDTEX } from './flora-tex.js';
 import * as THREE from 'three';
 // The other routes bring their own relief and never ask this one for a height, so they skip the download.
-const flat = /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|yangjin)\b/.test(location.search);
+const flat = /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|yangjin|neicoast)\b/.test(location.search);
 const buf = flat ? null : await new Response((await (await fetch('relief.bin')).blob()).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
 const len = flat ? 0 : new DataView(buf).getUint32(0, true), head = flat ? { c: [-165000, -24000, 450, 446, 725], f: [72, 32], t: [] } : JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len)));
 const [CX, CZ, CC, CNX, CNZ] = head.c, [FC, N] = head.f, TS = FC * N;
