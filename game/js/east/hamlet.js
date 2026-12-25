@@ -21,7 +21,7 @@ export default function (world) {
   const lot = (k, side) => {
     const key = k * 2 + (side > 0); let v = lots.get(key); if (v !== undefined) return v;
     const R = rng(k * 911 + (side > 0 ? 5 : 3)), s = k * LOT + 6, p = density(s), roll = R();
-    v = !p || side < 0 && C.coast?.(s).dist < 260 || C.QUIET?.some(([a, b]) => s >= a && s < b) || !open(s - 7) || !open(s + 7) || Math.abs(T.curve(s)) > 1 / 30 ? null : built(s) ? (roll < .25 ? 'wall' : null) : roll < .52 * p ? 'house' : roll < .68 * p ? 'shed' : roll < .95 * p ? 'wall' : null;
+    v = !p || side === C.coast?.(s).sign && C.coast(s).dist < 260 || C.QUIET?.some(([a, b]) => s >= a && s < b) || !open(s - 7) || !open(s + 7) || Math.abs(T.curve(s)) > 1 / 30 ? null : built(s) ? (roll < .25 ? 'wall' : null) : roll < .52 * p ? 'house' : roll < .68 * p ? 'shed' : roll < .95 * p ? 'wall' : null;
     lots.set(key, v); return v;
   };
   world.lot = (s, d) => { const side = d < 0 ? -1 : 1, out = d < 0 ? -d : d - T.width(clamp(s, 0, T.length - 1)), v = lot(Math.floor(s / LOT), side); return (v === 'house' || v === 'shed') && out < 11; };

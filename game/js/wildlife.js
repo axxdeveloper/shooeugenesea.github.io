@@ -4,7 +4,7 @@ import { rng, zone, geo } from './track.js';
 
 const route = new URLSearchParams(location.search).get('route');
 const SEA = route && !['central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'yangjin'].includes(route) ? await import('./east/shore.js') : null;
-const CLIFFS = ['neicoast', 'suhua', 'nine', 'central', 'south', 'ali', 'wuling', 'yangjin'].includes(route);
+const CLIFFS = ['neicoast', 'nanhui', 'suhua', 'nine', 'central', 'south', 'ali', 'wuling', 'yangjin'].includes(route);
 const MAX = 72, CELL = 400, TAU = Math.PI * 2;
 const R = () => Math.random(), span = (a, b) => a + R() * (b - a), side = () => R() < .5 ? -1 : 1;
 

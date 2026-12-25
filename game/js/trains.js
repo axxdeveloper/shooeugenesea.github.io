@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RAIL } from './raildata.js';
-import { ROUTE } from './east/cfg.js';
+import { C, ROUTE } from './east/cfg.js';
 import { M as ROAD } from './world.js';
 import { clearer } from './railview.js';
 
@@ -105,6 +105,8 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
     const q = shape(c, i); if (q.y !== undefined) return q;
     const slope = c.kind === 'forest' ? .3 : .028; let y = q.base;
     if (!q.cross) for (const k of [-1, 1]) for (let j = i + k; j >= 0 && j < c.pts.length; j += k) { const du = Math.abs(c.pts[j].u - q.u); if (du > 320) break; const o = shape(c, j); if (!o.hide) y = Math.max(y, o.base - slope * du); }
+    const fix = C?.HALT, k = fix && q.dist < 90 ? clamp(1 - Math.max(fix.s0 - q.s, q.s - fix.s1, 0) / fix.ramp, 0, 1) : 0;
+    if (k) y += (T.roadY(fix.at) + fix.up - y) * k;
     q.y = y; return q;
   };
   const normal = (c, i) => { const a = height(c, Math.max(0, i - 1)), b = height(c, Math.min(c.pts.length - 1, i + 1)), dx = b.X - a.X, dz = b.Z - a.Z, l = Math.hypot(dx, dz) || 1; return [-dz / l, dx / l]; };
@@ -171,7 +173,7 @@ export function makeTrains({ scene, T, world, east, phone, sound }) {
   const long = windows.filter(w => w.len >= (w.c.kind === 'forest' ? 60 : 400)), pick = long.length ? long : windows.slice(0, 2);
   const chosen = pick.filter((w, i) => !pick.slice(0, i).some(o => Math.min(o.s1, w.s1) - Math.max(o.s0, w.s0) > (w.s1 - w.s0) * .5)).sort((a, b) => a.s0 - b.s0);
   if (chosen.length && chosen[0].c.kind === 'forest') chosen.splice(1);
-  const tidy = ROUTE === 'neicoast' ? () => {} : clearer({ T, world, east, chains, windows: chosen, walls: new Set([ROAD.wallGreen, ROAD.wallGrey, ROAD.wallWhite]), skip: new Set([ROAD.steel, ROAD.white, ROAD.beacon]) });
+  const tidy = ROUTE === 'neicoast' || C?.NOTIDY ? () => {} : clearer({ T, world, east, chains, windows: chosen, walls: new Set([ROAD.wallGreen, ROAD.wallGrey, ROAD.wallWhite]), skip: new Set([ROAD.steel, ROAD.white, ROAD.beacon]) });
   const served = new Set();
   const stage = (G, w) => {
     const c = w.c, v = Math.max(G.v, 60), name = c.kind === 't' ? Math.random() < .5 ? 'express' : 'local' : c.kind, K = KIND[name];

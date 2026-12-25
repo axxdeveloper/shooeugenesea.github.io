@@ -19,6 +19,8 @@ import guo3cScenery from '../guo3c/scenery.js';
 import yangjinScenery from '../yangjin/scenery.js';
 import neicoastCoast from '../neicoast/coast.js';
 import neicoastScenery from '../neicoast/scenery.js';
+import nanhuiCoast from '../nanhui/coast.js';
+import nanhuiScenery from '../nanhui/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

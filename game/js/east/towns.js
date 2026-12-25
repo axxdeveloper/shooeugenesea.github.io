@@ -232,7 +232,7 @@ export const flats = world => {
     if (st[m.side > 0 ? 'R' : 'L'] === 'river') { if (m.out > 6 && m.out < 34) w[0] = 0, w[1] = 0, w[2] = .7, w[3] = m.out > 14 && m.out < 28 ? 1 : 0; return; }
     if (m.out < m.f.reach - 10) w[0] = 0, w[1] = .85, w[2] = .15, w[3] = 0;
   });
-  for (const [s0, s1, kind] of ZONES) { const st = STYLES[kind]; add({ s0, s1, kind, st, ramp: 90, reach: kind === 'farm' ? 80 : st.back ? 48 : 30, side: C?.coast ? 1 : 0 }); }
+  for (const [s0, s1, kind] of ZONES) { const st = STYLES[kind]; add({ s0, s1, kind, st, ramp: 90, reach: kind === 'farm' ? 80 : st.back ? 48 : 30, side: C?.coast ? -C.coast((s0 + s1) / 2).sign : 0 }); }
   world.townAt = townAt;
   return world.flats = { add, look, list };
 };
@@ -345,7 +345,7 @@ export default function (world) {
       let n = 0;
       for (const side of [-1, 1]) {
         tail[side] = [...chunks.get(i - 1)?.tail[side] ?? []];
-        if (side < 0 && C?.coast && C.coast((a + b) / 2).dist < 260) continue;
+        if (C?.coast && side === C.coast((a + b) / 2).sign && C.coast((a + b) / 2).dist < 260) continue;
         const mode = st[side > 0 ? 'R' : 'L'];
         if (st.walk && mode !== 'spread') for (let s = a; s < b - .1; s += 5) {
           const e = Math.min(b, s + 5), m = (s + e) / 2; if (!free(m, edge(m, side, 2), .3)) continue;
