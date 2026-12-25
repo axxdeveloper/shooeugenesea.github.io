@@ -5,7 +5,7 @@ import { clamp, lerp, smooth } from '../track.js';
 import freeway, { peaks, canvasTex, banks, riverbed } from '../freeway/scenery.js';
 import { ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL } from './config.js';
 
-const CUTS = [[15200, 15950], [22300, 23400], [29400, 30200], [37100, 38000]];
+const CUTS = [[15200, 15950], [22300, 23400], [37100, 38000]];
 const LEFT = [[6900, 7600], [11000, 11700], [45200, 45900], [48300, 49100]];
 const ramp = list => s => { const c = list.find(([a, b]) => s >= a && s <= b); return c ? Math.min(1, (s - c[0]) / 60, (c[1] - s) / 60) : -1; };
 const cutH = ramp(CUTS), leftH = ramp(LEFT);

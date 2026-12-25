@@ -31,7 +31,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
       const s = G.s + (c.dir > 0 ? (first ? C?.CARS ? 80 : 220 : C?.CARS ? 450 : 650) + Math.random() * 900 * k : (first ? 380 : 800) + Math.random() * 1400 * k), v = C?.HEAVY && /truck|bus|trailer/.test(c.type) ? C.HEAVY : (C?.PACE ?? 12) + Math.random() * (C?.SPREAD ?? 7);
       if (!fits(s, v, c.dir, c)) continue;
       G.unwreck?.(c);
-      Object.assign(c, { s, v, cruise: v * c.drv.pace, on: true, lv: 0, ax: 0, hit: 0, lane: T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
+      Object.assign(c, { s, v, cruise: v * c.drv.pace, on: true, lv: 0, ax: 0, hit: 0, lane: C?.HEAVYOUT && /truck|bus|trailer/.test(c.type) ? T.laneCount(s) - 1 : T.laneCount(s) > 1 ? Math.random() * T.laneCount(s) | 0 : 0, seen: false }); c.d = T.laneD(s, c.lane, c.dir); return;
     }
     c.on = false; c.g.visible = false; c.wait = 1 + Math.random() * 3;
   };

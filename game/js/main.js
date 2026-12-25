@@ -46,7 +46,7 @@ import { Governor, Meter } from './perf.js';
 import { roadLook, paintLook, grime, POST_HEAD, POST_SCENE, POST_GRADE, postUniforms, postFrame } from './look.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
 const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
-const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'yangjin', 'neicoast', 'nanhui'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
+const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'guo6', 'yangjin', 'neicoast', 'nanhui'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
 const ROAD = E ? null : await (await fetch('route.json')).json(), T = E ? await E.loadTrack(ROUTE) : new Track(ROAD), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
 if (!E) install(T, course);
 let plain = null;
@@ -79,7 +79,7 @@ const draw = () => {
   cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
   if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
   if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt * Math.max(0, 1 - G.shake * 5) : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
-  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); postFrame(pm.uniforms, cam, rt, scene, sky.night, lite()); pm.uniforms.thin.value = EAST ? .45 : 0; const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
+  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); postFrame(pm.uniforms, cam, rt, scene, sky.night, lite()); pm.uniforms.thin.value = EAST ? .45 : 0; if (ROUTE === 'guo6') pm.uniforms.haze.value *= .35; const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
 let ratio = 1;
 const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
 const tier = () => {

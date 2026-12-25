@@ -70,9 +70,10 @@ export function banks(env, cutH, { crop = true, side = 1, edge = () => 0 } = {})
   function cuts(q) {
     const { s0, s1, at } = q, R = rng(q.i * 131 + 7), face = [], top = [], back = [], bushes = [], tufts = [];
     for (let s = Math.ceil(s0 / 4) * 4; s <= s1 + 3.9; s += 4) {
-      const k = cutH(s); if (k < 0 || T.inTunnel(s) || T.onBridge(s)) continue;
+      let k = 0; for (let o = -150; o <= 150; o += 30) k += Math.max(0, cutH(s + o)) / 11;
+      if (k < .02 || T.inTunnel(s) || T.onBridge(s)) continue;
       const w = side > 0 ? W(s) : edge(s), y = Y(s), h = .2 + (1.3 + 1.5 * noise(s / 45, 9)) * k, a = [side * (w + 3.6), y - .4], b = [side * (w + 5 + h * .5), y + h], c = [b[0] + side * 11, y + h + 7.5 * k];
-      face.push([s, a, b, 0, 1]); top.push([s, b, c, 0, 13]); back.push([s, c, [c[0] + side * 10, y - 4], 0, 9]);
+      face.push([s, a, b, 0, 1]); top.push([s, b, c, 0, 13]); back.push([s, c, [c[0] + side * 24, y - 4], 0, 9]);
       for (let j = 0; j < 4; j++) { const t = .12 + j * .25, p = at(s + R(), b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t + .2); bushes.push([new THREE.Vector3(p.x, p.y, p.z), -p.h, 1.5 + R() * .3, 1 + R() * .3, 4.3]); }
       for (let j = 0; j < 3; j++) if (R() < .7) { const p = at(s + R() * 4, b[0] + (R() - .5) * .8, b[1] - R() * .35); tufts.push([new THREE.Vector3(p.x, p.y, p.z), R() * 6, .5 + R() * 1.1, .35 + R() * .6, .6 + R() * 1.2]); }
     }
