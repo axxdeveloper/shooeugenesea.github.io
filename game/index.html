@@ -14,7 +14,6 @@
 </head><body>
 <div id="boot"><div><h2 id="bootname">國道一號</h2><div id="boottrack"><div id="bootfill"></div></div><div id="bootline"><span id="bootword" role="status">載入路線</span><span id="bootpct">0%</span></div><button id="bootretry">重新整理</button></div></div>
 <script>{const n={east:'東部公路',nine:'九彎十八拐',suhua:'蘇花公路',central:'中橫公路',south:'南橫公路',ali:'阿里山公路',wuling:'武嶺公路',guo5:'國道五號',guo3:'國道三號 南段',guo3n:'國道三號 北段',guo3c:'國道三號 中段',yangjin:'陽金公路',neicoast:'東北角海岸公路',nanhui:'南迴公路'}[new URLSearchParams(location.search).get('route')];if(n)document.getElementById('bootname').textContent=n}</script>
-<script>window.DUO_SIGNAL ??= 'wss://0.peerjs.com/peerjs'; window.DUO_ICE ??= [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];</script>
 <canvas id="c"></canvas><div id="rush"></div><div id="wind"></div>
 <div id="hud" hidden>
   <div id="time"><b>0:00.00</b><span></span><div id="rank"></div><em id="gap"></em><ol id="board"></ol></div><div id="next" class="sign"><span></span><i></i></div><div id="sight" hidden></div>

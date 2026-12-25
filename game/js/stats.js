@@ -3,7 +3,7 @@ export function stats(G, info) {
   if (!['isaacnote.com', 'www.isaacnote.com'].includes(location.hostname) || navigator.webdriver !== false) return;
   window.dataLayer = window.dataLayer || [];
   const gtag = function () { window.dataLayer.push(arguments); };
-  gtag('js', new Date()); gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false }); const route = new URLSearchParams(location.search).get('route'); gtag('config', ID, { page_location: location.origin + location.pathname + (route ? '?route=' + encodeURIComponent(route) : ''), allow_google_signals: false, allow_ad_personalization_signals: false });
+  gtag('js', new Date()); gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false }); gtag('config', ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
   requestAnimationFrame(() => setTimeout(() => document.head.append(Object.assign(document.createElement('script'), { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=' + ID }))));
   let began = G.began, run = null;
   const send = (name, more) => { try { gtag('event', name, { ...run, ...more }); } catch {} };
