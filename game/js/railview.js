@@ -48,20 +48,22 @@ export function clearer({ T, world, east, chains, windows, walls, skip }) {
     }
     if (cut) m.instanceMatrix.needsUpdate = true;
   };
-  const solid = (m, g, o) => {
+  const solid = function* (m, g, o) {
+    let n = 0;
     const wall = walls.has(m.material), land = !east && !!m.geometry.attributes.lw; const plants = m.material.alphaToCoverage || m.material.alphaTest > 0; if (!wall && !land && !plants && !m.material.emissiveMap) return;
     const geo = m.geometry, p = geo.attributes.position, mat = local(m, g).clone(), ix = geo.index;
     if (land) {
-      for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i).applyMatrix4(mat); const hit = inView(V.x + o.x, V.z + o.z); if (!hit) continue; const over = V.y + o.y - hit.y; if (over > -.2 && over < 4.5) p.setY(i, p.getY(i) - over - .2); }
+      for (let i = 0; i < p.count; i++) { if (++n % 64 === 0) yield; V.fromBufferAttribute(p, i).applyMatrix4(mat); const hit = inView(V.x + o.x, V.z + o.z); if (!hit) continue; const over = V.y + o.y - hit.y; if (over > -.2 && over < 4.5) p.setY(i, p.getY(i) - over - .2); }
       p.needsUpdate = true; return;
     }
     if (wall) {
       const back = mat.clone().invert();
-      for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i).applyMatrix4(mat); const hit = inView(V.x + o.x, V.z + o.z); if (!hit || V.y + o.y < hit.y + .6) continue; V.y = hit.y + .6 - o.y; V.applyMatrix4(back); p.setXYZ(i, V.x, V.y, V.z); }
+      for (let i = 0; i < p.count; i++) { if (++n % 64 === 0) yield; V.fromBufferAttribute(p, i).applyMatrix4(mat); const hit = inView(V.x + o.x, V.z + o.z); if (!hit || V.y + o.y < hit.y + .6) continue; V.y = hit.y + .6 - o.y; V.applyMatrix4(back); p.setXYZ(i, V.x, V.y, V.z); }
       p.needsUpdate = true; return;
     }
     const count = ix ? ix.count : p.count, at = i => ix ? ix.getX(i) : i;
     for (let i = 0; i < count; i += 3) {
+      if (++n % 32 === 0) yield;
       let x = 0, z = 0, top = -1e9; for (let k = 0; k < 3; k++) { V.fromBufferAttribute(p, at(i + k)).applyMatrix4(mat); x += V.x / 3; z += V.z / 3; top = Math.max(top, V.y + o.y); }
       const track = onTrack(x + o.x, z + o.z, 0), hit = track ? null : inView(x + o.x, z + o.z);
       if (!track && (!hit || plants && top < hit.y + .7) || !plants && spared(x + o.x, z + o.z)) continue;
@@ -70,17 +72,19 @@ export function clearer({ T, world, east, chains, windows, walls, skip }) {
     }
   };
 
-  let wait = 0;
+  let wait = 0, job = null;
   return (dt, G) => {
     marks = (G.sights ?? []).map(q => q.s);
     if ((wait -= dt) > 0 || !grid.size) return;
     const start = performance.now(); wait = .2;
+    const over = () => performance.now() - start > 6;
+    while (job) { if (job.next().done) job = null; else if (over()) { wait = 0; return; } }
     for (const c of world.chunks.values()) {
       const meshes = []; c.g.traverse(m => { if (m.isMesh && !done.has(m)) meshes.push(m); });
       for (const m of meshes) {
         done.add(m); if (!near(c.o)) continue;
-        if (m.isInstancedMesh) instances(m, c.g, c.o); else solid(m, c.g, c.o);
-        if (performance.now() - start > 6) { wait = 0; return; }
+        if (m.isInstancedMesh) instances(m, c.g, c.o); else { job = solid(m, c.g, c.o); while (job) { if (job.next().done) job = null; else if (over()) { wait = 0; return; } } }
+        if (over()) { wait = 0; return; }
       }
     }
   };

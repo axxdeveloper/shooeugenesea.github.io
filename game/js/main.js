@@ -30,7 +30,7 @@ import { corner } from './corner.js';
 import { Closures } from './closures.js';
 import crowds from './crowd.js';
 import { World, Sky, loaded, M as ROADS } from './world.js';
-import { makeVehicle } from './cars.js';
+import { makeVehicle, stock } from './cars.js';
 import { driver, cruising, bendSpeed, pedal, steerTo, courtesy, wobble, beside } from './drivers.js';
 import { fleet } from './vehicles.js';
 import { makeF1 } from './f1.js';
@@ -57,7 +57,7 @@ const PARAMS = new URLSearchParams(location.search), coarse = matchMedia('(point
 const isPhone = () => coarse || Math.min(innerWidth, innerHeight) < 500, fitPhone = () => document.body.classList.toggle('phone', isPhone()); fitPhone(); addEventListener('resize', fitPhone);
 let quality = PARAMS.get('q') ?? store.get('q', 'auto'); if (!['low', 'high'].includes(quality)) quality = 'auto';
 const lite = () => quality === 'low' || quality === 'auto' && coarse;
-const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: !lite(), powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: !lite(), powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 9000), sky = new Sky(scene, renderer), world = E ? new E.EWorld(scene, T) : new World(scene, T), racer = makeCar(undefined, undefined, undefined, true); scene.add(racer.root); world.makeRest = q => q.ramp ? buildRamp(q) : buildRest(q); if (!E) world.extra = new Viaduct(scene, T);
 // The player's car writes alpha 0, so the speed blur can leave it sharp.
@@ -451,7 +451,10 @@ async function warmUp() {
   scene.traverse(o => { for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap, m.normalMap, m.alphaMap]) if (t?.image && !t.isRenderTargetTexture) seen.add(t); });
   let t0 = performance.now(); for (const t of seen) { renderer.initTexture(t); if (performance.now() - t0 > 12) { window.__boot?.creep(85); await paint(); t0 = performance.now(); } }
   window.__boot?.at(88); await paint();
-  await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 3000))]);
+  if (coarse) { let n = performance.now(); for (const _ of stock()) if (performance.now() - n > 30) { await paint(); if (dead()) return; n = performance.now(); } }
+  renderer.setRenderTarget(rt); const compiled = renderer.compileAsync(scene, cam); renderer.setRenderTarget(null);
+  await Promise.race([compiled, new Promise(r => setTimeout(r, 3000))]);
+  if (dead()) return; fx.update(0); draw(); await paint(); if (dead()) return; view(0, clock); prime(); draw();
   if (job === G.warm) G.warm = 0;
 }
 const lampLights = on => sky.pool.forEach(l => l.visible = on);

@@ -25,14 +25,22 @@ const variant = (type, c, u) => {
   return u < (ROUTE === 'yangjin' ? .08 : HILL ? .85 : ROUTE ? .4 : .55) ? 'coach' : 'bus';
 };
 const cache = {};
-export function makeVehicle(type, r) {
-  const list = COLORS[type], u = r * 997 % 1, cell = Math.floor(r * 4091) % 6, [L, W] = SIZE[type];
+let onePlate = false;
+const model = (type, r) => {
+  const list = COLORS[type], u = r * 997 % 1, cell = onePlate ? 0 : Math.floor(r * 4091) % 6, L = SIZE[type][0];
   let c = list[Math.floor(r * list.length)];
   const kind = variant(type, c, u);
   if (kind === 'pickup') c = u * 131 % 1 < .85 ? '#2457a8' : '#e4e6e2';
   else if (kind !== 'taxi' && c === '#f2b600') c = '#9aa0a6';
   const plate = kind === 'taxi' ? 6 + cell % 3 : L > 6 ? 9 + cell % 3 : cell, key = kind + c + plate;
-  const q = cache[key] ??= { ...BUILD[kind](c, plate), far: low(kind, c, plate) }, m = materials();
+  return { key, make: () => cache[key] ??= { ...BUILD[kind](c, plate), far: low(kind, c, plate) } };
+};
+export function* stock() {
+  onePlate = true;
+  for (const type in COLORS) for (let i = 0; i < 600; i++) { const q = model(type, i * .6180339887 % 1); if (!cache[q.key]) q.make(), yield; }
+}
+export function makeVehicle(type, r) {
+  const [L, W] = SIZE[type], q = model(type, r).make(), m = materials();
   const g = new THREE.Group(), body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true;
   g.add(body, new THREE.Mesh(q.tail, m.tail), new THREE.Mesh(q.head, m.head));
   g.userData = { wheels: q.wheels, shadow: q.shadow, blink: q.blink, front: g.children[2], rear: g.children[1], lod: [q.body, q.far] };
