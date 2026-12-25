@@ -56,3 +56,4 @@ export const SIGHTS = [
   { name: '屏東平原', s: 33400, side: '前', note: '稻田、香蕉與檳榔，遠方是大武山脈' },
   { name: '隘寮溪橋', s: 50700, side: '前', note: '寬闊的礫石河床' },
 ];
+export const FREEWAY = { pace: 1.07, quick: [81.5, 84.5, 82], stage: [83.5, 85.5, 83], span: [4, 3, 2], launch: [0.97, 1, 1.02] };

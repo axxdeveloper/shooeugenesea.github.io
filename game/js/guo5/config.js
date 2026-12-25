@@ -50,3 +50,4 @@ export const SIGHTS = [
   { name: '羅東', s: 47500, side: '右', note: '羅東市街在右側' },
   { name: '蘇澳', s: 55300, side: '前', note: '終點，蘇澳交流道' },
 ];
+export const FREEWAY = { pace: 1.07, quick: [94.5, 101.5, 105], stage: [92.5, 98.5, 102], span: [4, 3, 2], launch: [1.13, 1.11, 1.16] };

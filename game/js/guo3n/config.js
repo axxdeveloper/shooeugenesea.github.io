@@ -55,3 +55,4 @@ export const SIGHTS = [
   { name: '中和・土城', s: 31200, side: '前', note: '貼著高速公路的大樓群' },
   { name: '紅土茶園', s: 69250, side: '右', note: '龍潭、關西台地的紅土與茶樹' },
 ];export const CLEAR = [[13150, 13350]];
+export const FREEWAY = { pace: 1.07, quick: [83, 86, 81], stage: [86.5, 86.5, 85], span: [4, 3, 2], launch: [0.97, 1, 1.02] };
