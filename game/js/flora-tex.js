@@ -13,38 +13,49 @@ const drawn = () => {
 };
 const [sheet, grass, litter, rock] = await Promise.all([load('leaves', drawn), load('grass', flat('rgb(68,92,40)')), load('litter', flat('rgb(103,90,75)')), load('rock', flat('rgb(79,77,70)'))]);
 
-const SHADES = [['#000', .66], ['#000', .55], ['#000', .44], ['#000', .33], ['#000', .22], ['#000', .1], ['#cfe070', .1]].map(([col, a]) => {
-  const c = cv(512, 512), x = c.getContext('2d');
-  x.drawImage(sheet, 0, 0);
-  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = .3; x.fillStyle = '#1d4a12'; x.fillRect(0, 0, 512, 512);
-  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = a; x.fillStyle = col; x.fillRect(0, 0, 512, 512);
+const HUES = [['#0e4030', .38], ['#2c5416', .26], ['#587a1c', .3]];
+const SHADES = HUES.map(([tint, mix]) => [['#000', .42], ['#000', .34], ['#000', .26], ['#000', .18], ['#000', .1], ['#000', .01], ['#b8d884', .1], ['#c6e294', .18]].map(([col, a]) => {
+  const c = cv(256, 256), x = c.getContext('2d');
+  x.drawImage(sheet, 0, 0, 256, 256);
+  x.globalCompositeOperation = 'source-atop'; x.globalAlpha = mix; x.fillStyle = tint; x.fillRect(0, 0, 256, 256);
+  x.globalAlpha = a; x.fillStyle = col; x.fillRect(0, 0, 256, 256);
   return c;
-});
-const shadeOf = t => SHADES[Math.max(0, Math.min(SHADES.length - 1, Math.round(t * (SHADES.length - 1))))];
+}));
+const shadeOf = (t, h = 1) => SHADES[h][Math.max(0, Math.min(7, Math.round(t * 6)))];
 
-export const leaf = (x, px, py, a, len, wid, t, row, i) => {
+export const leaf = (x, px, py, a, len, wid, t, row, i, h) => {
   x.save(); x.translate(px, py); x.rotate(a + Math.PI / 2);
-  x.drawImage(shadeOf(t), (i % 6) * 85 + 1, row * 128 + 1, 83, 126, -wid / 2, -len / 2, wid, len);
+  x.drawImage(shadeOf(t, h), (i % 6) * 42.5 + .5, row * 64 + .5, 41.5, 63, -wid / 2, -len / 2, wid, len);
   x.restore();
 };
 
 export const sprig = (x, px, py, a, len, wid, t) => {
   x.save(); x.translate(px, py); x.rotate(a + Math.PI);
-  x.drawImage(shadeOf(t), 257, 257, 254, 126, -len, -wid / 2, len, wid);
+  x.drawImage(shadeOf(t), 128.5, 128.5, 127, 63, -len, -wid / 2, len, wid);
   x.restore();
 };
 
 export const clump = (x, R, cx, cy, spread, twigs, per, size, lo, hi, row) => {
-  const tips = Array.from({ length: twigs }, () => { const a = R() * 6.283, r = Math.pow(R(), .55) * spread; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r * .9, a]; }).sort((p, q) => q[1] - p[1]);
-  for (const [tx, ty] of tips) {
-    const bx = cx + (tx - cx) * .25, by = cy + (ty - cy) * .25 + size * .5, dir = Math.atan2(ty - by, tx - bx);
-    x.strokeStyle = 'rgb(66,52,36)'; x.lineWidth = Math.max(1, size * .09); x.beginPath(); x.moveTo(bx, by); x.lineTo(tx, ty); x.stroke();
-    const up = 1 - (ty - cy + spread) / (2 * spread), tone = lo + (hi - lo) * Math.max(0, Math.min(1, up * .75 + R() * .35));
+  const lobes = Array.from({ length: 8 }, (_, k) => { const a = k / 7 * 6.283 + R() * .7, d = k === 7 ? 0 : spread * (.5 + R() * .38); return [cx + Math.cos(a) * d, cy + Math.sin(a) * d * .82, spread * (k === 7 ? .5 : .22 + R() * .24)]; });
+  const sprigs = Array.from({ length: twigs }, (_, i) => {
+    const [lx, ly, lr] = lobes[i % 8], a = R() * 6.283, r = Math.sqrt(R()) * lr, tx = lx + Math.cos(a) * r, ty = ly + Math.sin(a) * r * .9, deep = i % 8 === 7 || R() < .2;
+    const up = Math.max(0, Math.min(1, .5 - (ty - cy) / (2 * spread))), own = .5 - (ty - ly) / (2 * lr);
+    const tone = deep ? lo * .8 + .12 : lo + (hi - lo) * Math.max(.05, Math.min(1.1, up * .55 + own * .8 + R() * .18 - .13)) + .06, k = R();
+    return [tx, ty, lx, ly, tone, deep ? 0 : k < .2 + up * .24 ? 2 : k > .8 ? 0 : 1, deep];
+  }).sort((p, q) => q[6] - p[6] || q[1] - p[1]);
+  const long = size * .7;
+  for (const [tx, ty, lx, ly, tone, h] of sprigs) {
+    const bx = lx + (cx - lx) * .4, by = ly + (cy - ly) * .4 + size * .5;
+    x.strokeStyle = 'rgb(70,56,40)'; x.lineWidth = Math.max(.8, size * .07); x.beginPath(); x.moveTo(bx, by); x.quadraticCurveTo(lx, ly, tx, ty); x.stroke();
     for (let i = 0; i < per; i++) {
-      const f = R(), side = R() < .5 ? -1 : 1, turn = dir + side * (.4 + R() * .9), len = size * (.7 + R() * .6), px = bx + (tx - bx) * (.3 + f * .8) + Math.cos(turn) * len * .5, py = by + (ty - by) * (.3 + f * .8) + Math.sin(turn) * len * .5;
-      leaf(x, px, py, turn, len, len * (row === 0 ? .42 : .6), tone + (R() - .5) * .25 + i / per * .12, row, R() * 6 | 0);
+      const turn = R() * 6.283, far = Math.sqrt(R()) * size * 1.15, len = long * (.7 + R() * .55), px = tx + Math.cos(turn) * far, py = ty + Math.sin(turn) * far * .8;
+      leaf(x, px, py, turn + (R() - .5) * 1.1 + .35, len, len * (row === 0 ? .4 : .52), tone + (i / per - .5) * .16 + (R() < .05 ? .16 : 0), row, R() * 6 | 0, h);
     }
   }
+};
+
+export const leafShade = s => {
+  s.fragmentShader = '#define LEAFY\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(.062, .115, .032), .6 * smoothstep(16., 110., length(vViewPosition)) * step(diffuseColor.r, diffuseColor.g));');
 };
 
 export const covered = (tex, cut = .42) => {
@@ -76,7 +87,7 @@ const canopy = () => {
   for (const [px, py, r, tone] of spots) for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
     if (px + ox < -r * 2 || px + ox > S + r * 2 || py + oy < -r * 2 || py + oy > S + r * 2) continue;
     let s = (px * 131 + py * 71 | 0) + 5; const Q = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    clump(x, Q, px + ox, py + oy, r * .8, 6, 9, r * .46, .08 + tone * .2, .4 + tone * .55, tone > .5 ? 1 : 0);
+    clump(x, Q, px + ox, py + oy, r * .8, 7, 9, r * .46, .08 + tone * .2, .4 + tone * .55, tone > .5 ? 1 : 0);
   }
   return tiled(c);
 };
@@ -106,7 +117,7 @@ export const tufts = (() => {
 export const bushes = (() => {
   const c = cv(256, 256), x = c.getContext('2d');
   let seed = 63; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  clump(x, R, 128, 132, 92, 34, 16, 19, .15, .75, 1);
+  clump(x, R, 128, 132, 94, 62, 16, 13, .18, .9, 1);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; covered(map);
   const pos = [], uv = [], nor = [], ix = [];
   for (let k = 0; k < 3; k++) {
@@ -115,7 +126,7 @@ export const bushes = (() => {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(ix);
   const mat = new THREE.MeshLambertMaterial({ map, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide });
-  mat.onBeforeCompile = tufts.mat.onBeforeCompile; mat.customProgramCacheKey = () => 'tuft';
+  mat.onBeforeCompile = s => { tufts.mat.onBeforeCompile(s); leafShade(s); }; mat.customProgramCacheKey = () => 'bush';
   return { g, mat };
 })();
 

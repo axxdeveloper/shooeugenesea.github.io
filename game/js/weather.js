@@ -7,7 +7,11 @@ const BEAM = `void headBeam(const in SpotLight lamp, const in vec3 at, inout Inc
   float pool = smoothstep(7., 15., x) * (1. - smoothstep(72., 92., x)), high = smoothstep(20., 60., x) * (1. - smoothstep(110., 210., x));
   float side = exp(-pow(z / wide, 4.)), spill = exp(-pow(z / (wide * 2.6), 2.));
   light.color = lamp.color * (pool * (side + spill * .16) * (1. + .5 * smoothstep(30., 75., x)) + high * spill * (.07 + tall * .5));
-  light.direction = normalize(normalize(-rel) + up * 1.3); light.visible = true; }
+  light.direction = normalize(normalize(-rel) + up * 1.3); light.visible = true;
+#ifdef LEAFY
+  light.color *= .38;
+#endif
+}
 `;
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin + '\n#if NUM_SPOT_LIGHTS > 0\n' + BEAM + '#endif\n';
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( spotLight.decay < .01 ) headBeam( spotLight, geometryPosition, directLight );');

@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, lerp } from '../track.js';
-import { sprig, clump as leafBall, covered } from '../flora-tex.js';
+import { sprig, clump as leafBall, covered, leafShade } from '../flora-tex.js';
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, rng(w * 7 + h)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const shade = (R, h, s, l) => `hsl(${h + (R() - .5) * 18},${s + (R() - .5) * 16}%,${l + (R() - .5) * 18}%)`;
 
 const needleSprig = () => canvas(256, 128, (x, w, h, R) => {
   x.strokeStyle = '#3b2e22'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w * .88, h / 2); x.stroke();
-  for (let u = .06; u < .84; u += .085) for (const k of [-1, 1]) { const len = w * .34 * (1 - u * .5) * (.8 + R() * .4); sprig(x, u * w + (R() - .5) * 8, h / 2, k * (.62 + R() * .3), Math.min(len, h * .62), 26 + R() * 14, .45 + R() * .55); }
+  for (let u = .05; u < .86; u += .058) for (const k of [-1, 1]) { const len = w * .34 * (1 - u * .5) * (.8 + R() * .4); sprig(x, u * w + (R() - .5) * 8, h / 2, k * (.62 + R() * .3), Math.min(len, h * .62), 34 + R() * 18, .45 + R() * .55); }
   sprig(x, w * .5, h / 2, 0, w * .48, 40, .85);
 });
-const leafClump = () => canvas(256, 256, (x, w, h, R) => leafBall(x, R, w / 2, h / 2, w * .37, 30, 14, 20, .25, .85, 1));
+const leafClump = () => canvas(256, 256, (x, w, h, R) => leafBall(x, R, w / 2, h / 2, w * .37, 34, 13, 18, .2, .95, 1));
 const silhouette = kind => canvas(128, 256, (x, w, h, R) => {
-  x.fillStyle = '#3a2c20'; x.fillRect(w / 2 - 3, h * .12, 6, h * .88);
-  const base = [.9, .66, .42, .92][kind];
-  for (let y = .06; y < base; y += .022) { const t = (y - .04) / (base - .04), span = w * .5 * (kind === 2 ? (t < .5 ? .5 + t : 1.2 - t) : .14 + t * .86) * (.55 + R() * .55); if (kind === 1 && R() < .2) continue; for (const k of [-1, 1]) sprig(x, w / 2, y * h, Math.PI / 2 - k * (1.25 - R() * .35), span, 16 + R() * 12, .3 + R() * .55); }
+  x.fillStyle = '#54483a'; x.fillRect(w / 2 - 2, h * .14, 4, h * .86);
+  const base = [.92, .84, .82, .93][kind];
+  for (let y = .05; y < base; y += .019) { const t = (y - .04) / (base - .04), span = w * .5 * (.26 + t * .72) * (Math.floor(y / .075) % 2 ? .78 : 1) * (.75 + R() * .3); for (const k of [-1, 1]) sprig(x, w / 2, y * h, Math.PI / 2 - k * (1.25 - R() * .35), span, 30 + R() * 16, .3 + R() * .55); sprig(x, w / 2, y * h, Math.PI, 12 + span * .3, 18, .25 + R() * .3); }
 });
 
 const quad = (pos, uv, col, nor, pts, tex, c, n) => { for (const i of [0, 1, 2, 0, 2, 3]) pos.push(...pts[i]), uv.push(...tex[i]), col.push(c, c, c), nor.push(...n); };
@@ -29,9 +29,9 @@ const boughs = (R, { from, to, len, per, step, droop, roll, skip = 0, profile })
     const t = (y - from) / (to - from), L0 = len * profile(t), turn = R() * 6.3;
     for (let i = 0; i < per; i++) {
       if (R() < skip) continue;
-      const a = turn + i / per * 6.283 + (R() - .5) * .7, L = L0 * (.6 + R() * .65), ux = Math.cos(a), uz = Math.sin(a), w = L * .46, r = (R() - .5) * roll + (R() < .5 ? -.45 : .45), sx = -uz * Math.cos(r) * w, sz = ux * Math.cos(r) * w, sy = Math.sin(r) * w, y0 = y + (R() - .5) * step * .6, y1 = y0 - L * droop * (.4 + R()), c = .95 + t * .45 + R() * .18;
+      const a = turn + i / per * 6.283 + (R() - .5) * .7, L = L0 * (.6 + R() * .65), ux = Math.cos(a), uz = Math.sin(a), w = L * .6, r = (R() - .5) * roll * .6 + (R() < .5 ? -.95 : .95), sx = -uz * Math.cos(r) * w, sz = ux * Math.cos(r) * w, sy = Math.sin(r) * w, y0 = y + (R() - .5) * step * .6, y1 = y0 - L * droop * (.4 + R()), c = .95 + t * .45 + R() * .18;
       quad(pos, uv, col, nor, [[-sx * .5, y0 - sy * .5, -sz * .5], [ux * L - sx, y1 - sy, uz * L - sz], [ux * L + sx, y1 + sy, uz * L + sz], [sx * .5, y0 + sy * .5, sz * .5]], FULL, c, unit(ux * .55, .85, uz * .55));
-      if (i % 2) quad(pos, uv, col, nor, [[0, y0 + w * .25, 0], [ux * L, y1 + w * .3, uz * L], [ux * L, y1 - w * .9, uz * L], [0, y0 - w * .5, 0]], FULL, c * .9, unit(ux, .6, uz));
+      if (i % 3 !== 2) quad(pos, uv, col, nor, [[0, y0 + w * .35, 0], [ux * L, y1 + w * .3, uz * L], [ux * L, y1 - w, uz * L], [0, y0 - w * .5, 0]], FULL, c * .9, unit(ux, .6, uz));
     }
   }
   return make(pos, uv, col, nor);
@@ -50,13 +50,13 @@ const clump = (R, pos, uv, col, nor, cx, cy, cz, r, n, flat, lift) => {
 };
 
 export function flora() {
-  const lambert = (map, extra) => new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, ...extra });
+  const lambert = (map, extra) => Object.assign(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide, ...extra }), { onBeforeCompile: leafShade, customProgramCacheKey: () => 'flora' });
   const sprigT = covered(needleSprig()), clumpT = covered(leafClump()), needles = lambert(sprigT, { emissive: '#46582e', emissiveMap: sprigT }), leaves = lambert(clumpT, { emissive: '#3c5430', emissiveMap: clumpT }), bark = new THREE.MeshLambertMaterial({ vertexColors: true });
   const R = rng(91);
   const spec = [
     { h: 15, r: .34, boughs: { from: 2.2, to: 15, len: 3.6, per: 5, step: .82, droop: .26, roll: 1.1, skip: .08, profile: t => 1 - t * .9 } },
-    { h: 14, r: .42, boughs: { from: 4.6, to: 13.8, len: 4.4, per: 4, step: .95, droop: .14, roll: .9, skip: .22, profile: t => Math.sin(Math.min(1, t * .8 + .18) * 3.14159) * .9 + .15 } },
-    { h: 17, r: .4, boughs: { from: 10, to: 17.4, len: 3.8, per: 4, step: .9, droop: .05, roll: 1.5, skip: .18, profile: t => .5 + Math.sin(t * 3) * .5 } },
+    { h: 14, r: .42, boughs: { from: 4.6, to: 13.8, len: 4.2, per: 4, step: .86, droop: .16, roll: .9, skip: .08, profile: t => Math.sin(Math.min(1, t * .8 + .18) * 3.14159) * .9 + .15 } },
+    { h: 17, r: .4, boughs: { from: 4.5, to: 17.2, len: 3.8, per: 4, step: .8, droop: .12, roll: 1.2, skip: .04, profile: t => 1 - t * .76 } },
     { h: 7, r: .16, boughs: { from: .8, to: 7.3, len: 1.9, per: 5, step: .52, droop: .2, roll: 1.1, skip: .05, profile: t => 1 - t * .88 } },
   ];
   const conifers = spec.map((s, i) => {
