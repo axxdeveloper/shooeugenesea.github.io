@@ -62,8 +62,10 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
   };
   const plan = (r, near) => {
     const s = r.s, v = r.v, W = T.width(s), lo = .9, hi = W - .9, L = T.axis(s);
-    let min = lo;
-    if (!T.oneway(s)) for (const o of near) if (o.dir < 0) { const e = o.s - s; if (e > -8 && e < (v + o.v) * (6 - 4 * (r.bold || 0))) { min = Math.max(min, L + 1.15); break; } }
+    let min = lo, crawl = null;
+    if (r !== G) for (const o of near) { const e = o.s - s; if (o.dir < 0 || o.v > 17 || o.acc || e < -long(o) - 2 || e > 40 || crawl && e > crawl.s - s) continue; if (Math.abs(o.d - r.d) < wide(o) + 2.6) crawl = o; }
+    const dash = crawl ? crawl.s - s + long(crawl) + 4 : 0, quick = crawl ? .35 + Math.sqrt(2 * Math.max(2, dash) / 9) : 0;
+    if (!T.oneway(s)) for (const o of near) if (o.dir < 0) { const e = o.s - s; if (e > -8 && e < (crawl ? Math.min((v + o.v) * (6 - 4 * (r.bold || 0)), Math.max(crawl.v, v * .7) * quick + dash + o.v * quick + 8) : (v + o.v) * (6 - 4 * (r.bold || 0)))) { min = Math.max(min, L + 1.15); break; } }
     const ahead = s + clamp(v * .22, 3, 20), rival = r !== G, slip = rival && r.fault < 0 ? -Math.sign(T.curve(Math.min(T.length - 1, s + 15))) * .8 : 0, line = clamp(T.lineD(ahead) + (rival ? wobble(r.seed || 0, s) * .35 + slip : 0), min, hi);
     let d = line, cap = 200, block = null, gap = 1e9;
     for (const o of near) {
@@ -74,7 +76,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     }
     const lane = FREEWAY && rival ? lanes(r, near) : null; if (lane != null) d = clamp(lane, min, hi);
     if (block) {
-      const o = block, w = wide(o) + (o.dir ? .55 : .45), slow = o.v < 14;
+      const o = block, w = wide(o) + (o === crawl ? .3 : o.dir ? .55 : .45), slow = o.v < 14;
       if (rival && r.foe !== o) r.foe = o, r.since = G.t, r.way = 0;
       const looking = rival && G.t - r.since < .3 && gap - long(o) > 6;
       let straight = true; for (let e = 0; e <= 70; e += 10) if (Math.abs(T.curve(Math.min(T.length, s + e))) > 1 / 70) straight = false;
@@ -88,13 +90,13 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     let side = 0;
     for (const o of near) {
       const e = o.s - s; if (o.dir < 0 || Math.abs(e) > long(o) + 2.5 || e > long(o) - .5 && Math.abs(o.d - r.d) < wide(o) - .1) continue;
-      const w = wide(o) + (o.dir ? .5 : !rival ? .2 : o === G ? .6 : .45), k = r.d >= o.d ? 1 : -1;
+      const w = wide(o) + (o === crawl ? .3 : o.dir ? .5 : !rival ? .2 : o === G ? .6 : .45), k = r.d >= o.d ? 1 : -1;
       if (k > 0) d = Math.max(d, Math.min(hi, o.d + w)); else d = Math.min(d, Math.max(lo, o.d - w));
       side = 1;
     }
     let turn = T.vline(s + v * .09 + 1); if (side || min > lo && !r.bold) turn = Math.min(turn, T.vline(s + v * .12 + 2) * .92);
     const want = Math.abs(d - line) < .3 && !side;
-    return { d: clamp(d, lo, hi), cap, turn, ff: want ? (T.lineD(s + v * .16 + 3) - T.lineD(s + 3)) / Math.max(v * .16 / Math.max(v, 1), .16) : 0 };
+    return { d: clamp(d, lo, hi), crawl, cap, turn, ff: want ? (T.lineD(s + v * .16 + 3) - T.lineD(s + 3)) / Math.max(v * .16 / Math.max(v, 1), .16) : 0 };
   };
   const open_ = q => { const t = clamp((q - 70) / 23, 0, 1); return t * t * (3 - 2 * t); };
   const lanes = (r, near) => {
@@ -143,7 +145,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         r.ers = r.boost ? Math.max(0, r.ers - dt / 7) : Math.min(1, r.ers + dt / 90 + (braking ? dt / 14 : 0));
         const bend = Math.min(Math.abs(course.curve(r)) * r.v * r.v, 48), acc = drive(r.v, r.boost) * (COUPE ? 1.01 : 1) * r.launch - DRAG * (tow ? .88 : 1) * r.v * r.v - pull(grade(course, r), r.v, 1.5) - bend * .05 * (1 - (r.bold || 0));
         r.v = Math.max(0, r.v + Math.max(-brake(r.v) * weather.gripAt(r.s) * dt, Math.min(want - r.v, acc * dt)));
-        const max = Math.max(Math.min((FREEWAY ? 10 : 6.4) + 2 * (r.bold || 0), .3 + r.v * .28), r.stuck > 2 && r.v < 6 ? 2.5 : 0), vt = r.hold > 0 ? 0 : lateral(r, p, max);
+        const max = Math.max(Math.min((FREEWAY ? 10 : 6.4) + 2 * (r.bold || 0), .3 + r.v * .28), r.stuck > 2 && r.v < 6 ? 2.5 : 0, p.crawl && r.v > 4 ? 4 : 0), vt = r.hold > 0 ? 0 : lateral(r, p, max);
         r.vd += clamp((vt - r.vd) * 8, -18, 18) * dt;
         let d = r.d + r.vd * dt, m = r.v * dt;
         for (const o of near) {
