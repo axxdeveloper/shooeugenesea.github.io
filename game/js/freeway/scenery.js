@@ -13,6 +13,75 @@ const board = (w, h, bg, draw) => { const m = tools.panel(w, h, bg, draw); m.mat
 const text = (x, t, cx, cy, max, size, col = '#fff', wt = 900) => { x.fillStyle = col; tools.fit(x, t, cx, cy, max, size, wt); };
 const peaks = (world, seed, dist, base, high) => { const p = [], ix = [], n = 90; for (let i = 0; i <= n; i++) { const a = (i / n - .5) * 2.3, x = Math.cos(a) * dist, z = Math.sin(a) * dist, k = 1 - .65 * Math.abs(i / n - .5) * 2, h = (base + high * (noise(i / 9, seed) * .65 + noise(i / 3.1, seed + 4) * .25 + noise(i * .9, seed + 8) * .1)) * k; p.push(x, -40, z, x, h, z); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide })); m.frustumCulled = false; return m; };
 
+export function riverbed(env, spans) {
+  const { T, L, lam, surf, offAt, W } = env;
+  const bedT = canvasTex(2048, 1024, (x, w, h) => {
+    const R = rng(57);
+    x.fillStyle = '#5f7f3a'; x.fillRect(0, 0, w, h);
+    const plots = (x0, y0, x1, y1) => { for (let px = x0; px < x1; px += 46) for (let py = y0; py < y1; py += 34) { const k = R() * 4 | 0; x.fillStyle = ['#6f9a3c', '#8a6a48', '#9abb5e', '#4f7a30'][k]; x.fillRect(px + 2, py + 2, 42, 30); x.fillStyle = k === 1 ? '#e2e6dd' : 'rgba(30,60,20,.45)'; for (let l = 5; l < 30; l += 7) x.fillRect(px + 2, py + l, 42, 2.5); } };
+    plots(0, 8, w, 76); plots(0, 948, w, 1016);
+    const wavy = (y, a, amp) => px => y + (noise(px / 90, a) - .5) * amp;
+    x.fillStyle = '#c0bbac'; x.beginPath(); for (let px = 0; px <= w; px += 16) x.lineTo(px, wavy(100, 3, 44)(px)); for (let px = w; px >= 0; px -= 16) x.lineTo(px, wavy(924, 4, 44)(px)); x.fill();
+    for (let i = 0; i < 42000; i++) { x.fillStyle = ['#dcd8cc', '#8f8b80', '#a59f90', '#cbc5b4'][R() * 4 | 0]; x.fillRect(R() * w, 104 + R() * 816, 2 + R() * 7, 1 + R() * 3); }
+    for (const [cx, cy, rx] of [[260, 420, 190], [1040, 600, 260], [620, 800, 150], [1600, 330, 220]]) { x.save(); x.beginPath(); x.ellipse(cx, cy, rx, 52, .05, 0, 7); x.clip(); plots(cx - rx, cy - 54, cx + rx, cy + 54); x.restore(); }
+    x.lineCap = 'round';
+    const arm = (mid, amp, len, phase, wide, col) => { x.strokeStyle = col; const f = p => mid + Math.sin(p / len + phase) * amp + (noise(p / 70, phase) - .5) * 46; for (let px = 0; px < w; px += 12) { x.lineWidth = wide * (.55 + noise(px / 130, phase + 9)); x.beginPath(); x.moveTo(px, f(px)); x.lineTo(px + 12, f(px + 12)); x.stroke(); } };
+    for (const [mid, amp, len, ph, wd] of [[210, 60, 190, 0, 58], [295, 72, 140, 2.4, 24], [505, 66, 170, 4.6, 40], [430, 40, 90, 1.3, 14], [710, 70, 210, 3.1, 30], [860, 36, 120, 5.5, 14]]) { arm(mid, amp, len, ph, wd + 13, '#ded7bf'); arm(mid, amp, len, ph, wd, '#43798a'); arm(mid, amp, len, ph, wd * .45, '#6a9fab'); }
+  });
+  bedT.wrapS = bedT.wrapT = THREE.ClampToEdgeWrapping;
+  const bedM = lam('#ffffff', { map: bedT, side: THREE.DoubleSide, emissive: '#111111', emissiveMap: bedT });
+  function bed(q, [lo, hi, ref]) {
+    const { s0, s1, at } = q, a = Math.max(s0, lo), b = Math.min(s1, hi); if (b - a < 2) return;
+    const E = [20, 45, 80, 130, 200, 290, 400, 540, 720, 940, 1220, 1580, 2040, 2620, 3300], n = Math.ceil((b - a) / 40);
+    for (const side of [-1, 1]) {
+      const p = [], uv = [], ix = [], high = [], w0 = T.pos(ref, side > 0 ? W(ref) + 300 : -300, {}), level = surf(w0.x, w0.z);
+      for (let i = 0; i <= n; i++) {
+        const s = a + (b - a) * i / n;
+        E.forEach((e, j) => {
+          const off = side < 0 && offAt(s) ? -offAt(s) : 0, d = side > 0 ? W(s) + e - 16 : -(off + e - 16), slide = side * Math.min(e, 1600) * .12, ss = clamp(s + slide, 0, L - 1), o = at(ss, d, 0), hh = surf(o.x + q.origin.x, o.z + q.origin.z), v = at(ss, d, Math.max(hh, .2) + 1 + e * .0015);
+          high.push(hh > level + 9); p.push(v.x, v.y, v.z); uv.push((side > 0 ? e : 3300 - e) / 3300, (s - lo) / (hi - lo));
+          const k = i * E.length + j; if (i && j && !(high[k] && high[k - 1] && high[k - E.length] && high[k - E.length - 1])) { if (side > 0) ix.push(k - E.length - 1, k - E.length, k - 1, k - E.length, k, k - 1); else ix.push(k - E.length - 1, k - 1, k - E.length, k - E.length, k - 1, k); }
+        });
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
+      q.group.add(new THREE.Mesh(g, bedM));
+    }
+  }
+  return q => { for (const span of spans) bed(q, span); };
+}
+
+export function banks(env, cutH, { crop = true, side = 1, edge = () => 0 } = {}) {
+  const { T, W, Y, lam, canvasTex: tex } = env;
+  const soilT = tex(256, 256, (x, w, h) => { const R = rng(13); x.fillStyle = '#9a6248'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${['96,60,44', '184,132,100', '134,88,66'][R() * 3 | 0]},${.25 + R() * .4})`; x.fillRect(R() * w, R() * h * .8, 2 + R() * 9, 20 + R() * 90); } for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${R() < .5 ? '70,34,22' : '226,170,128'},${R() * .35})`; x.fillRect(R() * w, R() * h, 2 + R() * 4, 2 + R() * 3); } for (let i = 0; i < 260; i++) { x.fillStyle = ['#56702f', '#6d8439', '#41592a'][R() * 3 | 0]; const px = R() * w, near = R() < .7; x.beginPath(); x.ellipse(px, near ? R() * 16 : h - R() * 14, 3 + R() * 10, 2 + R() * 7, 0, 0, 7); x.fill(); } });
+  const teaT = tex(256, 256, (x, w, h) => { const R = rng(19); x.fillStyle = '#a4603e'; x.fillRect(0, 0, w, h); for (let py = 4; py < h; py += 32) { x.fillStyle = '#2f5f2a'; x.fillRect(0, py, w, 22); for (let i = 0; i < 260; i++) { x.fillStyle = ['#4a8a38', '#3b742f', '#5f9c42', '#274d22'][R() * 4 | 0]; x.beginPath(); x.arc(R() * w, py + R() * 22, 2 + R() * 5, 0, 7); x.fill(); } } });
+  const soilM = lam('#ffffff', { map: soilT, side: THREE.DoubleSide }), teaM = lam('#ffffff', { map: teaT, side: THREE.DoubleSide }), teaBush = lam('#3f7a30'), grassM = lam('#7a8a46', { side: THREE.DoubleSide }), ball = new THREE.IcosahedronGeometry(.5, 1);
+  const turfT = crop ? null : tex(256, 256, (x, w, h) => { const R = rng(23); x.fillStyle = '#5c7236'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2400; i++) { x.fillStyle = ['#41592a', '#748a44', '#8c9455', '#2f4a24', '#9a8a60'][R() * R() * 5 | 0]; x.beginPath(); x.ellipse(R() * w, R() * h, 2 + R() * 8, 2 + R() * 6, R() * 3, 0, 7); x.fill(); } });
+  if (turfT) turfT.wrapS = turfT.wrapT = THREE.RepeatWrapping;
+  const turfM = turfT && lam('#ffffff', { map: turfT, side: THREE.DoubleSide });
+  function band(q, rows, mat, ru, rv) {
+    const p = [], uv = [], ix = [];
+    rows.forEach(([s, a, b, v0, v1], i) => {
+      for (const [d, y, v] of [[a[0], a[1], v0], [b[0], b[1], v1]]) { const o = q.at(s, d, y); p.push(o.x, o.y, o.z); uv.push(s / ru, v / rv); }
+      if (i && s - rows[i - 1][0] < 9) ix.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
+    });
+    if (!ix.length) return;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); q.group.add(new THREE.Mesh(g, mat));
+  }
+  function cuts(q) {
+    const { s0, s1, at } = q, R = rng(q.i * 131 + 7), face = [], top = [], back = [], bushes = [], tufts = [];
+    for (let s = Math.ceil(s0 / 4) * 4; s <= s1 + 3.9; s += 4) {
+      const k = cutH(s); if (k < 0 || T.inTunnel(s) || T.onBridge(s)) continue;
+      const w = side > 0 ? W(s) : edge(s), y = Y(s), h = .2 + (1.3 + 1.5 * noise(s / 45, 9)) * k, a = [side * (w + 3.6), y - .4], b = [side * (w + 5 + h * .5), y + h], c = [b[0] + side * 11, y + h + 7.5 * k];
+      face.push([s, a, b, 0, 1]); top.push([s, b, c, 0, 13]); back.push([s, c, [c[0] + side * 10, y - 4], 0, 9]);
+      for (let j = 0; j < 4; j++) { const t = .12 + j * .25, p = at(s + R(), b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t + .2); bushes.push([new THREE.Vector3(p.x, p.y, p.z), -p.h, 1.5 + R() * .3, 1 + R() * .3, 4.3]); }
+      for (let j = 0; j < 3; j++) if (R() < .7) { const p = at(s + R() * 4, b[0] + (R() - .5) * .8, b[1] - R() * .35); tufts.push([new THREE.Vector3(p.x, p.y, p.z), R() * 6, .5 + R() * 1.1, .35 + R() * .6, .6 + R() * 1.2]); }
+    }
+    const cover = crop ? teaM : turfM; band(q, face, soilM, 9, 1); band(q, top, cover, 9, 13); band(q, back, cover, 9, 13);
+    for (const [list, mat] of [[crop ? bushes : [], teaBush], [tufts, grassM]]) if (list.length) { const m = new THREE.InstancedMesh(ball, mat, list.length), o = new THREE.Object3D(); list.forEach(([p, yaw, sx, sy, sz], i) => { o.position.copy(p); o.rotation.y = yaw; o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); q.group.add(m); }
+  }
+  return cuts;
+}
+
 export default function freeway(world, R) {
   const T = world.T, L = T.length, P = {};
   const W = s => T.width(s), Y = s => T.roadY(s);

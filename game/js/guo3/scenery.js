@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { night as dark } from '../relief.js';
-import freeway, { canvasTex, peaks } from '../freeway/scenery.js';
+import freeway, { canvasTex, peaks, riverbed } from '../freeway/scenery.js';
 import { BRIDGE, ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL } from './config.js';
 
 const badland = s => smooth(8800, 10200, s) * (1 - smooth(19200, 20600, s));
@@ -118,38 +118,6 @@ const route = world => {
     q.inst(bushG, bushM, tufts);
   }
 
-  const bedT = canvasTex(2048, 1024, (x, w, h) => {
-    const R = rng(57);
-    x.fillStyle = '#5f7f3a'; x.fillRect(0, 0, w, h);
-    const plots = (x0, y0, x1, y1) => { for (let px = x0; px < x1; px += 46) for (let py = y0; py < y1; py += 34) { const k = R() * 4 | 0; x.fillStyle = ['#6f9a3c', '#8a6a48', '#9abb5e', '#4f7a30'][k]; x.fillRect(px + 2, py + 2, 42, 30); x.fillStyle = k === 1 ? '#e2e6dd' : 'rgba(30,60,20,.45)'; for (let l = 5; l < 30; l += 7) x.fillRect(px + 2, py + l, 42, 2.5); } };
-    plots(0, 8, w, 76); plots(0, 948, w, 1016);
-    const wavy = (y, a, amp) => px => y + (noise(px / 90, a) - .5) * amp;
-    x.fillStyle = '#c0bbac'; x.beginPath(); for (let px = 0; px <= w; px += 16) x.lineTo(px, wavy(100, 3, 44)(px)); for (let px = w; px >= 0; px -= 16) x.lineTo(px, wavy(924, 4, 44)(px)); x.fill();
-    for (let i = 0; i < 42000; i++) { x.fillStyle = ['#dcd8cc', '#8f8b80', '#a59f90', '#cbc5b4'][R() * 4 | 0]; x.fillRect(R() * w, 104 + R() * 816, 2 + R() * 7, 1 + R() * 3); }
-    for (const [cx, cy, rx] of [[260, 420, 190], [1040, 600, 260], [620, 800, 150], [1600, 330, 220]]) { x.save(); x.beginPath(); x.ellipse(cx, cy, rx, 52, .05, 0, 7); x.clip(); plots(cx - rx, cy - 54, cx + rx, cy + 54); x.restore(); }
-    x.lineCap = 'round';
-    const arm = (mid, amp, len, phase, wide, col) => { x.strokeStyle = col; const f = p => mid + Math.sin(p / len + phase) * amp + (noise(p / 70, phase) - .5) * 46; for (let px = 0; px < w; px += 12) { x.lineWidth = wide * (.55 + noise(px / 130, phase + 9)); x.beginPath(); x.moveTo(px, f(px)); x.lineTo(px + 12, f(px + 12)); x.stroke(); } };
-    for (const [mid, amp, len, ph, wd] of [[210, 60, 190, 0, 58], [295, 72, 140, 2.4, 24], [505, 66, 170, 4.6, 40], [430, 40, 90, 1.3, 14], [710, 70, 210, 3.1, 30], [860, 36, 120, 5.5, 14]]) { arm(mid, amp, len, ph, wd + 13, '#ded7bf'); arm(mid, amp, len, ph, wd, '#43798a'); arm(mid, amp, len, ph, wd * .45, '#6a9fab'); }
-  });
-  bedT.wrapS = bedT.wrapT = THREE.ClampToEdgeWrapping;
-  const bedM = lam('#ffffff', { map: bedT, side: THREE.DoubleSide, emissive: '#111111', emissiveMap: bedT });
-  function braid(q) {
-    const { s0, s1, at } = q, lo = 28760, hi = 30900, a = Math.max(s0, lo), b = Math.min(s1, hi); if (b - a < 2) return;
-    const E = [20, 45, 80, 130, 200, 290, 400, 540, 720, 940, 1220, 1580, 2040, 2620, 3300], n = Math.ceil((b - a) / 40);
-    for (const side of [-1, 1]) {
-      const p = [], uv = [], ix = [], high = [], w0 = T.pos(29200, side > 0 ? W(29200) + 300 : -300, {}), level = surf(w0.x, w0.z);
-      for (let i = 0; i <= n; i++) {
-        const s = a + (b - a) * i / n;
-        E.forEach((e, j) => {
-          const off = side < 0 && offAt(s) ? -offAt(s) : 0, d = side > 0 ? W(s) + e - 16 : -(off + e - 16), slide = side * Math.min(e, 1600) * .12, ss = clamp(s + slide, 0, L - 1), o = at(ss, d, 0), hh = surf(o.x + q.origin.x, o.z + q.origin.z), v = at(ss, d, Math.max(hh, .2) + 1 + e * .0015);
-          high.push(hh > level + 9); p.push(v.x, v.y, v.z); uv.push((side > 0 ? e : 3300 - e) / 3300, (s - lo) / (hi - lo));
-          const k = i * E.length + j; if (i && j && !(high[k] && high[k - 1] && high[k - E.length] && high[k - E.length - 1])) { if (side > 0) ix.push(k - E.length - 1, k - E.length, k - 1, k - E.length, k, k - 1); else ix.push(k - E.length - 1, k - 1, k - E.length, k - E.length, k - 1, k); }
-        });
-      }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
-      q.group.add(new THREE.Mesh(g, bedM));
-    }
-  }
   const mid = () => -1.7;
   const bridge = () => {
     const g = new THREE.Group(), o = T.pos(BRIDGE.pylon, 0, {}), base = { x: o.x, z: o.z, y: Y(BRIDGE.pylon) };
@@ -186,7 +154,7 @@ const route = world => {
   let span = null;
   return {
     chunks: [moon],
-    ground: [braid],
+    ground: [riverbed(env, [[28760, 30900, 29200]])],
     update(dt, st) {
       if (!hills[0][0].parent) st.scene.add(...hills.map(h => h[0]));
       for (const [m, col, k] of hills) { m.visible = st.s > 23600; m.position.set(st.cam.position.x, -st.o.y, st.cam.position.z); if (st.scene.fog) m.material.color.copy(st.scene.fog.color).lerp(tmpC.set(col), k * (1 - .7 * dark.value)); }

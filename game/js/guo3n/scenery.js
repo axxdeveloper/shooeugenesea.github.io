@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, noise, rng } from '../track.js';
 import { night as dark } from '../relief.js';
-import freeway, { canvasTex, peaks } from '../freeway/scenery.js';
+import freeway, { canvasTex, peaks, banks } from '../freeway/scenery.js';
 import { BRIDGE, ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL } from './config.js';
 
 const onSpan = s => s > BRIDGE.from && s < BRIDGE.to;
@@ -109,31 +109,6 @@ function city(env) {
     inst(unit, postM, posts);
   }
 
-  const soilT = tex(256, 256, (x, w, h) => { const R = rng(13); x.fillStyle = '#9a6248'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${['96,60,44', '184,132,100', '134,88,66'][R() * 3 | 0]},${.25 + R() * .4})`; x.fillRect(R() * w, R() * h * .8, 2 + R() * 9, 20 + R() * 90); } for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(${R() < .5 ? '70,34,22' : '226,170,128'},${R() * .35})`; x.fillRect(R() * w, R() * h, 2 + R() * 4, 2 + R() * 3); } for (let i = 0; i < 260; i++) { x.fillStyle = ['#56702f', '#6d8439', '#41592a'][R() * 3 | 0]; const px = R() * w, near = R() < .7; x.beginPath(); x.ellipse(px, near ? R() * 16 : h - R() * 14, 3 + R() * 10, 2 + R() * 7, 0, 0, 7); x.fill(); } });
-  const teaT = tex(256, 256, (x, w, h) => { const R = rng(19); x.fillStyle = '#a4603e'; x.fillRect(0, 0, w, h); for (let py = 4; py < h; py += 32) { x.fillStyle = '#2f5f2a'; x.fillRect(0, py, w, 22); for (let i = 0; i < 260; i++) { x.fillStyle = ['#4a8a38', '#3b742f', '#5f9c42', '#274d22'][R() * 4 | 0]; x.beginPath(); x.arc(R() * w, py + R() * 22, 2 + R() * 5, 0, 7); x.fill(); } } });
-  const soilM = lam('#ffffff', { map: soilT, side: THREE.DoubleSide }), teaM = lam('#ffffff', { map: teaT, side: THREE.DoubleSide }), teaBush = lam('#3f7a30'), grassM = lam('#7a8a46'), ball = new THREE.IcosahedronGeometry(.5, 1);
-  function band(q, rows, mat, ru, rv) {
-    const p = [], uv = [], ix = [];
-    rows.forEach(([s, a, b, v0, v1], i) => {
-      for (const [d, y, v] of [[a[0], a[1], v0], [b[0], b[1], v1]]) { const o = q.at(s, d, y); p.push(o.x, o.y, o.z); uv.push(s / ru, v / rv); }
-      if (i && s - rows[i - 1][0] < 9) ix.push(i * 2 - 2, i * 2, i * 2 - 1, i * 2 - 1, i * 2, i * 2 + 1);
-    });
-    if (!ix.length) return;
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); q.group.add(new THREE.Mesh(g, mat));
-  }
-  function cuts(q) {
-    const { s0, s1, at } = q, R = rng(q.i * 131 + 7), face = [], top = [], back = [], bushes = [], tufts = [];
-    for (let s = Math.ceil(s0 / 4) * 4; s <= s1 + 3.9; s += 4) {
-      const k = cutH(s); if (k < 0 || T.inTunnel(s) || T.onBridge(s)) continue;
-      const w = W(s), y = Y(s), h = .2 + (1.3 + 1.5 * noise(s / 45, 9)) * k, a = [w + 3.6, y - .4], b = [w + 5 + h * .5, y + h], c = [b[0] + 11, y + h + 7.5 * k];
-      face.push([s, a, b, 0, 1]); top.push([s, b, c, 0, 13]); back.push([s, c, [c[0] + 10, y - 4], 0, 9]);
-      for (let j = 0; j < 4; j++) { const t = .12 + j * .25, p = at(s + R(), b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t + .2); bushes.push([new THREE.Vector3(p.x, p.y, p.z), -p.h, 1.5 + R() * .3, 1 + R() * .3, 4.3]); }
-      for (let j = 0; j < 3; j++) if (R() < .7) { const p = at(s + R() * 4, b[0] + (R() - .5) * .8, b[1] - R() * .35); tufts.push([new THREE.Vector3(p.x, p.y, p.z), R() * 6, .5 + R() * 1.1, .35 + R() * .6, .6 + R() * 1.2]); }
-    }
-    band(q, face, soilM, 9, 1); band(q, top, teaM, 9, 13); band(q, back, teaM, 9, 13);
-    for (const [list, mat] of [[bushes, teaBush], [tufts, grassM]]) if (list.length) { const m = new THREE.InstancedMesh(ball, mat, list.length), o = new THREE.Object3D(); list.forEach(([p, yaw, sx, sy, sz], i) => { o.position.copy(p); o.rotation.y = yaw; o.scale.set(sx, sy, sz); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); q.group.add(m); }
-  }
-
   function place(q, list, mat, colors) {
     if (!list.length) return;
     const m = new THREE.InstancedMesh(mat.userData.plane ? plane : unit, mat, list.length), o = new THREE.Object3D(); o.rotation.order = 'YXZ';
@@ -231,7 +206,7 @@ function city(env) {
   const hills = [[peaks(world, 5, 8600, 120, 720), '#4f6684', .5], [peaks(world, 17, 8300, 30, 360), '#3d5a58', .6]];
   let span = null;
   return {
-    chunks: [walls, towers, cuts],
+    chunks: [walls, towers, banks(env, cutH)],
     update(dt, st) {
       const night = dark.value;
       uNight.value = night; wetM.opacity = .5 * night;
