@@ -140,7 +140,7 @@ export function barriers(world, q) {
         line([[-.004, .03], [-.004, .15]], MATS.verge, KERB);
         for (let s = Math.ceil(a / 2.2) * 2.2; s < b; s += 2.2) {
           const r = Math.abs(Math.sin(Math.round(s / 2.2) * 12.9898) * 43758.5453) % 1;
-          if (r < .2) posts.push([s, d(s, .55), Y(s) + .16, .62, .42, .62, 0, '#8a5a42'], [s, d(s, .55), Y(s) + .56, .48, .4, .48, .6, '#3f5c36']);
+          if (r < .2 && !C?.NOPOTS) posts.push([s, d(s, .55), Y(s) + .16, .62, .42, .62, 0, '#8a5a42'], [s, d(s, .55), Y(s) + .56, .48, .4, .48, .6, '#3f5c36']);
           else if (r < .32) posts.push([s, d(s, .12), Y(s) + .2, .11, .55, .11, 0, '#8d9092']);
         }
       } else if (kind === 'cut') {

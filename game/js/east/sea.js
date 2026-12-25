@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { uniforms } from './shore.js';
-import { SUHUA } from './cfg.js';
+import { C, SUHUA } from './cfg.js';
 
 const NEAR = 3000;
 let tile = null;
@@ -83,7 +83,7 @@ void main(){
 const SUHUA_SEA = [['lin(3., 50., 112.)', 'lin(22., 74., 124.)'], ['lin(4., 88., 146.)', 'lin(36., 112., 152.)'], ['lin(30., 148., 156.)', 'lin(58., 172., 170.)'], ['smoothstep(25., 190. + 130. * cloud', 'smoothstep(70., 420. + 130. * cloud']];
 export function makeSea(scene) {
   const u = { ...uniforms, uWave: { value: tile ?? waves() }, uOw: { value: new THREE.Vector2() }, t: { value: 0 }, top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) }, fogColor: { value: new THREE.Color() }, night: { value: 0 } };
-  const make = (geo, order, opt) => { const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SUHUA ? SUHUA_SEA.reduce((f, [a, b]) => f.replace(a, b), FRAG) : FRAG, fog: false, ...opt }); const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), mat); m.renderOrder = order; m.frustumCulled = false; scene.add(m); return m; };
+  const make = (geo, order, opt) => { const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: SUHUA ? SUHUA_SEA.reduce((f, [a, b]) => f.replace(a, b), FRAG) : (C?.SEA ?? []).reduce((f, [a, b]) => f.replace(a, b), FRAG), fog: false, ...opt }); const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), mat); m.renderOrder = order; m.frustumCulled = false; scene.add(m); return m; };
   const near = make(new THREE.RingGeometry(.01, NEAR, 72, 6), 0, {}), far = make(new THREE.RingGeometry(NEAR, 70000, 72, 4), -1.5, { depthWrite: false, depthTest: false });
   return {
     update(state) {

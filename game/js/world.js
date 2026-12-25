@@ -33,7 +33,7 @@ export const loaded = [];
 const tex = {}, loader = new THREE.TextureLoader();
 for (const k of Object.keys(PROC)) {
   tex[k] = PROC[k]();
-  if (!k.startsWith('billboard') && !(k === 'ground' && /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|guo3c|guo6|yangjin|neicoast|nanhui)\b/.test(location.search))) loader.load(`textures/${k}.webp`, t => { loaded.push(k); if (k === 'asphalt' || k === 'ground') t = bake(t.image, k === 'ground'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; for (const m of Object.values(M)) for (const s of ['map', 'emissiveMap']) if (m[s] === tex[k]) { m[s] = t; m.needsUpdate = true; } }, undefined, () => {});
+  if (!k.startsWith('billboard') && !(k === 'ground' && /[?&]route=(east|nine|suhua|central|south|ali|wuling|guo5|guo3|guo3n|guo3c|guo6|yangjin|neicoast|nanhui|penghu)\b/.test(location.search))) loader.load(`textures/${k}.webp`, t => { loaded.push(k); if (k === 'asphalt' || k === 'ground') t = bake(t.image, k === 'ground'); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; for (const m of Object.values(M)) for (const s of ['map', 'emissiveMap']) if (m[s] === tex[k]) { m[s] = t; m.needsUpdate = true; } }, undefined, () => {});
 }
 const std = o => new THREE.MeshStandardMaterial({ roughness: .9, ...o }), D = THREE.DoubleSide;
 const leafy = canvas(512, 256, (x, w, h) => { x.fillStyle = '#2c4520'; x.fillRect(0, 0, w, h); const R = rng(9); for (let i = 0; i < 2600; i++) { const l = 48 + R() * 92; x.save(); x.translate(R() * w, R() * h); x.rotate(R() * 6.283); x.fillStyle = `rgb(${l * .72 | 0},${l | 0},${l * .4 | 0})`; x.beginPath(); x.ellipse(0, 0, 3 + R() * 3, 6 + R() * 5, 0, 0, 6.283); x.fill(); x.restore(); } });
@@ -353,28 +353,28 @@ const K = [ // position 0..1, zenith, horizon, sun colour, sun, ambient, sun hei
 K.push(...ROWS);
 export class Sky {
   constructor(scene, renderer) {
-    this.scene = scene; this.pm = new THREE.PMREMGenerator(renderer); this.last = -9; this.u = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, t: { value: 0 }, night: { value: 0 } };
+    this.scene = scene; this.pm = new THREE.PMREMGenerator(renderer); this.last = -9; this.u = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, t: { value: 0 }, night: { value: 0 }, cover: { value: 1 } };
     const mat = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `
-      varying vec3 p; uniform vec3 top, hor, sun, dir; uniform float t, night;
+      varying vec3 p; uniform vec3 top, hor, sun, dir; uniform float t, night, cover;
       float h(vec2 q){ return fract(sin(dot(q, vec2(127.1,311.7))) * 43758.5453); }
       float n(vec2 q){ vec2 i = floor(q), f = fract(q); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       float fb(vec2 q){ float v = 0., a = .5; for (int i = 0; i < 5; i++) { v += a * n(q); q = q * 2.13 + vec2(17.3, 9.1); a *= .52; } return v; }
-      void main(){ vec3 d = normalize(p); float e = max(d.y, 0.); vec3 c = mix(hor, top, pow(clamp(e * 1.7, 0., 1.), .66));
+      void main(){ vec3 d = normalize(p); float e = max(d.y, 0.); vec3 c = mix(hor, top, pow(clamp(e * mix(3.6, 1.7, cover), 0., 1.), .66));
         float low = 1. - smoothstep(.1, .5, dir.y), a = max(dot(d, dir), 0.), side = dot(normalize(d.xz + 1e-5), normalize(dir.xz + 1e-5)), band = 1. - smoothstep(0., .34, e), dusk = low * (1. - night * .85);
         c = mix(c, c * vec3(.74, .84, 1.), dusk * band * smoothstep(.7, -.6, side));
         c = mix(c, mix(c, sun, .7), dusk * band * pow(max(side, 0.), 4.) * .75);
-        c = mix(c, mix(hor, vec3(dot(hor, vec3(.33))), .35) * 1.04, exp(-e * 15.) * .55);
+        c = mix(c, mix(hor, vec3(dot(hor, vec3(.33))), .35) * 1.04, exp(-e * 15.) * .55 * mix(.4, 1., cover));
         c += sun * (pow(a, 1400.) * 5. + pow(a, 90.) * .3 + pow(a, 12.) * .1) * (1. - night * .85);
         if (d.y > .004) {
           vec2 q = d.xz / (d.y + .09), w = vec2(fb(q * .7 + t), fb(q * .7 - t + 5.));
-          float cov = fb(q * .34 + 3.) , puff = fb(q * 1.25 + w * 1.3 + t * 2.), body = smoothstep(.5, .78, puff * .65 + cov * .5);
+          float cov = fb(q * .34 + 3.) , puff = fb(q * 1.25 + w * 1.3 + t * 2.), body = smoothstep(.5, .78, puff * .65 + cov * .5 - (1. - cover) * .14);
           float lit = fb(q * 1.25 + w * 1.3 + t * 2. + normalize(dir.xz + 1e-5) * .16), shade = clamp((puff - lit) * 4. + .62, 0., 1.);
           float veil = smoothstep(.45, .85, fb(vec2(q.x * .35 + w.x, q.y * 2.3) + 11.)), dap = smoothstep(.55, .8, fb(q * 5.5 + w * 2.)) * smoothstep(.45, .7, fb(q * .8 + 23.));
           vec3 bright = mix(vec3(.93, .94, .95), mix(sun, hor, .35) * 1.08, dusk * (.45 + .55 * max(side, 0.))), dim = mix(top, hor, .62) * mix(vec3(.93), vec3(.8, .77, .86), dusk);
           vec3 cl = mix(dim, bright, shade); cl = mix(cl, mix(top, hor, .25) * 1.15 + vec3(.012, .009, .006), night);
           float fade = smoothstep(.004, .13, d.y);
-          c = mix(c, mix(hor, bright, .5) * mix(1., .35, night), veil * .34 * fade);
-          c = mix(c, cl, max(body * .9, dap * .45) * fade * mix(1., .6, night));
+          c = mix(c, mix(hor, bright, .5) * mix(1., .35, night), veil * .34 * fade * cover * cover);
+          c = mix(c, cl, max(body * .9, dap * .45 * cover) * fade * mix(1., .6, night));
           vec2 g = floor(d.xz / (d.y + .3) * 190.); c += step(.9984, h(g)) * smoothstep(.62, .97, night) * smoothstep(.12, .45, d.y) * (1. - body) * .5; }
         gl_FragColor = vec4(c, 1.); #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -386,8 +386,8 @@ export class Sky {
   }
   update(f, time, groundY) {
     let i = 0; while (i < K.length - 2 && f > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = clamp((f - a[0]) / (b[0] - a[0]), 0, 1), v = j => lerp(a[j], b[j], t), c = (j, o) => o.set(a[j]).lerp(new THREE.Color(b[j]), t);
-    const u = this.u; c(1, u.top.value); c(2, u.hor.value); c(3, u.sun.value); u.dir.value.set(v(7), v(6), .35).normalize(); u.t.value = time * .004; const n = u.night.value = v(8);
-    this.sun.color.copy(u.sun.value); this.sun.intensity = v(4) * 1.12; this.sun.position.copy(u.dir.value).multiplyScalar(160); this.sun.target.position.set(0, 0, 0); this.hemi.intensity = v(5) * .84; this.hemi.color.copy(u.top.value).lerp(new THREE.Color('#fff'), .55);
+    const u = this.u; c(1, u.top.value); c(2, u.hor.value); c(3, u.sun.value); const q = f < .75 ? this.tune : null; u.cover.value = q?.cover ?? 1; if (q) u.top.value.set(q.top), u.hor.value.set(q.hor); u.dir.value.set(v(7), v(6), .35).normalize(); u.t.value = time * .004; const n = u.night.value = v(8);
+    this.sun.color.copy(u.sun.value); this.sun.intensity = v(4) * 1.12 * (q?.sun ?? 1); this.sun.position.copy(u.dir.value).multiplyScalar(160); this.sun.target.position.set(0, 0, 0); this.hemi.intensity = v(5) * .84 * (q?.hemi ?? 1); this.hemi.color.copy(u.top.value).lerp(new THREE.Color('#fff'), .55);
     this.scene.fog.color.copy(u.hor.value).lerp(u.top.value, .2); this.night = night.value = n;
     M.lamp.emissiveIntensity = n * 5; M.build.emissiveIntensity = lamplight(n) * 1.15; for (let i = 1; i < 5; i++) M['bill' + i].emissiveIntensity = .1 + n * .7;
     if (Math.abs(f - this.last) > .012) { this.last = f; const s = new THREE.Scene(); s.add(this.dome); const r = this.pm.fromScene(s, 0, 1, 8000); this.scene.add(this.dome); this.scene.environment?.dispose?.(); this.scene.environment = r.texture; this.scene.environmentIntensity = .55; }

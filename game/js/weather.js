@@ -17,7 +17,7 @@ const BEAM = `void headBeam(const in SpotLight lamp, const in vec3 at, inout Inc
 THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin + '\n#if NUM_SPOT_LIGHTS > 0\n' + BEAM + '#endif\n';
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', 'getSpotLightInfo( spotLight, geometryPosition, directLight );\n\t\tif ( spotLight.decay < .01 ) headBeam( spotLight, geometryPosition, directLight );');
 
-const HILLY = ['nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'guo6', 'yangjin', 'neicoast', 'nanhui'];
+const HILLY = ['nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'guo6', 'yangjin', 'neicoast', 'nanhui', 'penghu'];
 const MIST = new THREE.Color('#d3d9dc'), DUSK = new THREE.Color('#2b323c');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const wave = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return hash(i) + (hash(i + 1) - hash(i)) * t; };

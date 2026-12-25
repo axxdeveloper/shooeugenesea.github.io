@@ -30,7 +30,7 @@ const at = new THREE.Vector3(), ahead = new THREE.Vector3(), tint = new THREE.Co
 export const sunFrame = (u, cam, sky) => {
   const dir = sky.u.dir.value;
   if (now.tint) u.hazeCol.value.lerp(tint.set(now.tint), .5);
-  u.haze.value *= now.haze;
+  u.haze.value *= now.haze * (sky.tune && now === LOOK.day ? sky.tune.haze : 1);
   u.sunAt.value.z = 0;
   if (!now.glare || cam.getWorldDirection(ahead).dot(dir) < .3) return;
   at.copy(dir).multiplyScalar(1000).add(cam.position).project(cam);

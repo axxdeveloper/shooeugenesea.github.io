@@ -14,6 +14,7 @@ const RACES = {
   wuling: [[5, '經霧社、清境，翻過武嶺到大禹嶺']],
   yangjin: [[3, '上陽明山，經馬槽下到金山']],
   neicoast: [[3, '沿北部濱海公路到頭城']],
+  penghu: [[2, '馬公出發，過中屯風車、跨海大橋到漁翁島燈塔']],
   nanhui: [[4, '翻過壽卡，沿太平洋北上到太麻里']],
 };
 export const bounds = route => RACES[route].reduce((list, q) => [...list, list.at(-1) + q[0]], [0]);
