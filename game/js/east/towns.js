@@ -1,7 +1,8 @@
 import { grime } from '../look.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../track.js';
-import { box as gb, cyl as gc, merge, paint, parkedGeo } from '../cars.js';
+import { box as gb, cyl as gc, merge, paint } from '../cars.js';
+import { parked } from '../vehicles.js';
 import { C } from './cfg.js';
 import { still, soul, CROWD } from '../crowd.js';
 
@@ -168,7 +169,7 @@ export class Kit {
 const Y = new THREE.Vector3(0, 1, 0);
 const limb = (a, b, r0, r1, c, n = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A); return paint(new THREE.CylinderGeometry(r1, r0, d.length(), n, 1, true).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.clone().normalize())).translate(A.x + d.x / 2, A.y + d.y / 2, A.z + d.z / 2), c); };
 const WEAR = [['#c25a44', '#2e3445', '#1b1714', 0], ['#e3e1da', '#3f4146', '#2a1f18', 1], ['#3d6a8a', '#6e604b', '#141414', 2], ['#48705a', '#26282d', '#8a8680', 1], ['#d9a62c', '#3b4352', '#161210', 0], ['#bd8293', '#bcb6a8', '#241a14', 2]];
-const human = ([shirt, pants, hair, pose], i) => still(shirt, pants, hair, pose, i);
+const human = ([shirt, pants, hair, pose], i, far) => still(shirt, pants, hair, pose, i, undefined, !far);
 const side = (pts, w, c) => paint(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: w, bevelEnabled: true, bevelSize: .025, bevelThickness: .03, bevelSegments: 1 }).translate(0, 0, -w / 2).rotateY(-Math.PI / 2), c);
 const tyre = z => [gc(.25, .25, .1, 0, .25, z, '#141517', 11, 0, Math.PI / 2), gc(.12, .12, .115, 0, .25, z, '#9aa0a4', 8, 0, Math.PI / 2)];
 const vespa = () => merge([...tyre(-.62), ...tyre(.66),
@@ -181,9 +182,10 @@ const vespa = () => merge([...tyre(-.62), ...tyre(.66),
   gb(.2, .06, .08, 0, .7, -.92, '#8e1410'), gb(.26, .03, .2, 0, .86, -.82, '#2a2b2d'), gc(.04, .04, .4, .18, .3, -.7, '#77797c', 6, Math.PI / 2)]);
 const vespaFar = () => merge([gb(.12, .48, .48, 0, .24, -.62, '#141517'), gb(.12, .48, .48, 0, .24, .66, '#141517'), gb(.3, .4, .78, 0, .58, -.5, '#ffffff'), gb(.24, .08, .56, 0, .84, -.4, '#1d1d1f'), gb(.34, .7, .1, 0, .7, .5, '#ffffff', -.2), gb(.62, .07, .07, 0, 1.08, .45, '#2a2b2d')]);
 const CARS = [['sedan', 0], ['sedan', 3], ['hatch', 1], ['suv', 1], ['mpv', 0], ['pickup', 0]], CARTINT = ['#ffffff', '#3a3f45', '#c4554c', '#4a4f55', '#ffffff', '#4d78bd'];
+const CARPAINT = ['#e9ebea', '#8d1f22', '#27466b', '#7d858b', '#aeb4b8', '#3d5a4a'];
 const geos = new Map(), geo = (kind, v, far) => {
   const k = kind + v + (far ? 'f' : ''); let g = geos.get(k);
-  if (!g) geos.set(k, g = kind === 'car' ? parkedGeo(...CARS[v], far).clone().rotateY(Math.PI) : kind === 'person' ? human(WEAR[v], v) : far ? vespaFar() : vespa());
+  if (!g) geos.set(k, g = kind === 'car' ? parked(CARS[v][0], CARPAINT[v]).clone().rotateY(Math.PI) : kind === 'person' ? human(WEAR[v], v, far) : far ? vespaFar() : vespa());
   return g;
 };
 const nearest = (list, c) => { const h = new THREE.Color(c), d = list.map(q => { const o = new THREE.Color(q); return (o.r - h.r) ** 2 + (o.g - h.g) ** 2 + (o.b - h.b) ** 2; }); return d.indexOf(Math.min(...d)); };
@@ -195,7 +197,7 @@ const NEAR = 40 * 40, FAR = 420 * 420, folk = () => {
   const root = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .15 }), pools = new Map(), X = new THREE.Object3D(), col = new THREE.Color(), lists = new Set(), at = new THREE.Vector3(1e9, 0, 0);
   let dirty = true;
   const pool = (kind, v, far) => {
-    const key = kind === 'car' && far ? 'carf' : kind === 'scooter' ? 'scooter' + (far ? 'f' : '') : kind + v; let m = pools.get(key);
+    const key = kind === 'car' && far ? 'carf' : kind === 'scooter' ? 'scooter' + (far ? 'f' : '') : kind + v + (kind === 'person' && far ? 'f' : ''); let m = pools.get(key);
     if (!m) { m = new THREE.InstancedMesh(geo(kind, kind === 'car' && far ? 0 : v, far), mat, far ? 700 : 200); m.userData.tint = kind === 'scooter' || kind === 'car' && far; m.castShadow = !far; m.receiveShadow = true; m.frustumCulled = false; if (m.userData.tint) m.setColorAt(0, col.set('#fff')); m.count = 0; pools.set(key, m); root.add(m); }
     return m;
   };
@@ -404,7 +406,7 @@ export default function (world) {
       const free = (s, d, r) => !T.onBridge(s) && !T.inTunnel(s) && world.clear(s, d, r);
       const list = [], tail = { '-1': [], 1: [] };
       const stand = (kind, v, x, y, z, yaw, color) => list.push({ kind, v, color, x: q.origin.x + D.x + x * D.cos + z * D.sin, y: q.origin.y + D.y + y, z: q.origin.z + D.z - x * D.sin + z * D.cos, yaw: D.a + yaw });
-      const bike = (x, y, z, color, yaw = 0) => stand('scooter', 0, x, y, z, yaw, color), auto = (x, y, z, color) => stand('car', nearest(CARTINT, color), x, y, z, R() < .25 ? Math.PI : 0, color), man = (x, y, z) => { stand('person', R() * WEAR.length | 0, x, y, z, Math.PI + R() * 1.2 - .6); const q = list.at(-1); soul(R, q, (r => r < .5 ? 0 : r < .64 ? 6 : r < .74 ? 1 : r < .82 ? 2 : r < .9 ? 3 : r < .96 ? 5 : 0)(R())); };
+      const bike = (x, y, z, color, yaw = 0) => stand('scooter', 0, x, y, z, yaw, color), auto = (x, y, z, color) => stand('car', nearest(CARTINT, color), x, y, z, R() < .25 ? Math.PI : 0, color), man = (x, y, z) => { for (const [u0, u1, v0, v1] of [[-.75, .75, .92, .98], [-.75, .75, .5, .54], [-.75, -.71, 0, .98], [.71, .75, 0, .98]]) D.box(x + u0, x + u1, y + v0, y + v1, z + .55, z + .6, '#a9afb3'); stand('person', R() * WEAR.length | 0, x, y, z, Math.PI + R() * 1.2 - .6); const q = list.at(-1); soul(R, q, (r => r < .5 ? 0 : r < .64 ? 6 : r < .74 ? 1 : r < .82 ? 2 : r < .9 ? 3 : r < .96 ? 5 : 0)(R())); };
       const place = (kit, s, d, side, lift = 0) => { const p = at(s, d); const ang = -p.h - side * Math.PI / 2; kit.at(p.x, p.y - .12 + lift, p.z, ang); return p; };
       const edge = (s, side, e) => side > 0 ? T.width(s) + e : -e;
       let n = 0;

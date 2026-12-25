@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { weather } from './weather.js';
 import * as THREE from 'three';
 
@@ -570,6 +571,9 @@ export const two = (kind, shirt, helmet, paintC, empty) => {
 };
 
 export const low = (kind, c, cell) => { LOW = true; try { return BUILD[kind](c, cell).body; } finally { LOW = false; } };
+const parks = new Map();
+export const parked = (kind, c) => { const key = kind + c; let g = parks.get(key); if (g) return g; LOW = true; let q; try { q = BUILD[kind](c, 0); } finally { LOW = false; } const wheel = wheelGeo(); g = mergeGeometries([q.body, ...q.wheels.map(([x, r, z, w]) => wheel.clone().scale(w, r, r).translate(x, r, z))]); parks.set(key, g); return g; };
+export const PARKED = ['#e9ebea', '#aeb4b8', '#8d1f22', '#27466b', '#7d858b', '#3d5a4a', '#c7c2b4'];
 export const BUILD = { sedan: car(SEDAN), taxi: car({ ...SEDAN, taxi: true }), hatch: car(HATCH), suv: car(SUV), mpv: car(MPV), van: car(VAN), pickup, box: rigid('box'), tank: rigid('tank'), dump: rigid('dump'), container: semi(false), tanker: semi(true), bus: bus(false), coach: bus(true) };
 
 const extent = d => ({ z0: d.keys[0][0] - .12, z1: d.keys[d.keys.length - 1][0] + .12, y1: Math.max(...d.keys.map(k => k[4])) + .12, hw: d.hw + .03 });
