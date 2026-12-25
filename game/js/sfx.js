@@ -131,24 +131,31 @@ export function sfx(get, G, T, course, cars) {
     voices = voices.filter(v => v > clock); const crowd = voices.length < 2 ? 1 : voices.length < 4 ? .55 : .25; voices.push(clock + wait + len);
     const k = crowd * (mode === 'head' ? 1 : mode === 'late' ? .6 : .35), level = k * loud(Math.abs(rel)), grow = mode === 'head' ? k * loud(rel - closing * len) : level;
     call(s.ac, s.bus, s.ac.currentTime + wait, h, beeps, level, Math.max(-.8, Math.min(.8, (c.d - G.d) / 5)), tune * (mode === 'late' ? 1 - bend : 1 + bend), tune * (1 - bend), mode === 'late' ? 9 : Math.max(0, tm - wait), grow);
-    if (mode === 'head') api.duck = s.ac.currentTime + wait + len, q.next = clock + wait + len + .25, flash(c, wait + len);
+    if (mode === 'head') api.duck = s.ac.currentTime + wait + len, c.give = Math.max(c.give || 0, tm + .5), flash(c, wait + len);
     api.log.push(`horn ${kind} ${mode} ${tm.toFixed(2)}`);
     return true;
   };
+  const cuts = rel => {
+    let bend = false, over = G.d + Math.min(0, G.vd || 0) - .95 < T.axis(G.s) + .2;
+    for (let x = 0; x < rel; x += 8) { const s = G.s + x; if (Math.abs(T.curve(s)) > 1 / 450) bend = true; if (T.lineD && T.lineD(s) - .95 < T.axis(s) - .3) over = true; }
+    return bend && over;
+  };
   const meet = c => {
-    const rel = c.s - G.s, closing = G.v + c.v; let q = met.get(c); if (!q || rel > q.rel + 40) met.set(c, q = { rel, look: clock + Math.random() * .2, seen: false, since: null, next: 0, horned: false }); q.rel = rel;
-    if (rel > 260 || rel < -30 || closing < 4 || c.wreck) return;
+    const rel = c.s - G.s, closing = G.v + c.v; let q = met.get(c); if (!q || rel > q.rel + 40) met.set(c, q = { rel, look: clock + Math.random() * .2, seen: false, since: null, horned: false }); q.rel = rel;
+    if (rel > 450 || rel < -30 || closing < 4 || c.wreck) return;
     c.nerve_ ??= Math.random() < .1 ? 1.2 + Math.random() * .2 : .35 + Math.random() * .4;
     const tm = rel / closing, wd = ((c.W || 1.9) + 1.9) / 2, dd = c.d - G.d;
     if (rel > 6 && tm < 1.1 && closing > 18 && Math.abs(dd) < wd + .6 && !q.dodged) q.dodged = true, c.side_ = Math.sign(dd || 1), c.react = .35;
     if (q.angry && rel < -2) q.angry = !toot(c, q, rel, closing, tm, 'late');
     if (rel <= 0 || tm > 6) return;
+    if (!q.horned && tm < 4.5 && tm > 1 && !T.oneway(c.s) && cuts(rel)) q.horned = toot(c, q, rel, closing, tm, 'head');
+    if (rel > 260) return;
     if (!q.seen && clock >= q.look) { q.look = clock + .1; q.seen = sight(c, rel); }
     if (!q.seen) return;
     const head = Math.abs(dd) < wd + .7 || Math.abs(c.d - G.d - (G.vd || 0) * Math.min(tm, .7)) < wd + .2;
     if (head) {
       if (q.since === null) q.since = clock;
-      if (q.horned) { if (clock >= q.next && tm > .5) toot(c, q, rel, closing, tm, 'head'); return; }
+      if (q.horned) return;
       if (clock - q.since < c.nerve_ || q.short) return;
       if (tm > .4) q.horned = toot(c, q, rel, closing, tm, 'head'); else q.short = true, q.angry = Math.random() < .5;
     } else {
