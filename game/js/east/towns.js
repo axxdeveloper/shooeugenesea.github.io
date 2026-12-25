@@ -24,16 +24,42 @@ const atlas = night => {
   const text = (t, X, Y, max, size, col, wt = 900) => { x.font = `${wt} ${size}px ${FONT}`; const w = x.measureText(t).width; if (w > max) x.font = `${wt} ${size * max / w}px ${FONT}`; x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, X, Y); };
   box(0, 0, TW, TW, night ? '#000' : '#fff');
   const WALL = '#e6e3dc', grime = (X, Y) => { for (let i = 0; i < 260; i++) box(X + R() * 254, Y + R() * 254, 2, 2, `rgba(70,62,50,${R() * .12})`); for (let i = 0; i < 9; i++) box(X + R() * 240, Y, 2 + R() * 9, 30 + R() * 190, `rgba(74,62,46,${.05 + R() * .16})`); for (let i = 0; i < 4; i++) box(X + R() * 236, Y + 150 + R() * 70, 3 + R() * 14, 40, `rgba(60,58,48,${R() * .14})`); };
-  const glass = (X, Y, w, h) => { if (night) return box(X, Y, w, h, '#ffd391'); box(X, Y, w, h, '#2b363d'); box(X + 3, Y + 3, w * .42, h * .55, 'rgba(190,205,215,.18)'); box(X + w / 2 - 2, Y, 4, h, '#b9bbb6'); };
-  const win = (X, Y, w, h) => { if (!night) { box(X - 6, Y - 6, w + 12, h + 12, '#c9c8c1'); box(X - 12, Y + h + 6, w + 24, 8, 'rgba(0,0,0,.3)'); } glass(X, Y, w, h); };
+  const grad = (X, Y, w, h, ...stops) => { const g = x.createLinearGradient(0, Y, 0, Y + h); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); box(X, Y, w, h, g); };
+  const glass = (X, Y, w, h) => {
+    const n = Math.max(2, Math.round(w / 62));
+    if (night) { grad(X, Y, w, h, '#ffe2ae', '#f0b870'); for (let i = 1; i < n; i++) box(X + w * i / n - 2, Y, 4, h, '#3a3020'); return box(X, Y + h * .34, w, 3, '#3a3020'); }
+    grad(X, Y, w, h, '#9db4c2', '#50656f', '#1d272d', '#333d40');
+    if (R() < .6) { const cw = w * (.18 + R() * .3), cx = R() < .5 ? X : X + w - cw; box(cx, Y, cw, h, ['rgba(222,214,192,.8)', 'rgba(140,166,178,.75)', 'rgba(190,120,104,.7)', 'rgba(236,236,228,.7)'][R() * 4 | 0]); for (let e = 5; e < cw; e += 11) box(cx + e, Y, 3, h, 'rgba(0,0,0,.18)'); }
+    else box(X + w * .2, Y + h * .12, w * .34, 6, 'rgba(246,244,224,.5)');
+    x.fillStyle = 'rgba(214,232,240,.2)'; x.beginPath(); x.moveTo(X + w * .08, Y + h); x.lineTo(X + w * .5, Y); x.lineTo(X + w * .68, Y); x.lineTo(X + w * .26, Y + h); x.fill();
+    for (let i = 1; i < n; i++) { box(X + w * i / n - 3, Y, 6, h, '#c4c7c3'); box(X + w * i / n + 3, Y, 3, h, 'rgba(0,0,0,.4)'); }
+    box(X, Y + h * .34, w, 4, '#b9bcb8'); box(X, Y, w, 11, 'rgba(0,0,0,.45)'); box(X, Y, 7, h, 'rgba(0,0,0,.35)'); box(X, Y + h - 4, w, 4, '#d8dad5');
+  };
+  const win = (X, Y, w, h) => {
+    if (!night) { box(X - 9, Y - 9, w + 18, h + 18, '#8f8e88'); box(X - 5, Y - 5, w + 10, h + 10, '#d6d5ce'); }
+    glass(X, Y, w, h);
+    if (!night) { box(X - 14, Y + h + 6, w + 28, 7, '#dcd9d0'); box(X - 12, Y + h + 13, w + 24, 7, 'rgba(0,0,0,.34)'); for (let i = 0; i < 5; i++) box(X - 10 + R() * (w + 16), Y + h + 18, 2 + R() * 5, 14 + R() * 50, `rgba(70,62,48,${.1 + R() * .2})`); }
+  };
+  const tiles = (X, Y) => { for (let j = 0; j < 256; j += 11) { box(X, Y + j, 256, 1.5, 'rgba(60,54,46,.2)'); for (let e = (j / 11 % 2) * 14; e < 256; e += 28) box(X + e, Y + j, 1.5, 11, 'rgba(60,54,46,.16)'); } for (let k = 0; k < 40; k++) box(X + (R() * 9 | 0) * 28, Y + (R() * 23 | 0) * 11, 27, 10, R() < .5 ? 'rgba(255,255,255,.16)' : 'rgba(80,66,48,.14)'); };
   for (let i = 0; i < 16; i++) {
     const X = i % 8 * 256, Y = (i / 8 | 0) * 256;
-    if (!night) { box(X, Y, 256, 256, i === 8 ? '#e2d5cc' : WALL); }
+    if (!night) { box(X, Y, 256, 256, i === 8 ? '#e2d5cc' : WALL); if (i === 0 || i === 1 || i === 2 || i === 11 || i === 12) tiles(X, Y); }
     if (i === 0) { win(X + 56, Y + 60, 144, 108); }
     if (i === 1) { win(X + 34, Y + 56, 188, 124); if (!night) { x.strokeStyle = '#8d8f8a'; x.lineWidth = 4; for (let e = 28; e <= 228; e += 18) { x.beginPath(); x.moveTo(X + e, Y + 46); x.lineTo(X + e, Y + 196); x.stroke(); } box(X + 24, Y + 44, 208, 10, '#77786f'); box(X + 24, Y + 118, 208, 5, '#77786f'); box(X + 24, Y + 192, 208, 10, '#77786f'); box(X + 176, Y + 150, 50, 36, '#cfcdc4'); } }
     if (i === 2) { glass(X + 30, Y + 30, 100, 190); win(X + 156, Y + 62, 72, 90); if (!night) { box(X, Y + 146, 256, 12, '#9a978e'); for (let e = 8; e < 256; e += 20) box(X + e, Y + 156, 5, 74, '#8b8880'); box(X, Y + 228, 256, 28, '#bdb9ae'); box(X + 168, Y + 190, 44, 36, '#7b8f5e'); box(X + 40, Y + 120, 34, 24, '#b65b4a'); box(X + 82, Y + 126, 26, 20, '#5b78a0'); } }
     if (i === 3) { if (!night) { for (let e = 0; e < 256; e += 12) box(X + e, Y, 2, 256, 'rgba(0,0,0,.13)'); for (let e = 0; e < 256; e += 24) box(X, Y + e, 256, 2, 'rgba(0,0,0,.1)'); box(X, Y + 236, 256, 20, '#b7b2a6'); } win(X + 28, Y + 58, 86, 112); win(X + 142, Y + 58, 86, 112); }
-    if (i === 4) { box(X + 8, Y + 40, 240, 216, night ? '#c89a58' : '#34302a'); if (!night) { box(X + 8, Y + 40, 240, 52, '#211f1b'); box(X + 118, Y + 46, 60, 8, '#e8ecd8'); box(X + 30, Y + 100, 60, 130, '#c9d2d4'); box(X + 36, Y + 108, 48, 100, '#46606a'); for (let e = 0; e < 3; e++) box(X + 36, Y + 130 + e * 30, 48, 4, '#c9d2d4'); box(X + 110, Y + 186, 128, 56, '#8a7358'); box(X + 108, Y + 178, 132, 10, '#c5b393'); for (let e = 0; e < 9; e++) box(X + 114 + R() * 104, Y + 160 - R() * 6, 14 + R() * 10, 18, ['#c9b98f', '#a4503e', '#d8d4c8', '#70864f'][R() * 4 | 0]); box(X + 150, Y + 108, 44, 70, '#57504a'); box(X + 160, Y + 96, 22, 22, '#8d7a6a'); box(X + 8, Y + 40, 8, 216, '#a5a095'); box(X + 248, Y + 40, 8, 216, '#a5a095'); } }
+    if (i === 4) {
+      if (night) box(X + 8, Y + 40, 240, 216, '#c89a58');
+      else {
+        grad(X + 8, Y + 40, 240, 216, '#14120f', '#2e2a24', '#6b645a');
+        x.fillStyle = 'rgba(0,0,0,.45)'; for (const [a, b] of [[8, 52], [248, 204]]) { x.beginPath(); x.moveTo(X + a, Y + 40); x.lineTo(X + b, Y + 74); x.lineTo(X + b, Y + 206); x.lineTo(X + a, Y + 256); x.fill(); }
+        for (const e of [70, 150]) { box(X + e, Y + 62, 54, 5, '#f4f8e6'); box(X + e - 6, Y + 67, 66, 4, 'rgba(230,240,210,.25)'); }
+        for (let j = 0; j < 4; j++) { const y = Y + 92 + j * 28; box(X + 52, y + 18, 152, 3, '#8a8478'); for (let e = 56; e < 198; e += 7 + R() * 5) box(X + e, y + 4 + R() * 7, 5 + R() * 3, 14 - R() * 5, ['#8c3f34', '#c9b98f', '#3d5f7a', '#d8d4c8', '#5f7448', '#b8883c'][R() * 6 | 0]); }
+        box(X + 112, Y + 188, 130, 52, '#6e5a42'); box(X + 110, Y + 182, 134, 7, '#cdbd9c'); for (let e = 118; e < 236; e += 30) { box(X + e, Y + 194, 22, 40, 'rgba(0,0,0,.22)'); box(X + e + 2, Y + 196, 18, 3, 'rgba(255,255,255,.18)'); }
+        box(X + 24, Y + 150, 40, 90, '#b9c2c4'); box(X + 28, Y + 156, 32, 62, '#35505a'); for (let e = 0; e < 3; e++) { box(X + 28, Y + 174 + e * 16, 32, 2, '#aab4b6'); for (let q = 30; q < 56; q += 7) box(X + q, Y + 160 + e * 16, 5, 13, ['#b4342a', '#d8942a', '#3f7f5a', '#e4e0d6'][R() * 4 | 0]); }
+        box(X + 8, Y + 40, 240, 16, '#77756d'); for (let e = 42; e < 56; e += 4) box(X + 8, Y + e, 240, 1.5, '#4c4a44'); box(X + 8, Y + 40, 9, 216, '#a5a095'); box(X + 247, Y + 40, 9, 216, '#8a857b'); box(X + 8, Y + 244, 240, 12, '#8d887e');
+      }
+    }
     if (i === 5 && !night) { box(X + 14, Y + 46, 228, 210, '#aaa9a2'); for (let e = 50; e < 252; e += 11) { box(X + 14, Y + e, 228, 4, '#8a8982'); box(X + 14, Y + e + 4, 228, 2, '#c9c8c0'); } box(X + 110, Y + 232, 36, 8, '#555'); }
     if (i === 6) { box(X + 14, Y + 52, 228, 204, night ? '#e8d4a8' : '#35444a'); if (!night) { box(X + 20, Y + 58, 90, 120, 'rgba(200,215,220,.2)'); for (const e of [14, 88, 162, 238]) box(X + e, Y + 52, 5, 204, '#c6c8c4'); box(X + 14, Y + 52, 228, 6, '#c6c8c4'); box(X + 34, Y + 84, 40, 56, '#e9e4d2'); box(X + 186, Y + 200, 34, 56, '#8b5a40'); } }
     if (i === 7) { if (!night) { box(X + 26, Y + 56, 104, 200, '#6f4436'); box(X + 34, Y + 66, 40, 180, '#86584a'); box(X + 82, Y + 66, 40, 180, '#86584a'); box(X + 16, Y + 60, 8, 180, '#b8322a'); box(X + 132, Y + 60, 8, 180, '#b8322a'); box(X + 30, Y + 40, 96, 16, '#b8322a'); } win(X + 160, Y + 90, 72, 92); }
@@ -43,7 +69,18 @@ const atlas = night => {
     if (i === 11) { win(X + 176, Y + 76, 44, 56); if (!night) { box(X + 60, Y, 7, 256, '#9b9992'); box(X + 90, Y + 150, 46, 34, '#cfcdc6'); box(X + 98, Y + 156, 30, 22, '#77787a'); } }
     if (i === 13 && !night) { box(X, Y, 256, 256, '#d8cfc8'); for (let e = 0; e < 256; e += 22) { box(X + e, Y, 8, 256, 'rgba(0,0,0,.28)'); box(X + e + 9, Y, 5, 256, 'rgba(255,255,255,.35)'); } for (let e = 0; e < 256; e += 36) box(X, Y + e, 256, 4, 'rgba(0,0,0,.22)'); }
     if (i === 14 && !night) { for (let e = 0; e < 256; e += 13) { box(X + e, Y, 5, 256, 'rgba(0,0,0,.2)'); box(X + e + 6, Y, 3, 256, 'rgba(255,255,255,.6)'); } }
-    if (i === 15) { box(X + 8, Y + 40, 240, 216, night ? '#d8b070' : '#3a332c'); if (!night) { box(X + 16, Y + 48, 224, 56, '#e8dcc0'); for (let e = 0; e < 4; e++) { box(X + 24 + e * 55, Y + 55, 46, 42, ['#b4342a', '#2a5796', '#1f6b4a', '#d8942a'][e]); box(X + 30 + e * 55, Y + 70, 34, 4, '#f4f0e4'); box(X + 30 + e * 55, Y + 82, 26, 4, '#f4f0e4'); } box(X + 16, Y + 170, 224, 14, '#d9d6cc'); box(X + 22, Y + 184, 212, 72, '#a8482f'); for (let e = 0; e < 7; e++) box(X + 34 + e * 29, Y + 138, 18, 32, ['#e8e2d0', '#c8a24a', '#7a9a62'][e % 3]); } }
+    if (i === 15) {
+      if (night) box(X + 8, Y + 40, 240, 216, '#d8b070');
+      else {
+        grad(X + 8, Y + 40, 240, 216, '#1b1612', '#3a2f26', '#6a5e50');
+        box(X + 24, Y + 66, 208, 46, '#e6dcc2'); box(X + 24, Y + 66, 208, 5, '#a03328'); for (let e = 36; e < 222; e += 15) for (let j = 76; j < 106; j += 6 + R() * 3) box(X + e, Y + j, 3 + R() * 6, 3, '#3c2a20');
+        for (const e of [40, 128, 216]) { box(X + e - 1, Y + 40, 2, 24, '#222'); box(X + e - 14, Y + 118, 28, 24, '#b02a1e'); box(X + e - 10, Y + 115, 20, 4, '#d8a53a'); box(X + e - 10, Y + 141, 20, 4, '#d8a53a'); box(X + e - 9, Y + 122, 5, 16, 'rgba(255,190,140,.45)'); }
+        grad(X + 22, Y + 176, 150, 70, '#d5d9da', '#8d9396', '#b9bec0'); box(X + 18, Y + 170, 158, 8, '#eef0ee'); for (const e of [40, 84]) { box(X + e, Y + 148, 30, 22, '#9aa0a3'); box(X + e - 3, Y + 144, 36, 6, '#c9ced0'); box(X + e + 4, Y + 130, 5, 12, 'rgba(255,255,255,.18)'); }
+        box(X + 22, Y + 208, 150, 3, 'rgba(0,0,0,.3)');
+        for (const e of [188, 222]) { box(X + e, Y + 206, 24, 7, '#b4342a'); for (const q of [3, 17]) box(X + e + q, Y + 213, 4, 34, '#7a241c'); }
+        box(X + 8, Y + 40, 240, 12, '#77756d'); box(X + 8, Y + 40, 9, 216, '#a5a095'); box(X + 247, Y + 40, 9, 216, '#8a857b'); box(X + 8, Y + 246, 240, 10, '#8d887e');
+      }
+    }
     if (!night && i < 13) { grime(X, Y); box(X, Y, 256, 7, 'rgba(0,0,0,.2)'); }
   }
   const BG = ['#b4342a', '#2a5796', '#1f6b4a', '#d8942a', '#eeeae0', '#8a2e3c', '#2f6f86', '#e8d9a8', '#c2521f', '#3b4a3a'];
@@ -58,6 +95,14 @@ const atlas = night => {
 };
 
 export const uNight = { value: 0 };
+const spot_ = (x, z, i, j) => { const v = Math.sin(x * 12.9898 + z * 78.233 + i * 37.719 + j * 4.581) * 43758.5453; return v - Math.floor(v); };
+const shopGlow = (glow, K, i) => glow && (spot_(K.x, K.z, i, 0) < .4 ? -.8 : 1);
+const roomGlow = (glow, K, i, j) => glow && (spot_(K.x, K.z, i, j) < .35 ? -glow : glow);
+export const litPane = (K, x0, x1, y0, y1, z) => { const v = spot_(K.x, K.z, x0, y0); if (v < .35) K.face(x0, x1, y0, y1, z, '#31414c', undefined, v < .12 ? -.65 : .8); };
+const lampGlsl = s => s.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  float lampOn = smoothstep(.06, .55, uNight), power = abs(vGlow);
+  if (vGlow < -.01) totalEmissiveRadiance = vec3(dot(totalEmissiveRadiance, vec3(.3, .6, .1))) * vec3(.8, .95, 1.15);
+  totalEmissiveRadiance *= power * (power > 1.7 ? .12 + lampOn : lampOn);`);
 let mat = null;
 export const material = () => {
   if (mat) return mat;
@@ -65,7 +110,7 @@ export const material = () => {
   mat.onBeforeCompile = s => {
     s.uniforms.uNight = uNight;
     s.vertexShader = 'attribute float glow; varying float vGlow;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;');
-    s.fragmentShader = 'uniform float uNight; varying float vGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vGlow * (vGlow > 1.5 ? .12 + uNight : uNight);');
+    s.fragmentShader = 'uniform float uNight; varying float vGlow;\n' + lampGlsl(s.fragmentShader);
   };
   mat.customProgramCacheKey = () => 'easttown';
   grime(mat, .17);
@@ -245,6 +290,7 @@ const roofGable = (K, w, y, d, color) => {
 };
 
 const TINTS = ['#e4e0d6', '#f4dcae', '#c6dbe2', '#e8c4b4'];
+const PANES = { 0: [[56, 200, 60, 168]], 1: [[34, 222, 56, 180]], 3: [[28, 114, 58, 170], [142, 228, 58, 170]], 8: [[70, 186, 80, 172]], 11: [[176, 220, 76, 132]] };
 export function building(K, D, st, R, w, d, floors, opts = {}) {
   const wall = opts.wall ?? pick(R, st.wall), H1 = 3.25 + R() * .6, H = 2.85 + R() * .45, top = H1 + (floors - 1) * H, bays = Math.max(1, Math.round(w / 3.6)), bw = w / bays, up = pick(R, st.up), low = pick(R, st.low), x0 = -w / 2;
   K.box(x0 + .02, -x0 - .02, -2.5, 0, -d, -.02, '#6d6a62', 't');
@@ -255,14 +301,32 @@ export function building(K, D, st, R, w, d, floors, opts = {}) {
     const looks = [4, 6, 15, 5].flatMap(t => TINTS.map(c => [t, c])).filter(([t, c]) => !recent.some(e => e.front === t && e.tint === c) && t !== recent.at(-1)?.front); [front, tint] = pick(R, looks);
     recent.push({ name, front, tint }); if (recent.length > 5) recent.shift();
   }
-  const arcade = st.walk && floors > 1 && R() < .4, gz = arcade ? -1.4 : 0;
+  const arcade = st.walk && floors > 1 && R() < .6, gz = arcade ? -1.4 : 0;
   if (arcade) { K.quad([x0, H1 - .02, gz], [-x0, H1 - .02, gz], [-x0, H1 - .02, 0], [x0, H1 - .02, 0], '#8f8c83'); for (let i = 0; i <= bays; i++) { const x = clamp(x0 + i * bw, x0 + .16, -x0 - .16); K.box(x - .16, x + .16, 0, H1, -.32, 0, wall, 't'); } }
   for (let i = 0; i < bays; i++) {
-    K.face(x0 + i * bw, x0 + (i + 1) * bw, 0, H1, gz, i && R() < .5 ? wall : tint, TILE(i && R() < .4 ? (front === 7 ? 5 : pick(R, [7, 5, 6])) : front), R() < .7 ? .6 : 0);
-    for (let j = 1; j < floors; j++) K.face(x0 + i * bw, x0 + (i + 1) * bw, H1 + (j - 1) * H, H1 + j * H, 0, wall, TILE(up), R() < .38 ? (R() < .5 ? 1 : .55) : 0);
+    K.face(x0 + i * bw, x0 + (i + 1) * bw, 0, H1, gz, i && R() < .5 ? wall : tint, TILE(i && R() < .4 ? (front === 7 ? 5 : pick(R, [7, 5, 6])) : front), shopGlow(R() < .7 ? .6 : 0, K, i));
+    for (let j = 1; j < floors; j++) K.face(x0 + i * bw, x0 + (i + 1) * bw, H1 + (j - 1) * H, H1 + j * H, 0, wall, TILE(up), roomGlow(R() < .38 ? (R() < .5 ? 1 : .65) : 0, K, i, j));
+  }
+  const Q = rng(Math.round(Math.abs(K.x * 71 + K.z * 13 + w * 997))), hood = pick(Q, TIN), jut = .24 + Q() * .2;
+  if (!arcade) {
+    for (let i = 0; i <= bays; i++) { const x = clamp(x0 + i * bw, x0 + .13, -x0 - .13); D.box(x - .13, x + .13, 0, H1 - .5, 0, .2, wall, 'kt'); }
+    D.box(x0, -x0, H1 - .5, H1 - .3, 0, .24, '#b9b5aa', 'k');
+    D.box(x0, -x0, 0, .12, 0, .3, '#8a877e', 'k');
+    if ((!st.walk || floors === 1) && Q() < .7) { const col = pick(Q, TIN), y = H1 - .5, z = .7 + Q() * .3;
+      D.quad([x0 + .05, y - .34, z], [-x0 - .05, y - .34, z], [-x0 - .05, y, .2], [x0 + .05, y, .2], col, TILE(14));
+      D.quad([-x0 - .05, y - .37, z], [x0 + .05, y - .37, z], [x0 + .05, y - .04, .2], [-x0 - .05, y - .04, .2], '#4a4944');
+      D.face(x0 + .05, -x0 - .05, y - .52, y - .34, z, col);
+    }
+  }
+  for (let j = 1; j < floors && up !== 2 && up !== 9; j++) for (let i = 0; i < bays; i++) for (const [a, b, c, e] of PANES[up] ?? []) {
+    const xa = x0 + (i + a / 256) * bw, xb = x0 + (i + b / 256) * bw, y1 = H1 + (j - 1) * H + (1 - c / 256) * H, y0 = H1 + (j - 1) * H + (1 - e / 256) * H;
+    D.box(xa - .07, xb + .07, y0 - .1, y0 - .02, 0, .13, '#c9c6bc', 'k');
+    D.quad([xa - .12, y1, jut], [xb + .12, y1, jut], [xb + .12, y1 + .17, .02], [xa - .12, y1 + .17, .02], hood, TILE(14));
+    D.quad([xb + .12, y1, jut], [xa - .12, y1, jut], [xa - .12, y1 + .17, .02], [xb + .12, y1 + .17, .02], '#4a4944');
+    for (const x of [xa - .05, xb - .01]) D.box(x, x + .06, y0 - .02, y1, 0, .07, '#a9aaa4', 'ktb');
   }
   const depthBays = Math.max(1, Math.round(d / 4.5)), dw = d / depthBays;
-  for (const dir of [-1, 1]) for (let i = 0; i < depthBays; i++) for (let j = 0; j < floors; j++) K.side(-d + i * dw, -d + (i + 1) * dw, j ? H1 + (j - 1) * H : 0, H1 + j * H, dir * w / 2, dir, wall, TILE(R() < .4 ? (up === 2 || up === 9 ? 0 : up) : R() < .5 ? 11 : 12), R() < .2 ? .7 : 0);
+  for (const dir of [-1, 1]) for (let i = 0; i < depthBays; i++) for (let j = 0; j < floors; j++) K.side(-d + i * dw, -d + (i + 1) * dw, j ? H1 + (j - 1) * H : 0, H1 + j * H, dir * w / 2, dir, wall, TILE(R() < .4 ? (up === 2 || up === 9 ? 0 : up) : R() < .5 ? 11 : 12), roomGlow(R() < .33 ? .75 : 0, K, i + 17, j));
   K.quad([-x0, 0, -d], [x0, 0, -d], [x0, top, -d], [-x0, top, -d], wall, TILE(12));
   const tiled = R() < (st.tiled ?? 0) && floors < 4;
   if (tiled) roofGable(K, w, top, d, pick(R, ROOF));
@@ -409,7 +473,11 @@ export default function (world) {
           if (R() < .45) for (let e = -w / 2 + .6, c = 1 + R() * 4 | 0; c-- > 0 && e < w / 2 - .4; e += .75) bike(e, .02, 1.2, pick(R, ['#1e1f22', '#8a2f2a', '#e3e1da', '#54585e', '#2d4a74']));
           if (set > 5.5 && R() < .4) auto((R() - .5) * w * .5, .02, Math.min(set - 2.4, 2.6), pick(R, ['#d8d8d4', '#5a6068', '#2d4a74', '#8a2f2a']));
           if (R() < .3 && set > 2.8) man((R() - .5) * w, 0, .6 + R());
-          if (R() < .2) { const e = (R() - .5) * w; D.box(e - .3, e + .3, 0, .5, .25, .8, '#8a5a42'); D.cyl(e, .52, .5, 1.2, .42, .1, '#3f5c36', 6, false); }
+          const Q = rng(Math.round(m * 10) * 3 + side + 5); if (R() < .2) R();
+          if (Q() < .5) for (let e = -w / 2 + .4 + Q(), c = 1 + Q() * 4 | 0; c-- > 0 && e < w / 2 - .4; e += .5 + Q() * .4) {
+            const r = .13 + Q() * .1, z = .28 + Q() * .25, tall = .25 + Q() * .5, pot = pick(Q, ['#8a5a42', '#a9684a', '#3d5a70', '#d5d2c8']);
+            D.cyl(e, z, 0, r * 1.9, r * .75, r, pot, 6); for (const [u, v, k] of [[0, 0, 1], [r * .8, -.04, .7], [-r * .7, .05, .8]]) D.cyl(e + u, z + v, r * 1.7, r * 1.7 + tall * k, r * 1.25 * k, .02, pick(Q, ['#3f5c36', '#557a3a', '#35502c', '#6d8c46']), 5, false);
+          }
           if (st.stall && R() < .6) { K.box(-1.6, 1.6, 0, 1, 1.7, 2.5, '#8a8d8e'); K.box(-1.4, 1.4, 1, 1.12, 1.8, 2.4, '#2a221c'); for (let e = -1.2; e < 1.3; e += .25) D.box(e, e + .12, 1.12, 1.2, 1.9, 2.3, '#8a4a24'); for (const e of [-1.7, 1.7]) K.box(e - .04, e + .04, 0, 2.5, 2.6, 2.68, '#77746a'); K.quad([-1.9, 2.3, 2.95], [1.9, 2.3, 2.95], [1.9, 2.75, 1.2], [-1.9, 2.75, 1.2], '#b4342a', TILE(14)); K.quad([1.9, 2.26, 2.95], [-1.9, 2.26, 2.95], [-1.9, 2.71, 1.2], [1.9, 2.71, 1.2], '#7a2a22'); K.face(-1.8, 1.8, 1.95, 2.3, 2.96, '#ffffff', HSIGN('烤小鳥'), 1); man(.4, 0, 1.3); }
           if (st.surf && R() < .5) { for (let e = 0; e < 3; e++) { const x = -w / 2 + .6 + e * .5; D.box(x, x + .42, 0, 2, .5, .62, ['#e8e2cf', '#d9762c', '#3d8a9a'][e]); D.cyl(x + .21, .56, 2, 2.2, .21, .04, ['#e8e2cf', '#d9762c', '#3d8a9a'][e], 6, false); } K.box(-w / 2, w / 2, 0, .25, .05, 2.4, '#8a6a48'); }
           if (st.back && R() < st.back) { const v = edge(m, side, set + depth + 4 + R() * 8); if (free(m, v, 3) && free(m, edge(m, side, set + depth + 18), 3)) { place(K, m, v, side, -.02); building(K, D, st, R, w * (.8 + R() * .5), 9, Math.min(st.fl[1] + 1, fl + (R() * 3 | 0) - 1) || 1, { sign: false }); } }
@@ -417,11 +485,10 @@ export default function (world) {
         }
       }
       for (const side of [-1, 1]) for (let s = Math.ceil(a / 9) * 9; s < b - 1; s += 9) {
-        const r = rng(Math.round(s) * 31 + side + 7); if (r() < .45) continue;
-        for (let k = 0, m = 2 + r() * 3 | 0; k < m; k++) {
-          const v = s + k * 1.05; if (v >= b || T.kindOf(v, side) !== 'town') break;
+        const r = rng(Math.round(s) * 31 + side + 7); if (r() < .62) continue;
+        for (let k = 0, m = 1 + r() * 4 | 0, v = s + r() * 3; k < m; k++, v += .95 + r() * .9) { if (v >= b || T.kindOf(v, side) !== 'town') break;
           const d = edge(v, side, T.barrier(v, side).e + .68); if (taken(v - 2, v + 2, side) || !free(v, d, .2)) continue;
-          const p = at(v, d); D.at(p.x, p.y + .08, p.z, -p.h + side * (.55 + r() * .15)); bike(0, 0, 0, pick(r, ['#1e1f22', '#8a2f2a', '#e3e1da', '#54585e', '#2d4a74']));
+          const p = at(v, d); D.at(p.x, p.y + .08, p.z, -p.h + side * (.3 + r() * .65) + (r() < .12 ? Math.PI : 0)); bike(0, 0, 0, pick(r, ['#1e1f22', '#8a2f2a', '#e3e1da', '#54585e', '#2d4a74', '#c9a23a', '#5f8f96', '#d5cfc0', '#3f5a3c']));
         }
       }
       yield;

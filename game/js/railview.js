@@ -62,14 +62,22 @@ export function clearer({ T, world, east, chains, windows, walls, skip }) {
       p.needsUpdate = true; return;
     }
     const count = ix ? ix.count : p.count, at = i => ix ? ix.getX(i) : i;
+    const parts = geo.userData.parts, uv = geo.attributes.uv, felled = new Set();
+    const stem = v => { const x = uv.getX(v), y = uv.getY(v); return x > .5 && x < .75 && y > .25 && y < .5; };
+    const partOf = v => { let lo = 0, hi = parts.length - 1; while (lo < hi) { const m = lo + hi + 1 >> 1; if (parts[m] <= v) lo = m; else hi = m - 1; } return lo; };
+    const drop = i => {
+      if (ix) { ix.setX(i + 1, at(i)); ix.setX(i + 2, at(i)); ix.needsUpdate = true; }
+      else { for (const k of [1, 2]) p.setXYZ(i + k, p.getX(i), p.getY(i), p.getZ(i)); p.needsUpdate = true; }
+    };
     for (let i = 0; i < count; i += 3) {
       if (++n % 32 === 0) yield;
       let x = 0, z = 0, top = -1e9; for (let k = 0; k < 3; k++) { V.fromBufferAttribute(p, at(i + k)).applyMatrix4(mat); x += V.x / 3; z += V.z / 3; top = Math.max(top, V.y + o.y); }
       const track = onTrack(x + o.x, z + o.z, 0), hit = track ? null : inView(x + o.x, z + o.z);
       if (!track && (!hit || plants && top < hit.y + .7) || !plants && spared(x + o.x, z + o.z)) continue;
-      if (ix) { ix.setX(i + 1, at(i)); ix.setX(i + 2, at(i)); ix.needsUpdate = true; }
-      else { for (const k of [1, 2]) p.setXYZ(i + k, p.getX(i), p.getY(i), p.getZ(i)); p.needsUpdate = true; }
+      if (parts && stem(at(i))) felled.add(partOf(at(i)));
+      drop(i);
     }
+    if (felled.size) for (let i = 0; i < count; i += 3) { if (++n % 256 === 0) yield; if (felled.has(partOf(at(i)))) drop(i); }
   };
 
   let wait = 0, job = null;

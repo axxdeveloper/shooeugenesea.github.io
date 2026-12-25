@@ -131,7 +131,7 @@ function open(on) {
   if (on) opener = document.activeElement, $('#setclose').focus(); else opener?.focus?.();
 }
 
-const CHOICES = [['時間', 'button#time, select#time, #daytime', [['白天', '午後', '夜間']]], ['天氣', '#wx', [['晴', '小雨', '暴雨', '起霧', '自動'], ['白天', '夜間', '夜間下雨', '山上起霧', '隨機']]]];
+const CHOICES = [['時間', 'button#time, select#time, #daytime', [['自動', '清晨', '白天', '午後', '黃昏', '夜間']]], ['天氣', '#wx', [['晴', '小雨', '暴雨', '起霧', '自動'], ['白天', '夜間', '夜間下雨', '山上起霧', '隨機']]]];
 const adopted = new Set();
 function weather() {
   for (const [label, q, lists] of CHOICES) {

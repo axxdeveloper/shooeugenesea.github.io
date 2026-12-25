@@ -7,6 +7,9 @@ import { Landmarks, hides, lid } from './landmarks.js';
 import { verge, greenness, leafMat, sight, lit, wind, PLANTS, CUTS, BELTS, PADDY, within } from './verge.js';
 import { facadeMaterial } from './facades.js';
 import { forkGap, joinGap } from './wuyang.js';
+import { ROWS, lamplight } from './daylight.js';
+const carriageway = (strip, W, Y, span, ruv, s0) => strip(6.25, s => [...span(-1.2, W(s), Y(s)), [W(s), Y(s)], [W(s) + 3, Y(s)]], M.road, (s, d, y, j) => j > 12 ? [64 + (d - W(s)) / LANE, (s - s0) / 4] : ruv(s, d));
+
 export const CH = 400;
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
 const fit = (x, s, X, Y, max, size, wt = 700) => { x.font = `${wt} ${size}px ${FONT}`; const w = x.measureText(s).width; if (w > max) x.font = `${wt} ${size * max / w}px ${FONT}`; x.fillText(s, X, Y); };
@@ -172,7 +175,7 @@ export class World {
     const hard = p => p.flatMap((q, i) => i && i < p.length - 1 ? [q, q] : [q]), span = (a, b, y) => Array.from({ length: 13 }, (_, i) => [lerp(a, b, i / 12), y]);
     const flank = s0 + 200 < T.e0, od = s => -2.4 - W(s) - 3, near = T.ic.filter(q => /交流道|轉接道/.test(q[1]) && q[0] > s0 - 1200 && q[0] < s0 + CH + 1200), aux = s => near.some(q => s > q[0] - 550 && s < q[0] + 450) || s > 300 && s < 700;
     const steepUp = !elev && Math.max(T.at(T.up, s0), T.at(T.up, s0 + CH)) > .3, style = noise(i * .37, 4.2), city = z.b > .55 || flank;
-    strip(6.25, s => span(-1.2, W(s) + 3, Y(s)), M.road, ruv);
+    carriageway(strip, W, Y, span, ruv, s0);
     line(-.1, .16, M.yellow); line(s => W(s) + .1, .18, M.white);
     for (let k = 1; k < 5; k++) { for (let s = s0 + 2; s < s0 + CH; s += 10) if (k < T.laneCount(s) - (aux(s) ? 1 : 0)) dash(k * LANE, s, Y(s)); for (let s = s0 + 1; s < s0 + CH; s += 4) if (k === T.laneCount(s) - 1 && aux(s)) dashes.push([s, k * LANE, Y(s) + .02, .32, .006, 2]); }
     strip(12.5, s => hard(nj(-1.3)(s)), M.conc, cuv);
@@ -347,6 +350,7 @@ const K = [ // position 0..1, zenith, horizon, sun colour, sun, ambient, sun hei
   [0, '#5a86b4', '#f2d3b4', '#ffc890', 2.6, 1.15, .22, .9, .05], [.12, '#4a88c4', '#d3e0e6', '#fff0d6', 3.2, 1.4, .6, .7, 0], [.45, '#4180bd', '#ccd9df', '#fff8ec', 3.6, 1.5, 1.6, .15, 0],
   [.74, '#5386bb', '#ddd9cc', '#ffe2b0', 3.3, 1.35, .6, -.75, 0], [.85, '#6b8cb4', '#ebcfa6', '#ffc072', 3, 1.25, .28, -.95, 0], [.92, '#647a9e', '#dfb59c', '#ff9650', 2.2, 1.15, .1, -1, .1],
   [.962, '#31466c', '#8f8b97', '#e89068', 1, 1.15, .04, -1, .55], [1, '#0b1428', '#353d52', '#8fa8e0', .8, 1.25, .5, -.6, 1]];
+K.push(...ROWS);
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene; this.pm = new THREE.PMREMGenerator(renderer); this.last = -9; this.u = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, dir: { value: new THREE.Vector3() }, t: { value: 0 }, night: { value: 0 } };
@@ -385,7 +389,7 @@ export class Sky {
     const u = this.u; c(1, u.top.value); c(2, u.hor.value); c(3, u.sun.value); u.dir.value.set(v(7), v(6), .35).normalize(); u.t.value = time * .004; const n = u.night.value = v(8);
     this.sun.color.copy(u.sun.value); this.sun.intensity = v(4) * 1.12; this.sun.position.copy(u.dir.value).multiplyScalar(160); this.sun.target.position.set(0, 0, 0); this.hemi.intensity = v(5) * .84; this.hemi.color.copy(u.top.value).lerp(new THREE.Color('#fff'), .55);
     this.scene.fog.color.copy(u.hor.value).lerp(u.top.value, .2); this.night = night.value = n;
-    M.lamp.emissiveIntensity = n * 5; M.build.emissiveIntensity = n * 1.1; for (let i = 1; i < 5; i++) M['bill' + i].emissiveIntensity = .1 + n * .7;
+    M.lamp.emissiveIntensity = n * 5; M.build.emissiveIntensity = lamplight(n) * 1.15; for (let i = 1; i < 5; i++) M['bill' + i].emissiveIntensity = .1 + n * .7;
     if (Math.abs(f - this.last) > .012) { this.last = f; const s = new THREE.Scene(); s.add(this.dome); const r = this.pm.fromScene(s, 0, 1, 8000); this.scene.add(this.dome); this.scene.environment?.dispose?.(); this.scene.environment = r.texture; this.scene.environmentIntensity = .55; }
   }
 }

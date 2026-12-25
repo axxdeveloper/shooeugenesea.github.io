@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { daylight, ROW_OF } from './daylight.js';
 
 const BEAM = `void headBeam(const in SpotLight lamp, const in vec3 at, inout IncidentLight light) {
   vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), ahead = -lamp.direction, f = normalize(ahead - up * dot(ahead, up)), rel = at - lamp.position;
@@ -15,7 +16,8 @@ const HILLY = ['nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'gu
 const MIST = new THREE.Color('#d3d9dc'), DUSK = new THREE.Color('#2b323c');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 const wave = x => { const i = Math.floor(x), f = x - i, t = f * f * (3 - 2 * f); return hash(i) + (hash(i + 1) - hash(i)) * t; };
-export const TIME_NAMES = { day: '白天', pm: '午後', night: '夜間' };
+const TURN = ['day', 'pm', 'dusk', 'night', 'dawn'];
+export const TIME_NAMES = { auto: '自動', dawn: '清晨', day: '白天', pm: '午後', dusk: '黃昏', night: '夜間' };
 export const WX_NAMES = { clear: '晴', drizzle: '小雨', storm: '暴雨', fog: '起霧', auto: '自動' };
 const OLD = { day: ['day', 'clear'], night: ['night', 'clear'], rain: ['night', 'drizzle'], fog: ['day', 'fog'], random: ['day', 'auto'] };
 let hilly = false, keys = [[0, 0, 0]], seed = 1, clock = 0, tunnel = () => false;
@@ -23,7 +25,7 @@ const along = t => { let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0
 const place = s => weather.pick === 'auto' ? clamp((wave(s / 2600 + seed) - .22) * 3.5, 0, 1) : 1;
 const gripOf = r => r <= .5 ? 1 - .3 * r : .85 - .4 * (r - .5);
 export const weather = {
-  time: 'day', pick: 'clear', grip: 1, pace: 1, gap: 1, list: ['clear'], times: Object.keys(TIME_NAMES), wetTime: 0, ranTime: 0,
+  choice: 'auto', time: 'day', pick: 'clear', grip: 1, pace: 1, gap: 1, list: ['clear'], times: Object.keys(TIME_NAMES), wetTime: 0, ranTime: 0,
   rainAt(s) { return tunnel(s) ? 0 : along(clock)[0] * place(s); },
   cloudAt(s) { return Math.max(along(clock)[1] * (weather.pick === 'auto' ? .4 + .6 * place(s) : 1), along(clock)[0] * place(s)); },
   gripAt(s) { return gripOf(weather.rainAt(s)); },
@@ -46,11 +48,19 @@ export function setWeather(time, pick, route) {
   hilly = HILLY.includes(route);
   weather.list = hilly ? ['clear', 'drizzle', 'storm', 'fog', 'auto'] : ['clear', 'drizzle', 'storm', 'auto'];
   if (OLD[pick]) [time, pick] = [time ?? OLD[pick][0], OLD[pick][1]];
-  weather.time = TIME_NAMES[time] ? time : 'day';
+  weather.choice = TIME_NAMES[time] ? time : 'auto';
+  if (weather.choice !== 'auto') weather.time = weather.choice;
   weather.pick = weather.list.includes(pick) ? pick : hilly ? 'auto' : 'clear';
   plan();
 }
 export const rollWeather = plan;
+export const showTime = n => weather.time = weather.choice === 'auto' ? TURN[n % TURN.length] : weather.choice;
+export const raceTime = (store, saved, again) => {
+  const n = store.get('turn', 0);
+  if (weather.choice !== 'auto' || again) return showTime(n);
+  if (saved) return weather.time = TURN.includes(saved.tm) ? saved.tm : showTime(n);
+  showTime(n); store.set('turn', n + 1);
+};
 
 const GLOW_V = `attribute vec3 tint; attribute float size, streak; uniform float scale, most, reach; varying vec3 vT; varying float vS;
 void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; float d = -mv.z; gl_PointSize = clamp(size * scale / max(d, 1.), 1.5, streak > .5 ? most * 3. : most); if (streak > .5) gl_Position = projectionMatrix * vec4(mv.xyz * .8, 1.); vT = tint * (1. - smoothstep(reach * .6, reach, d)); vS = streak; }`;
@@ -146,11 +156,12 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     if (wetting > .05 && speed > 14) for (let i = 0, m = Math.round((lite() ? 4 : 11) * (.3 + wetting * .7) * (L > 7 ? 1.6 : 1)); i < m; i++) { const t = (performance.now() * .0017 + i / m + L) % 1, a = .34 * wetting * wetting * (1 - t) * clamp(speed / 45, 0, 1), back = L / 2 + .6 + t * (L > 7 ? 18 : 13), side = (hash(i + Math.floor(performance.now() / 90)) - .5) * W * 1.3; puff(p.x - fx * back + rx * side, p.y + .4 + t * (L > 7 ? 2.8 : 2), p.z - fz * back + rz * side, a * .85, (1.6 + t * 3.6) * (L > 7 ? 1.3 : 1)); }
   };
   const road = (s, d, lift, o) => { T.pos(clamp(s, 0, T.length - 1), d, o); o.x -= ox; o.y += lift - oy; o.z -= oz; return o; };
+  const inTown = s => !!X && !!T.kindOf && (T.kindOf(s, 1) === 'town' || T.kindOf(s, -1) === 'town');
   const street = wet => {
     let k = 0, q = 0; const m = new THREE.Matrix4(), b = G.br;
     for (let i = 0; i < 16; i++) {
       const s = Math.floor(((b ? G.u : G.s) - 40) / 40) * 40 + 20 + i * 40;
-      if (b ? s < 0 || s > b.L : s < 0 || s > T.length - 2 || X && !T.lit(s) || T.inTunnel?.(s)) continue;
+      if (b ? s < 0 || s > b.L : s < 0 || s > T.length - 2 || X && !T.lit(s) && !inTown(s) || T.inTunnel?.(s)) continue;
       const own = b || !T.lit(s), edge = b ? 7 : T.width(s) + .8;
       if (b) { b.pos(s, edge, P); P.x -= ox; P.y += 9 - oy; P.z -= oz; b.pos(s, 0, Q); Q.x -= ox; Q.y += .12 - oy; Q.z -= oz; } else road(s, edge, 9, P), road(s, edge - 3.8, .12, Q);
       dot(P.x, P.y, P.z, 1, .8, .5, 3.4);
@@ -221,11 +232,13 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
   };
   return {
     lens(on) { lensOn = on; },
-    day: f => weather.time === 'night' ? 1 : weather.time === 'pm' ? .835 : f,
+    day: f => ROW_OF[weather.time] ?? f,
     frame(dt, O) {
       const live = G.mode === 'race' || G.mode === 'count', speed = G.mode === 'menu' ? 0 : G.v;
       if (G.mode === 'menu') clock = 0; else if (G.mode === 'race') clock = G.t;
       const night = weather.time === 'night', fogged = weather.pick === 'fog', inside = tunnel(G.s), here = weather.rainAt(G.s), sky_ = weather.cloudAt(G.s);
+      const dusk = weather.time === 'dusk', dawn = weather.time === 'dawn', beam = night || dusk;
+      daylight(weather.time, sky, renderer, dt, sky_);
       again -= dt; hydro = Math.max(0, hydro - dt);
       weather.grip = gripOf(here) * (hydro > 0 ? 1 - .22 * Math.min(1, hydro / .2, (.7 - hydro) / .15 + .3) : 1);
       const k = Math.min(1, here * 2); weather.pace = 1 - .15 * k; weather.gap = 1 + .5 * k;
@@ -236,28 +249,29 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
       patter(live && !inside ? here : 0);
       glass(dt, live && !document.hidden && !inside ? here : 0, speed);
       if (live && here > .8 && (thunder -= dt) < 0) thunder = 25 + Math.random() * 40, boom();
-      const active = night || fogged || here > .01 || sky_ > .01 || inside && along(clock)[0] > 0;
+      const active = beam || dawn || fogged || here > .01 || sky_ > .01 || inside && along(clock)[0] > 0;
       if (active !== was) haze(), leave(), was = active;
       if (!active) return;
       if (!glow) build(), extras();
       haze();
       ox = O.x; oy = O.y; oz = O.z; n = 0; sn = 0;
-      const wetness = along(clock)[0] * place(G.s), storm = clamp((wetness - .5) * 2, 0, 1), damp = clamp(wetness * 2, 0, 1), rich = damp > 0 && !lite(), lit = night || fogged || storm > .2 || sky_ > .85;
+      const wetness = along(clock)[0] * place(G.s), storm = clamp((wetness - .5) * 2, 0, 1), damp = clamp(wetness * 2, 0, 1), rich = damp > 0 && !lite(), lit = beam || dawn || fogged || storm > .2 || sky_ > .85;
       if (!glow.parent) scene.add(glow, spray, puddles);
-      if (night) {
+      if (beam) {
         if (!spot.parent) scene.add(spot, spot.target, pools, poles);
-        sky.sun.intensity *= .65 - .3 * sky_; sky.hemi.intensity = 1.05 - .2 * sky_; scene.environmentIntensity = .27 + .07 * damp;
-        for (const l of sky.pool) l.intensity *= .3, l.color.set('#ffe2c4');
-        const town = !G.br && T.lit(G.s);
-        HOR.set(town ? '#4a4048' : '#232c42'); sky.u.hor.value.copy(HOR).lerp(GREY.set('#232932'), sky_); sky.u.top.value.lerp(GREY.set('#0c1017'), sky_);
-        scene.fog.color.copy(sky.u.hor.value).lerp(sky.u.top.value, .25);
         racer.root.getWorldDirection(fwd).negate(); fwd.y = 0; fwd.normalize();
         spot.position.copy(racer.root.position).addScaledVector(fwd, -4); spot.position.y += 6.5;
-        spot.target.position.copy(racer.root.position).addScaledVector(fwd, 48); spot.intensity = 4.3;
+        spot.target.position.copy(racer.root.position).addScaledVector(fwd, 48); spot.intensity = night ? 4.3 : 2.2;
         if (!G.br) spot.target.position.y = road(G.s + 48, G.d, 0, Q).y;
         street(rich); studs();
+      } else if (spot.parent) scene.remove(spot, spot.target, pools, poles);
+      if (night) {
+        sky.sun.intensity *= .65 - .3 * sky_; sky.hemi.intensity = 1.05 - .2 * sky_; scene.environmentIntensity = .27 + .07 * damp;
+        for (const l of sky.pool) l.intensity *= .3, l.color.set('#ffe2c4');
+        const town = !G.br && (T.lit(G.s) || inTown(G.s));
+        HOR.set(town ? '#4a4048' : '#232c42'); sky.u.hor.value.copy(HOR).lerp(GREY.set('#232932'), sky_); sky.u.top.value.lerp(GREY.set('#0c1017'), sky_);
+        scene.fog.color.copy(sky.u.hor.value).lerp(sky.u.top.value, .25);
       } else {
-        if (spot.parent) scene.remove(spot, spot.target, pools, poles);
         SKY.set('#8f99a4').lerp(GREY.set('#343d48'), storm); HOR.set('#c3c9ce').lerp(GREY.set('#747e89'), storm);
         sky.u.top.value.lerp(SKY, sky_); sky.u.hor.value.lerp(HOR, sky_); sky.u.sun.value.lerp(HOR, sky_);
         sky.sun.intensity *= 1 - (.8 + .12 * storm) * sky_; sky.hemi.intensity *= 1 - .12 * sky_ - .2 * storm; scene.environmentIntensity = .45 - .15 * sky_;

@@ -32,15 +32,16 @@ const atlas = night => {
 export function facadeMaterial() {
   const m = new THREE.MeshStandardMaterial({ map: atlas(false), emissive: '#fff', emissiveMap: atlas(true), emissiveIntensity: 0, roughness: .75 });
   m.onBeforeCompile = s => {
-    s.vertexShader = 'varying vec3 vCell;\n' + s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+    s.vertexShader = 'varying vec3 vCell; varying vec2 vShift;\n' + s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
     vec3 sc = vec3(12.);
     #ifdef USE_INSTANCING
     sc = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
     #endif
     float h = fract(sc.x * 7.31 + sc.z * 3.17);
+    vShift = floor(fract(vec2(h * 13.7, h * 29.3) + sc.y * .173) * 4.) / 4.;
     float kind = sc.y > 34. ? (h < .55 ? 2. : h < .8 ? 0. : 3.) : h < .22 ? 0. : h < .42 ? 1. : h < .6 ? 3. : h < .88 ? 5. : 7.;
     vCell = vec3(uv * vec2(max(1., floor((abs(normal.x) > .5 ? sc.z : sc.x) / 3.4)), max(1., floor(sc.y / 3.25))), normal.y > .5 ? -1. : kind);`);
-    s.fragmentShader = 'varying vec3 vCell;\n' + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vCell; varying vec2 vShift;\n' + s.fragmentShader
       .replace('#include <map_fragment>', `float kind = floor(vCell.z + .5);
       bool shop = vCell.y < 1. && kind >= 0. && kind != 2.;
       float tile = shop ? 6. : max(kind, 0.);
@@ -48,7 +49,7 @@ export function facadeMaterial() {
       if (shop) cell.y = (mod(kind, 4.) + clamp(vCell.y, .02, .98)) / 4.;
       vec2 at = (vec2(mod(tile, 4.), 1. - floor(tile / 4.)) + cell) / vec2(4., 2.), gx = dFdx(vCell.xy) / vec2(16., 8.), gy = dFdy(vCell.xy) / vec2(16., 8.);
       diffuseColor *= vCell.z < -.5 ? vec4(.2, .2, .19, 1.) : textureGrad(map, at, gx, gy);`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vCell.z < -.5 ? vec3(0.) : textureGrad(emissiveMap, at, gx, gy).rgb;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vCell.z < -.5 ? vec3(0.) : textureGrad(emissiveMap, (vec2(mod(tile, 4.), 1. - floor(tile / 4.)) + fract(cell + vec2(vShift.x, shop ? 0. : vShift.y))) / vec2(4., 2.), gx, gy).rgb;');
   };
   m.customProgramCacheKey = () => 'facades';
   return m;

@@ -10,6 +10,7 @@ import { C, ROUTE } from './cfg.js';
 import { barriers, barrierKind, stripes } from './barrier.js';
 import * as furniture from './furniture.js';
 import { grade, opened, centre, earth } from './real.js';
+import { vergeLook, skidLook } from '../look.js';
 import { getFlora } from '../central/flora.js';
 import { bushes } from '../flora-tex.js';
 
@@ -21,6 +22,14 @@ export const MATS = {
   hill: new THREE.MeshLambertMaterial({ color: '#66774a' }),
   lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 1.1) }),
   exit: new THREE.MeshBasicMaterial({ color: '#1fd86a' }),
+};
+vergeLook(MATS.verge);
+const skids = (strip, { s0, s1, T }) => {
+  for (let a = Math.ceil(s0 / 45) * 45; a < s1 - 20; a += 45) {
+    if (T.inTunnel(a) || Math.abs(T.curve(clamp(a + 40, 0, T.length - 1))) < 1 / 140 || Math.abs(T.curve(a)) > 1 / 200 || noise(a / 45, 8.3) < .3) continue;
+    const mid = s => T.oneway(s) ? T.width(s) * .5 : (T.axis(s) + T.width(s)) / 2;
+    strip(s => [[mid(s) - 1.1, T.roadY(s) + .034], [mid(s) + 1.1, T.roadY(s) + .034]], skidLook(), { a, b: a + 34, uv: (s, d) => [d > mid(s) ? 1 : 0, (s - a) / 34] });
+  }
 };
 const tone = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 const SOIL = tone('#b9a88c'), GROWN = tone('#90a266'), DIRT = tone('#8a8270'), STONE = tone('#a5a49a'), COVER = tone('#55693a'), ASPH = tone('#ffffff'), HARD = tone('#c9c4b8'), unitC = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
@@ -71,7 +80,7 @@ export class EWorld {
       const v = [], u = [], c = [], ix = []; let prev = -1, tinted = false; const list = [a, ...ss.filter(s => s > a + .1 && s < b - .1), b];
       for (const s of list) {
         const pr = prof(s); if (!pr) { prev = -1; continue; } const k = v.length / 3, ax = T.axis(s), kk = T.curve(s), lim = Math.abs(kk) > .01 ? Math.max(.5, 1 / Math.abs(kk) - 1.2) : 1e9;
-        for (const [d0, y, rgb] of pr) { let e = d0 - ax; if (e * kk > 0 && Math.abs(e) > lim) e = Math.sign(e) * lim; T.pos(s, e + ax, P); v.push(P.x - o.x, y - o.y, P.z - o.z); u.push(...uv(s, d0, y)); if (rgb) c.push(...rgb), tinted = true; }
+        for (const [d0, y, rgb, out] of pr) { let e = d0 - ax; if (e * kk > 0 && Math.abs(e) > lim) e = Math.sign(e) * lim; T.pos(s, e + ax, P); v.push(P.x - o.x, y - o.y, P.z - o.z); u.push(...uv(s, d0, y, out)); if (rgb) c.push(...rgb), tinted = true; }
         if (prev >= 0) for (let j = 0; j < pr.length - 1; j++) ix.push(prev + j, prev + j + 1, k + j, prev + j + 1, k + j + 1, k + j); prev = k;
       }
       if (!ix.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); if (tinted) g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix); g.computeVertexNormals();
@@ -90,7 +99,8 @@ export class EWorld {
     }
     const hem = inst(bushes.g, bushes.mat, fringe); if (hem) hem.userData.shared = true;
     const wear = (s, d) => { const t = .95 + .1 * Math.sin(s / 17 + d * 2.3) * Math.sin(s / 41 - d) - .07 * Math.exp(-((Math.abs(((d / 3.4) % 1 + 1) % 1 - .5) - .26) ** 2) / .01); return [t, t, t * .985]; };
-    strip(s => { const w = W(s), L = T.axis(s), y = Y(s); return [[-SHOULDER, y - .01, HARD], [0, y, HARD], [0, y, wear(s, 0)], [L / 2, y, wear(s, L / 2)], [L, y, wear(s, L)], [(L + w) / 2, y, wear(s, (L + w) / 2)], [w, y, wear(s, w)], [w, y, HARD], [w + SHOULDER, y - .01, HARD]]; }, M.road);
+    strip(s => { const w = W(s), L = T.axis(s), y = Y(s); return [[-SHOULDER, y - .01, HARD, SHOULDER], [0, y, HARD, 0], [0, y, wear(s, 0)], [L / 2, y, wear(s, L / 2)], [L, y, wear(s, L)], [(L + w) / 2, y, wear(s, (L + w) / 2)], [w, y, wear(s, w)], [w, y, HARD, 0], [w + SHOULDER, y - .01, HARD, SHOULDER]]; }, M.road, { uv: (s, d, y, out) => [out === undefined ? d / 3.65 : 64 + out / 3.65, (s - s0) / 4] });
+    skids(strip, { s0, s1, T });
     const line = (d, w, m, on, a, b) => strip(s => on && !on(s) ? null : [[d(s) - w / 2, Y(s) + .02], [d(s) + w / 2, Y(s) + .02]], m, { a, b });
     const two = s => !T.oneway(s) && !C?.PLAIN?.(s);
     line(() => .18, .14, M.white, two); line(s => W(s) - .18, .14, M.white);

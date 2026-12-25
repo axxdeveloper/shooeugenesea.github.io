@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { M } from '../world.js';
-import { Kit, NAME, SHIELD, car } from '../east/towns.js';
+import { Kit, NAME, SHIELD, car, litPane } from '../east/towns.js';
 import { height } from '../east/erelief.js';
 import { FOG, CLOSED } from './config.js';
 import { CELL } from '../east/eterrain.js';
@@ -206,7 +206,7 @@ export default function (world) {
   const house = (K, w, d, floors, roof, wall, pitch = .5) => {
     const h = floors * 2.7;
     K.box(-w / 2 - .3, w / 2 + .3, -6, 0, -d / 2 - .3, d / 2 + .3, '#8b877c'); K.box(-w / 2, w / 2, 0, h, -d / 2, d / 2, wall);
-    for (let f = 0; f < floors; f++) for (let u = -w / 2 + .8; u < w / 2 - 1.3; u += 2.3) { K.box(u - .1, u + 1.3, f * 2.7 + .75, f * 2.7 + 2.15, d / 2, d / 2 + .04, '#e9e6da'); K.box(u, u + 1.2, f * 2.7 + .85, f * 2.7 + 2.05, d / 2, d / 2 + .08, '#2c3b45'); }
+    for (let f = 0; f < floors; f++) for (let u = -w / 2 + .8; u < w / 2 - 1.3; u += 2.3) { K.box(u - .1, u + 1.3, f * 2.7 + .75, f * 2.7 + 2.15, d / 2, d / 2 + .04, '#e9e6da'); K.box(u, u + 1.2, f * 2.7 + .85, f * 2.7 + 2.05, d / 2, d / 2 + .08, '#2c3b45'); litPane(K, u, u + 1.2, f * 2.7 + .85, f * 2.7 + 2.05, d / 2 + .09); }
     gable(K, -w / 2, w / 2, -d / 2, d / 2, h, d * pitch * .6, roof, wall);
   };
   const signAt = (s, side, e, rows, turn = 0) => put(s, (K, at) => {

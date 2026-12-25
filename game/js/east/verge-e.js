@@ -61,16 +61,16 @@ const WHITE = [.545, .15, .59, .19], CHEV = [.002, .127, .123, .248], VSIGN = k 
 
 const push3 = (a, x, y, z) => a.push(x, y, z);
 class Bag {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.parts = []; }
   quad(a, b, c, d, uv, n, ca, cb = ca) { const k = this.p.length / 3; push3(this.p, ...a); push3(this.p, ...b); push3(this.p, ...c); push3(this.p, ...d); for (let j = 0; j < 4; j++) push3(this.n, ...n); this.u.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]); push3(this.c, ...ca); push3(this.c, ...ca); push3(this.c, ...cb); push3(this.c, ...cb); this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   add(t, x, y, z, ux, uz, sx, sy, r, g, b) {
-    const k = this.p.length / 3, p = t.p, n = t.n, c = t.c;
+    const k = this.p.length / 3, p = t.p, n = t.n, c = t.c; this.parts.push(k);
     for (let j = 0; j < p.length; j += 3) { const lx = p[j] * sx, lz = p[j + 2] * sx; this.p.push(x + lx * ux - lz * uz, y + p[j + 1] * sy, z + lx * uz + lz * ux); this.n.push(n[j] * ux - n[j + 2] * uz, n[j + 1], n[j] * uz + n[j + 2] * ux); this.c.push(c[j] * r, c[j + 1] * g, c[j + 2] * b); }
     for (const v of t.u) this.u.push(v); for (const v of t.i) this.i.push(k + v);
   }
   mesh(mat) {
     if (!this.i.length) return null; const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); g.computeBoundingSphere();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.userData.parts = this.parts; g.setIndex(this.i); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; return m;
   }
 }

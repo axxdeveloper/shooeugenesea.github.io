@@ -1,3 +1,4 @@
+import { cloud } from './daylight.js';
 import { hides, lid } from './landmarks.js';
 import { GROUNDTEX } from './flora-tex.js';
 import * as THREE from 'three';
@@ -17,6 +18,7 @@ export const height = (x, z) => { const u = x / FC, v = z / FC, i = Math.floor(u
 export const night = { value: 0 };
 const LAND = `
 varying vec4 vLw; varying vec2 vWp; uniform float night;
+uniform vec3 cloudy;
 uniform sampler2D uGrass, uLitter, uRock, uCanopy;
 #define GRASS_AVG vec3(.058, .107, .021)
 #define ROCK_AVG vec3(.078, .074, .068)
@@ -81,6 +83,7 @@ vec3 land(vec2 p, vec4 w, float px){
 }
 float lights(vec2 p, vec4 w, float px){ vec2 g = floor(p / 26.), q = p - (g + .25 + .5 * vec2(lh(g + 9.), lh(g + 17.))) * 26.; float r = max(1.1, px * .8); return night * step(.55, lh(g + 5.)) * w.y * (1. - smoothstep(r * .5, r, length(q))) * min(1., 2.6 / r) * 2.2; }
 `;
+const clouded = s => { s.uniforms.cloudy = cloud; s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'vec2 cq = vWp + cloudy.xy; diffuseColor.rgb *= 1. - cloudy.z * smoothstep(.5, .64, ln2(cq / 540.) * .68 + ln2(cq / 190.) * .32);\n#include <lights_fragment_begin>'); };
 const patch = (s, far) => {
   s.uniforms.night = night; Object.assign(s.uniforms, GROUNDTEX);
   s.vertexShader = 'attribute vec4 lw; varying vec4 vLw; varying vec2 vWp;\n' + (far ? 'varying vec2 vFar;\n' : '') + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLw = lw; vWp = uv;' + (far ? `
@@ -96,6 +99,7 @@ const patch = (s, far) => {
     gl_FragColor.rgb = mix(gl_FragColor.rgb, ridge, peak * .92);
     hz *= 1. - .65 * peak;
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(1.), vec3(.8, .88, 1.), smoothstep(5000., 30000., vFar.x)), hz);` : '#include <fog_fragment>');
+  clouded(s);
 };
 export const landMaterial = () => { const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .8 }); m.onBeforeCompile = s => patch(s, false); m.customProgramCacheKey = () => 'land'; return m; };
 const farMat = new THREE.MeshLambertMaterial(); farMat.onBeforeCompile = s => patch(s, true); farMat.customProgramCacheKey = () => 'farland';

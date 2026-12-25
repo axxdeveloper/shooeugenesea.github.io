@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
 import { M } from '../world.js';
-import { Kit, NAME, SHIELD, car } from '../east/towns.js';
+import { Kit, NAME, SHIELD, car, litPane } from '../east/towns.js';
 import { air } from '../east/eterrain.js';
 import { cliffMat } from '../east/verge-e.js';
 import { gorgeRock } from '../central/gorge.js';
@@ -94,7 +94,7 @@ export default function (world) {
   const house = (K, w, d, floors, roof, wall) => {
     const h = floors * 2.8;
     K.box(-w / 2 - .5, w / 2 + .5, -7, 0, -d / 2 - .5, d / 2 + .5, '#8f8b80'); K.box(-w / 2, w / 2, 0, h, -d / 2, d / 2, wall);
-    for (let f = 0; f < floors; f++) for (let u = -w / 2 + .9; u < w / 2 - 1.4; u += 2.4) { K.box(u - .1, u + 1.5, f * 2.8 + .75, f * 2.8 + 2.25, d / 2, d / 2 + .04, '#f4f1e8'); K.box(u, u + 1.4, f * 2.8 + .85, f * 2.8 + 2.15, d / 2, d / 2 + .08, '#31414c'); }
+    for (let f = 0; f < floors; f++) for (let u = -w / 2 + .9; u < w / 2 - 1.4; u += 2.4) { K.box(u - .1, u + 1.5, f * 2.8 + .75, f * 2.8 + 2.25, d / 2, d / 2 + .04, '#f4f1e8'); K.box(u, u + 1.4, f * 2.8 + .85, f * 2.8 + 2.15, d / 2, d / 2 + .08, '#31414c'); litPane(K, u, u + 1.4, f * 2.8 + .85, f * 2.8 + 2.15, d / 2 + .09); }
     for (const u of [-w / 2, -w / 6, w / 6, w / 2 - .18]) K.box(u, u + .18, 0, h, d / 2, d / 2 + .06, '#5b3a26'); for (let f = 1; f <= floors; f++) K.box(-w / 2, w / 2, f * 2.8 - .2, f * 2.8, d / 2, d / 2 + .07, '#5b3a26');
     gable(K, -w / 2, w / 2, -d / 2, d / 2, h, d * .62, roof, wall);
     for (const u of [-w / 4, w / 4]) { K.box(u - .8, u + .8, h + .3, h + 1.8, d / 4 - .4, d / 2 + .1, wall); K.box(u - .5, u + .5, h + .6, h + 1.5, d / 2 + .1, d / 2 + .14, '#31414c'); gable(K, u - .8, u + .8, d / 4 - .4, d / 2 + .1, h + 1.8, .7, roof, wall); }
