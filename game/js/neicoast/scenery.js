@@ -73,7 +73,8 @@ export default function (world) {
 
   const beside = (s, d) => T.pos(s, d, {});
   const openSea = s => s > 22800 && s < 25900 || (s + 90 * Math.sin(s / 410)) % 520 < 330;
-  const opened = (s, side) => side < 0 ? openSea(s) && (T.coast(s).dist < 420 || s > 23400 && s < 25900) : s > 2600 && s < 3450;
+  const mouth = s => s > 22700 && s < 24300;
+  const opened = (s, side) => (mouth(s) || s > 20900 && s < 22450) && side < 0 || s > 22880 && s < 23210 || (side < 0 ? openSea(s) && (T.coast(s).dist < 420 || s > 23400 && s < 25900) : s > 2600 && s < 3450);
   const view = T.view; T.view = (s, side) => view?.(s, side) || opened(s, side);
   const bare = T.bare; T.bare = (s, side) => bare?.(s, side) || opened(s, side);
 
@@ -170,6 +171,10 @@ export default function (world) {
   ridges(9000, 9500, { every: 16, out: [-14, 18], len: [14, 34], tall: [1, 2.4], wid: 3.5, yaw: .7, lean: .3, colors: ['#a99c7c', '#8f8266', '#bfae86'] });
   ridges(34500, 36900, { every: 12, out: [-24, 34], len: [18, 52], tall: [.9, 2.2], wid: 2.8, yaw: .85, lean: .5, colors: ['#726a58', '#5e5848', '#877d66', '#4d4a3e'] });
 
+  const seaward = (s, e) => { const p = T.pos(s, -(T.width(s) + e), {}); return { x: p.x, z: p.z, h: T.pos(s, 0, {}).h }; };
+  const landmark = (at, far, list) => thing(at, far, () => { const y = Math.max(0, ground(at.x, at.z)), c = Math.cos(at.h), k = Math.sin(at.h); return solid(list.map(([w, h, d, u, v, up, hex]) => box(w, h, d, u * c, y + up + h / 2, u * k, hex, -at.h).translate(-v * k, 0, v * c))); });
+  landmark(seaward(21680, 14), 1800, [[14, 1, 10, 0, 0, -.6, '#b9b5a8'], [9, .7, 7, 0, 0, .4, '#cfcabc'], [4.4, 2.4, 4.4, 0, 0, 1.1, '#8d8a80'], [2.4, 11, 2.4, 0, 0, 3.5, '#d8d4c6'], [1.5, 2.2, 1.5, 0, 0, 14.5, '#d8d4c6'], [.7, 1.4, .7, 0, 0, 16.7, '#c9c4b4'], [8, 3, .7, -9, 0, .4, '#a9a498'], [8, 3, .7, 9, 0, .4, '#a9a498']]);
+  landmark(seaward(22150, 120), 2600, [[46, 40, 46, -45, 0, -2, '#d9d3c2'], [46.4, 5, 46.4, -45, 0, 25, '#5d7f92'], [46, 40, 46, 45, 0, -2, '#d9d3c2'], [46.4, 5, 46.4, 45, 0, 25, '#5d7f92'], [200, 18, 30, 0, -42, -2, '#c3c6c2'], [200.4, 2, 30.4, 0, -42, 9, '#7b8a92'], [5, 92, 5, 0, 12, -2, '#e6e4dc'], [5.3, 6, 5.3, 0, 12, 72, '#b4402f'], [5.3, 6, 5.3, 0, 12, 84, '#b4402f']]);
   thing(FULONG, 1500, () => {
     const parts = [], R = rng(31), C = ['#e0523c', '#2f7fc4', '#f2b533', '#f1efe6', '#2c9a72'];
     for (let i = 0; i < 90 && parts.length < 90; i++) {

@@ -140,7 +140,7 @@ export default function (world) {
 
   const local_ = (x, z) => { const q = T.near(x, z); if (q.dist > 70) return null; const p = T.pos(q.s, T.axis(q.s), P), d = (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h), side = d > 0 ? 1 : -1; return { s: q.s, side, e: Math.abs(d) - T.width(q.s) / 2 }; };
   const level = e => Math.min(PADDY.n - 1, Math.max(0, Math.floor((e - PADDY.e0) / PADDY.step)));
-  const paddyY = (s, k) => T.roadY(s) - .75 - .75 * k;
+  const paddyY = (s, k) => T.roadY(s) - .4 - .5 * k;
   world.shapers.push((x, z, h) => {
     const m = local_(x, z); if (!m || m.side > 0 || m.e < 2.2) return h;
     if (inside(BAYAN, m.s)) { const w = smooth(BAYAN[0], BAYAN[0] + 40, m.s) * (1 - smooth(BAYAN[1] - 40, BAYAN[1], m.s)) * (1 - smooth(50, 64, m.e)); return lerp(h, paddyY(m.s, level(m.e + 4)) - .5, w * smooth(1.2, 3.6, m.e)); }
@@ -160,7 +160,7 @@ export default function (world) {
   const grassM = sway(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2a2814' }), .085);
   const leafM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#10200c' });
   const stoneM = new THREE.MeshLambertMaterial({ map: stoneTex(), side: THREE.DoubleSide, color: '#e8ead8', emissive: '#1c1e16' });
-  const waterM = new THREE.MeshStandardMaterial({ color: '#7f9ca0', roughness: .06, metalness: .55, side: THREE.DoubleSide });
+  const waterM = new THREE.MeshStandardMaterial({ color: '#b4ccd4', roughness: .05, metalness: .7, side: THREE.DoubleSide });
   const soilM = new THREE.MeshLambertMaterial({ color: '#6f6844', side: THREE.DoubleSide });
   const riceM = new THREE.MeshLambertMaterial({ color: '#628b30', side: THREE.DoubleSide }), capM = new THREE.MeshLambertMaterial({ color: '#cdcab4', side: THREE.DoubleSide });
   const wallG = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
@@ -172,9 +172,22 @@ export default function (world) {
   const stick = (a, b, r0, r1) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), g = new THREE.CylinderGeometry(r1, r0, L, 5).translate(0, L / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); return paint(g.translate(...a), '#4a3428'); };
   const trunkG = mergeGeometries([stick([0, -.4, 0], [.1, 2.2, 0], .22, .16), stick([.1, 2.2, 0], [1.5, 3.7, .4], .13, .05), stick([.1, 2.2, 0], [-1.3, 3.8, -.5], .12, .05), stick([.1, 2.2, 0], [.1, 4.4, -.9], .1, .04), stick([.1, 2.2, 0], [-.4, 3.6, 1.3], .1, .04)]);
   const barkM = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const flowerG = (() => { const list = [], R = rng(12); for (let i = 0; i < 9; i++) { const a = i * .7 + R(), lean = .5 + R() * .5, L = .55 + R() * .3; const leaf = new THREE.BufferGeometry(), ux = Math.cos(a), uz = Math.sin(a), mid = [ux * L * .3 * lean, L * .75, uz * L * .3 * lean], tip = [ux * L * lean, L * .88, uz * L * lean]; const v = [0, 0, 0, mid[0] - uz * .13, mid[1], mid[2] + ux * .13, ...tip, 0, 0, 0, ...tip, mid[0] + uz * .13, mid[1], mid[2] - ux * .13]; leaf.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); leaf.computeVertexNormals(); list.push(paint(leaf, i % 3 ? '#3f7a2e' : '#569438')); }
-    for (let i = 0; i < 4; i++) { const a = i * 1.7 + R(), x = Math.cos(a) * (.12 + R() * .25), z = Math.sin(a) * (.12 + R() * .25), h = .82 + R() * .3; list.push(paint(new THREE.CylinderGeometry(.012, .016, h, 4).translate(x, h / 2, z), '#6f9a3e'), paint(new THREE.ConeGeometry(.11, .2, 6, 1, true).rotateX(Math.PI + .35).translate(x, h + .08, z), '#fbfaf2'), paint(new THREE.CylinderGeometry(.014, .014, .1, 4).translate(x, h + .13, z), '#f2c51c')); }
-    return mergeGeometries(list.map(g => { g.computeVertexNormals(); return g; })); })();
+  const calyx = (near) => {
+    const R = rng(12), list = [], tri = (v, hex) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); list.push(paint(g, hex)); };
+    for (let i = 0, n = near ? 8 : 5; i < n; i++) {
+      const a = i * 2.4 + R(), ux = Math.cos(a), uz = Math.sin(a), L = .34 + R() * .24, out = .2 + R() * .2, wide = (near ? .085 : .14) + R() * .03, at = (t, k) => [ux * out * t - uz * wide * k, L * (1.7 * t - .85 * t * t), uz * out * t + ux * wide * k], hex = ['#4d7a3c', '#5d8a45', '#466b38', '#6a9450'][i % 4];
+      tri([...at(0, 0), ...at(.55, -1), ...at(.55, 0), ...at(0, 0), ...at(.55, 0), ...at(.55, 1), ...at(.55, -1), ...at(1.15, 0), ...at(.55, 0), ...at(.55, 0), ...at(1.15, 0), ...at(.55, 1)], hex);
+    }
+    for (let i = 0, n = near ? 7 : 4; i < n; i++) {
+      const a = i * 1.9 + R(), x = Math.cos(a) * (.06 + R() * .24), z = Math.sin(a) * (.06 + R() * .24), h = .5 + R() * .3, r = near ? .056 : .08, t = R() * 6.3, c = Math.cos(t), s = Math.sin(t), q = (u, y, v) => [x + u * c - v * s, h + y, z + u * s + v * c];
+      if (near) tri([x - .008, 0, z, x + .008, 0, z, x + .006, h, z, x - .008, 0, z, x + .006, h, z, x - .006, h, z], '#7da651');
+      const foot = q(0, 0, 0), left = q(-r, r * 1.5, 0), right = q(r, r * 1.5, 0), back = q(0, r * 1.2, -r * .9), tip = q(0, r * 3.1, r * .7);
+      tri([...foot, ...back, ...left, ...foot, ...right, ...back, ...left, ...back, ...tip, ...back, ...right, ...tip], i % 2 ? '#f7f6ec' : '#eef0e2');
+      if (near) tri([...q(-.009, r * .5, 0), ...q(.009, r * .5, 0), ...q(0, r * 2.2, .008)], '#e8c33c');
+    }
+    return mergeGeometries(list);
+  };
+  const flowerG = calyx(true), farFlowerG = calyx(false);
   const flowerM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#27301e' });
   const boulderG = paint(new THREE.IcosahedronGeometry(1, 0).scale(1, .62, .85), '#ffffff'), boulderM = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 
@@ -299,6 +312,7 @@ export default function (world) {
       for (let i = 0; i < 5; i++) { const x = -5 + i * 2.4; K.box(x - .04, x + .04, 0, 3.3, 6.6, 6.68, '#8d9092'); K.box(x + .04, x + .65, 1.2, 3.2, 6.62, 6.66, ['#f2c40f', '#d8442c', '#f2c40f', '#2f8a4a', '#d8442c'][i]); }
     }
   });
+  for (const [s, e] of [[25440, 15], [25760, 24]]) put(s, (K, at) => { beside(K, at, s, -1, e, paddyY(s, 1) - T.roadY(s) + .15); house(K, 7, 5, 1, '#a8894a', '#7a5a3a', .8); });
   put(14180, (K, at) => { const s = 14215, e = 26, y = ground(s, -1, e) - T.roadY(s); beside(K, at, s, -1, e, y + .1); house(K, 10, 7, 1, '#7a3428', '#e8e2cf', .55); plaque(K, -2.2, 2.2, 2.1, 2.9, 3.7, '海芋園', '#5b3a26', '#f4e8c8'); });
 
   put(25300, (K, at) => {
@@ -317,7 +331,16 @@ export default function (world) {
       for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.quadraticCurveTo(px + ox + Math.cos(a) * len * .5, py + oy + Math.sin(a) * len * .7, px + ox + Math.cos(a + .6) * len, py + oy + Math.sin(a + .6) * len); x.stroke(); }
     }
   });
-  const skinM = new THREE.MeshLambertMaterial({ map: swardTex(), alphaTest: .25, side: THREE.DoubleSide, emissive: '#24220f' });
+  const skinM = new THREE.MeshLambertMaterial({ map: swardTex(), alphaTest: .25, side: THREE.DoubleSide, emissive: '#24220f' }), sheen = { value: 1 };
+  skinM.onBeforeCompile = s => {
+    s.uniforms.uWind = wind; s.uniforms.uSheen = sheen;
+    s.vertexShader = 'varying vec2 vField;\n' + s.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vField = uv * 9.;');
+    s.fragmentShader = 'uniform float uWind, uSheen; varying vec2 vField;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+ float gust = sin(vField.x * .11 + vField.y * .19 - uWind * 1.7 + sin(vField.x * .043 - vField.y * .061) * 2.6);
+ float tuft = sin(vField.x * 2.3 + sin(vField.y * 1.7) * 2.) * sin(vField.y * 2.9 + sin(vField.x * 1.3) * 2.);
+ float silver = smoothstep(-.2, .95, gust + tuft * .55) * uSheen;
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.64, .6, .46) * (.85 + .25 * tuft), silver * .7);`);
+  };
   const lite = matchMedia('(pointer: coarse)').matches;
   const sward = [miscanthus(18, .026, 71), miscanthus(20, .03, 73)], tall = [miscanthus(7, .09, 77)];
   const BANK = [13690, 14010];
@@ -369,24 +392,27 @@ export default function (world) {
     for (let i = 0; i < 2; i++) inst(sward[i], grassM, low[i]);
     yield;
     for (let i = 0; i < 3; i++) inst(clumps[i], grassM, near[i]), inst(plumes[i], plumeM, near[i]);
-    inst(farPlume, plumeM, low[0].filter((_, i) => i % 3 === 0).map(([a, b, c, d, e, f, g]) => [a, b, c + .1, d, e, f, g]));
-    inst(tall[0], grassM, far); inst(farPlume, plumeM, far.filter((_, i) => i % 3 === 0)); inst(boulderG, boulderM, rocks);
+    inst(farPlume, plumeM, low[0].filter((_, i) => i % 2 === 0).map(([a, b, c, d, e, f, g]) => [a, b, c + .1, d, e, f, g]));
+    inst(tall[0], grassM, far); inst(farPlume, plumeM, far.map(([a, b, c, d, e, f, g, h]) => [a, b, c + .2, d * 1.25, e * 1.25, f * 1.25, g, h])); inst(boulderG, boulderM, rocks);
   }
 
   function* fields(q) {
     const { s0, s1, inst, strip, at } = q, R = rng(q.i * 131 + 9);
     if (CALLA.some(([a, b]) => s1 > a && s0 < b)) {
-      const list = [];
-      for (let s = Math.ceil(s0 / 2.3) * 2.3; s < s1; s += 2.3) {
-        if (!within(CALLA, s) || s > 12825 && s < 12848 || s > 13138 && s < 13162 || s > 14205 && s < 14226) continue;
-        for (let e = 4.2; e < 40; e += 1.9) {
-          if ((e - 4.2) % 9.5 < 1.8 && e > 6) continue;
-          const v = s + R() * .7, d = -(e + R() * .7), p = T.pos(v, d, P); if (world.roadDist(p.x, p.z) < 2.6) continue;
-          const y = q.groundAt(p.x, p.z); if (Math.abs(y - T.roadY(v)) > 9) continue;
-          const size = 1.05 + R() * .5, t = .92 + R() * .25; list.push([v, d, y - .05, size, size, size, R() * 6.3, new THREE.Color(t, t, t)]);
+      const list = [], far = [], thin = lite ? 1.1 : 1;
+      for (const [step, row, e0, e1, into, big] of [[.95 * thin, .95 * thin, 5.4, 15, list, 1], [1.9 * thin, 2.1 * thin, 15, 40, far, 1.4]]) {
+        for (let s = Math.ceil(s0 / step) * step; s < s1; s += step) {
+          if (!within(CALLA, s) || s > 12825 && s < 12848 || s > 13138 && s < 13162 || s > 14205 && s < 14226) continue;
+          for (let e = e0; e < e1; e += row) {
+            if (e % 9.5 < 1.2 && e > 8) continue;
+            const v = s + R() * step * .8, d = -(e + R() * row * .8), p = T.pos(v, d, P); if (world.roadDist(p.x, p.z) < 4.2) continue;
+            const y = q.groundAt(p.x, p.z); if (Math.abs(y - T.roadY(v)) > 9) continue;
+            const size = (.82 + R() * .42) * big, t = .9 + R() * .2; into.push([v, d, y - .05, size, size * (.8 + R() * .35), size, R() * 6.3, new THREE.Color(t, t, t)]);
+          }
         }
+        yield;
       }
-      inst(flowerG, flowerM, list); yield;
+      inst(flowerG, flowerM, list); inst(farFlowerG, flowerM, far); yield;
     }
     for (const [v, side] of VILLAS) for (const [a, b] of [[-14, -2.3], [2.3, 14]]) if (v + b > s0 && v + a < s1) strip(s => { const d = at_(s, side, 3.9), Y = T.roadY(s); return [[d, Y - 1.8], [d, Y + 2], [d + side * .45, Y + 2.05], [d + side * .5, Y - 1.8]]; }, stoneM, { a: v + a, b: v + b, uv: (s, d, h) => [s / 2.8, (h * 1.5 + d * side) / 1.6] });
     if (s1 > 1150 && s0 < 31000) for (const side of [-1, 1]) {
@@ -420,12 +446,20 @@ export default function (world) {
         for (let s = Math.ceil(a / CW) * CW; s < b; s += CW) { const p = T.pos(s, -(e0 + PADDY.step / 2), P); if (!safe(s, e1)) continue; walls.push([s, -(e0 + PADDY.step / 2 - .5), paddyY(s, k) - .15, PADDY.step, .62, .9, -p.h]); }
         for (let s = a; s < b; s += 1.25) for (let e = e0 + .7; e < e1 - 1.3; e += 1.2) {
           if (kind(Math.floor(s / CW), k) !== 1 || k > 1 || lite && R() < .5 || !safe(s, e1)) continue;
-          const size = .16 + R() * .05; tufts.push([s, -e, paddyY(s, k) + .1, size * 1.4, size * 1.7, size * 1.4, R() * 6.3, new THREE.Color(.72, 1.25, .3)]);
+          const size = .16 + R() * .05; tufts.push([s, -e, paddyY(s, k) + .1, size * 1.7, size * 2.4, size * 1.7, R() * 6.3, new THREE.Color(.72, 1.25, .3)]);
         }
+        for (let s = a; s < b; s += lite ? .85 : .6) { if (!safe(s, e1)) continue; const size = .2 + R() * .08, t = .9 + R() * .25; tufts.push([s + R() * .3, -(e1 - .25 - R() * .35), paddyY(s, k) + .26, size * 1.4, size * 1.9, size * 1.4, R() * 6.3, new THREE.Color(.9 * t, 1.5 * t, .3 * t)]); }
         yield;
       }
       strip(s => safe(s, PADDY.e0 + 1) ? [[-1.5, T.roadY(s) - .1], [-3.9, T.roadY(s) - .12], [-4.05, T.roadY(s) - .12], [-4.75, T.roadY(s) - .12], [-4.9, paddyY(s, 0) - .6]] : null, stoneM, { a, b, uv: (s, d, y) => [s / 2.6, (y * 1.6 - d) / 1.7] });
-      for (const [e, h] of [[2.6, 1.25], [6.4, 2.5]]) strip(s => { if (riseAt(s, 1, e + 2) < h - .7 || !open(s)) return null; const d = at_(s, 1, e), y = T.roadY(s); return [[d, y - .3], [d + .18, y + h], [d + .95, y + h + .06]]; }, stoneM, { a, b, uv: (s, d, y) => [s / 2.6, (y * 1.6 + d) / 1.7] });
+      const green = [], R2 = rng(q.i * 71 + 1);
+      for (const [e, h] of [[2.6, .65], [5.6, 1.45], [8.8, 2.35], [12.2, 3.35]]) {
+        const up = s => riseAt(s, 1, e + 2) >= h - .7 && open(s);
+        strip(s => { if (!up(s)) return null; const d = at_(s, 1, e), y = T.roadY(s); return [[d, y - .3], [d + .18, y + h], [d + .5, y + h + .06]]; }, stoneM, { a, b, uv: (s, d, y) => [s / 2.6, (y * 1.6 + d) / 1.7] });
+        strip(s => { if (!up(s)) return null; const d = at_(s, 1, e), y = T.roadY(s); return [[d + .5, y + h + .06], [d + 3.4, y + h + .03]]; }, riceM, { a, b });
+        for (let s = a; s < b; s += lite ? .9 : .65) { if (!up(s)) continue; const size = .2 + R2() * .08, t = .9 + R2() * .25; green.push([s + R2() * .3, at_(s, 1, e + .65 + R2() * .35), T.roadY(s) + h, size * 1.5, size * 1.9, size * 1.5, R2() * 6.3, new THREE.Color(.8 * t, 1.45 * t, .32 * t)]); }
+      }
+      inst(farClump[0], leafM, green);
       for (let s = a; s < b; s += 3.1) { const k = R() * PADDY.n | 0, e = PADDY.e0 + (k + 1) * PADDY.step - 1.1; if (!safe(s, e + 1)) continue; const size = .25 + R() * .4, v = .3 + R() * .15; rocks.push([s, -e, paddyY(s, k) + .45, size, size, size, R() * 6.3, new THREE.Color(v, v, v * .9)]); }
       inst(wallG, stoneM, walls); inst(farClump[0], leafM, tufts); inst(boulderG, boulderM, rocks); yield;
     }
@@ -568,7 +602,7 @@ float sn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
         if (!f.mesh.parent) st.scene.add(f.mesh);
         f.mesh.position.set(f.x - st.o.x, -st.o.y, f.z - st.o.z);
       }
-      const lit = 1 - .92 * THREE.MathUtils.smoothstep(dark_.value, .3, 1); for (const m of [bm, grassM, leafM, flowerM, plumeM]) m.emissiveIntensity = lit; scarMat.color.setScalar(.25 + .75 * lit); stoneM.emissiveIntensity = lit; skinM.emissiveIntensity = lit; bankM.emissiveIntensity = lit;
+      const lit = 1 - .92 * THREE.MathUtils.smoothstep(dark_.value, .3, 1); for (const m of [bm, grassM, leafM, flowerM, plumeM]) m.emissiveIntensity = lit; scarMat.color.setScalar(.25 + .75 * lit); stoneM.emissiveIntensity = lit; skinM.emissiveIntensity = lit; sheen.value = lit; bankM.emissiveIntensity = lit;
       for (const m of vents) m.uniforms.uTime.value = st.clock % 3600, m.uniforms.uColor.value.setScalar(.94 - .8 * THREE.MathUtils.smoothstep(dark_.value, .3, 1));
     },
   });

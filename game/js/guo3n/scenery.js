@@ -13,13 +13,59 @@ const TEA = s => s > 56500 && s < 82000;
 const CUTS = [[55650, 55700], [58500, 59100], [61700, 62500], [65350, 66200], [69200, 70200], [71050, 71600], [75900, 76750], [79600, 80500], [82600, 83300]];
 const cutH = s => { const c = CUTS.find(([a, b]) => s >= a && s <= b); return c ? Math.min(1, (s - c[0]) / 60, (c[1] - s) / 60) : -1; };
 
+const PIECES = [[52600, 'street', 30], [57500, 'tower', 34], [64800, 'tea', 44], [68400, 'court', 36], [78600, 'tea', 42], [84600, 'cement', 48], [89000, 'fab', 46], [93500, 'fab', 52], [98400, 'wind', 60]];
+const opened = (s, side) => side > 0 && s > 47000 && (PIECES.some(([p]) => s > p - 380 && s < p + 90) || noise(s / 420, 7.3) > .66);
+
+const piece = (K, kind, v) => {
+  if (kind === 'street') for (let i = -5; i < 5; i++) {
+    const x = i * 7.2, h = 7.4 + (i * i % 3) * .5, brick = ['#a9533c', '#c9b79a', '#8f4a38', '#d3c6ae'][(i + 8) % 4];
+    K.box(x, x + 7, -2, h, -9, 0, brick); K.box(x - .1, x + 7.1, 3.4, 3.8, 0, .5, '#e6ddc8'); K.box(x - .1, x + 7.1, h, h + .5, -.4, .4, '#e6ddc8');
+    K.box(x + 1.5, x + 5.5, h + .5, h + 1.5, -.2, .2, brick); K.box(x + 2.6, x + 4.4, h + 1.5, h + 2.2, -.2, .2, '#e6ddc8');
+    for (const u of [.4, 3.3, 6.2]) K.box(x + u, x + u + .4, 0, 3.4, .2, .55, '#e6ddc8');
+    for (const u of [1.1, 4.1]) { K.box(x + u, x + u + 1.8, 4.4, 6.4, 0, .1, '#33424a'); K.box(x + u - .15, x + u + 1.95, 6.4, 6.7, 0, .25, '#e6ddc8'); K.box(x + u + .85, x + u + .95, 4.4, 6.4, .1, .16, '#e6ddc8'); }
+    K.box(x + .9, x + 6.1, .1, 2.8, 0, .06, i % 2 ? '#3a332c' : '#5d6468');
+  }
+  else if (kind === 'tower') {
+    for (const [x, h] of [[-16, 24], [18, 19]]) { for (const [a, b] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) K.bar([x + a, -2, b], [x + a * .55, h, b * .55], .35, '#d5d8d4'); for (let y = 5; y < h; y += 6) K.box(x - 2.6, x + 2.6, y, y + .25, -2.6, 2.6, '#b9bdb8'); K.cyl(x, 0, h, h + 5.5, 6, 6, '#e8e6dc', 14); K.cyl(x, 0, h + 5.5, h + 7.6, 6, .5, '#4f7f9c', 14); K.cyl(x, 0, h + 2.2, h + 3.2, 6.12, 6.12, '#4f7f9c', 14); }
+    K.box(-6, 8, -2, 4.5, -6, 3, '#c9c2b2'); K.box(-6.4, 8.4, 4.5, 5.1, -6.4, 3.4, '#7b8084');
+  }
+  else if (kind === 'tea') {
+    for (let r = 0; r < 9; r++) {
+      const half = 70 - r * 5.5, front = 14 - r * 4.2, top = 1 + r * 1.7;
+      K.box(-half, half, -3, top, front - 4.6, front, r % 2 ? '#7d6a44' : '#8a7a4e');
+      for (let z = front - 1.1; z > front - 4.4; z -= 1.7) { K.box(-half + 1, half - 1, top, top + .75, z - .55, z + .55, r % 2 ? '#3f7330' : '#4c8538'); K.box(-half + 1.4, half - 1.4, top + .75, top + 1, z - .32, z + .32, '#79a94a'); }
+    }
+    for (const x of [-52, -8, 34]) { K.cyl(x, -12, 6, 13, .12, .12, '#8b9196'); K.box(x - 1.6, x + 1.6, 13, 13.15, -12.25, -11.75, '#e8e6dc'); }
+    K.box(46, 66, -2, 5, 8, 18, '#a65440'); K.quad([45, 5, 19], [67, 5, 19], [67, 8, 13], [45, 8, 13], '#6b7c86'); K.quad([67, 5, 7], [45, 5, 7], [45, 8, 13], [67, 8, 13], '#6b7c86');
+  }
+  else if (kind === 'court') {
+    const wing = (x0, x1, z0, z1, along) => { K.box(x0, x1, -2, 4.2, z0, z1, '#ab4a34'); K.box(x0 - .15, x1 + .15, -2, .9, z0 - .15, z1 + .15, '#8d8a80'); const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; if (along) { for (const x of [x0, x1]) K.quad([x, 4.2, z0], [x, 4.2, z1], [x, 6.8, mz], [x, 6.8, mz], '#ab4a34'); K.quad([x0 - .8, 4.2, z1 + .8], [x1 + .8, 4.2, z1 + .8], [x1 + .8, 6.8, mz], [x0 - .8, 6.8, mz], '#3f4448'); K.quad([x1 + .8, 4.2, z0 - .8], [x0 - .8, 4.2, z0 - .8], [x0 - .8, 6.8, mz], [x1 + .8, 6.8, mz], '#3f4448'); K.box(x0 - .8, x1 + .8, 6.7, 7.1, mz - .25, mz + .25, '#c96a3c'); } else { K.quad([x1 + .8, 4.2, z1 + .8], [x1 + .8, 4.2, z0 - .8], [mx, 6.8, z0 - .8], [mx, 6.8, z1 + .8], '#3f4448'); K.quad([x0 - .8, 4.2, z0 - .8], [x0 - .8, 4.2, z1 + .8], [mx, 6.8, z1 + .8], [mx, 6.8, z0 - .8], '#3f4448'); K.box(mx - .25, mx + .25, 6.7, 7.1, z0 - .8, z1 + .8, '#c96a3c'); } };
+    for (const o of [-22, 26]) { wing(o - 15, o + 15, -14, -6, true); for (const e of [-15, 9]) wing(o + e, o + e + 6, -6, 8, false); K.box(o - 2, o + 2, 0, 3.2, -6, -5.9, '#4a2a20'); K.box(o - 3, o + 3, 3.3, 4, -6, -5.85, '#c9452f'); for (const u of [-7, 6]) K.box(o + u, o + u + 1.6, 1.4, 2.8, -6, -5.9, '#2c3336'); K.box(o - 9, o + 9, -2, .15, -6, 9, '#c2b9a4'); }
+  }
+  else if (kind === 'cement') {
+    for (let i = 0; i < 4; i++) { const x = -34 + i * 11; K.cyl(x, -4, -2, 24, 5, 5, i % 2 ? '#c9c6bc' : '#b9b6ac', 16); K.cyl(x, -4, 24, 26, 5, 1.4, '#8f8d86', 16); K.box(x - .2, x + .2, 0, 24, 1, 1.4, '#6d6f70'); }
+    K.box(-36, 1, 26, 27, -5.5, -2.5, '#8f8d86'); K.cyl(30, -10, -2, 52, 3.2, 2.2, '#d9d6cc', 14); for (const h of [34, 42, 49]) K.cyl(30, -10, h, h + 3.4, 2.75, 2.6, '#b4402f', 14);
+    K.box(8, 22, -2, 17, -14, 0, '#a9a498'); for (let y = 3; y < 15; y += 3.6) K.box(9, 21, y, y + 1.3, 0, .1, '#4c5458'); K.bar([-1, 25, -4], [14, 17, -4], 1.1, '#77736a'); K.bar([22, 4, -2], [44, -1, 6], .9, '#77736a'); K.cyl(46, 4, -2, 4, 8, .3, '#b0a892', 10);
+  }
+  else if (kind === 'fab') {
+    const tall = v % 2 ? 19 : 15;
+    K.box(-60, 30, -2, tall, -18, 0, '#e4e6e3'); for (let y = 4; y < tall - 2; y += 5) K.box(-59, 29, y, y + 1.6, 0, .12, v % 2 ? '#3d6f96' : '#4a7f7a'); K.box(-60, 30, tall, tall + .6, -18.2, .2, '#9aa3a6');
+    for (let x = -55; x < 25; x += 12) { K.cyl(x, -9, tall + .6, tall + 4, 2.4, 2.4, '#c3c8c6', 10); K.cyl(x, -9, tall + 4, tall + 4.4, 2.7, 2.7, '#7d8689', 10); }
+    for (const [x, h] of [[38, 26], [44, 30], [50, 22]]) K.cyl(x, -8, -2, h, 1.1, 1.1, '#d2d6d4', 10); K.bar([30, 11, -4], [56, 11, -4], .5, '#8d969a'); K.bar([30, 13, -6], [56, 13, -6], .35, '#c9a23a'); for (let x = 33; x < 57; x += 6) K.box(x - .2, x + .2, -2, 13, -5.2, -4.8, '#80878a');
+  }
+  else if (kind === 'wind') for (const [x, z, h, a] of [[-70, -30, 62, .3], [-8, -55, 70, 1.5], [52, -20, 58, 2.6], [110, -45, 66, .9]]) {
+    K.cyl(x, z, -3, h, 2, 1, '#eef0ee', 12); K.box(x - 1.2, x + 1.2, h - .9, h + .9, z - 2.2, z + 2.4, '#e4e7e5');
+    for (let k = 0; k < 3; k++) { const t = a + k * 2.094; K.bar([x, h, z + 2.6], [x + Math.cos(t) * 13, h + Math.sin(t) * 13, z + 2.6], 1, '#f4f5f3'); K.bar([x + Math.cos(t) * 13, h + Math.sin(t) * 13, z + 2.6], [x + Math.cos(t) * 25, h + Math.sin(t) * 25, z + 2.6], .5, '#f4f5f3'); }
+  }
+};
+
 const route = world => {
   const T = world.T, W = s => T.width(s);
   return {
     ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL, onSpan,
     noSign: s => s > BRIDGE.from - 80 && s < BRIDGE.to + 40,
-    view: (s, side) => s > BRIDGE.from - 900 && s < BRIDGE.to || walled(s),
-    bare: (s, side) => side > 0 && cutH(s) >= 0 || walled(s) || urban(s) && noise(s / 60, side * 2.3) < .65 || s > BRIDGE.from - 300 && s < BRIDGE.to + 100,
+    view: (s, side) => s > BRIDGE.from - 900 && s < BRIDGE.to || walled(s) || opened(s, side),
+    bare: (s, side) => side > 0 && cutH(s) >= 0 || opened(s, side) && noise(s / 23, 3.1) < .9 || walled(s) || urban(s) && noise(s / 60, side * 2.3) < .65 || s > BRIDGE.from - 300 && s < BRIDGE.to + 100,
     paint: (w, x, z, h, slope, s) => {
       if (w[3] >= 1.5 || h < -.4) return;
       if (urban(s) && slope < .2) { const m = T.near(x, z), r = m.dist > 300 && noise(x / 260, z / 260) > .5; w[0] = r ? .2 : 1; w[1] = r ? .9 : 0; w[2] = 0; w[3] = 0; }
@@ -37,6 +83,7 @@ const route = world => {
     noPylon: s => urban(s) || s > BRIDGE.from - 600 && s < BRIDGE.to + 300,
     pieces(q, { K, spot, temple }) {
       for (const [s, side, e, w] of [[33900, 1, 120, 24], [48800, -1, 70, 20], [74000, 1, 110, 22]]) if (spot(s, side, e)) temple(K, w * .7);
+      for (const [i, [s, kind, e]] of PIECES.entries()) if (spot(s, 1, e)) piece(K, kind, i);
     },
     make: env => city(env),
   };
@@ -182,24 +229,39 @@ function city(env) {
       const w = lo(s), v = hi(s), ground = Math.min(world.land.raw(T.pos(s, 0, {}).x, T.pos(s, 0, {}).z), Y(s) - 22), top = Y(s) - depth(s) + .5;
       for (const d of [w + 4, v - 4]) { const m = new THREE.Mesh(unit, concM); m.position.copy(V(s, d, (top + ground) / 2)); m.scale.set(7, Math.max(2, top - ground), 5); m.rotation.y = -T.pos(s, 0, {}).h; g.add(m); }
     }
-    const R = rng(77), cp = [], cc = [], ci = [], rock = ['#8d8a7c', '#77756a', '#a49f8d', '#4f6134', '#3f5530'].map(c => new THREE.Color(c)), n = 60, rows = 9;
+    const R = rng(77), cp = [], cc = [], ci = [], rock = ['#8f8874', '#6d685a', '#aaa28a', '#4f6134', '#3f5530'].map(c => new THREE.Color(c)), n = 60, rows = 9;
     for (let i = 0; i <= n; i++) {
-      const s = lerp(24800, 25800, i / n), rise = Math.sin(Math.PI * i / n) ** .6;
+      const s = lerp(24520, 25750, i / n), rise = Math.sin(Math.PI * i / n) ** .6;
       for (let j = 0; j <= rows; j++) {
-        const k = j / rows, d = lo(s) - 34 - k * 110 - R() * 12 - 40 * noise(i / 5, j / 3), y = -2 + rise * (Y(s) + 55) * Math.min(1, k * 1.7) * (.75 + .5 * noise(i / 4, 3)) + (R() - .5) * 5;
+        const k = j / rows, d = lo(s) - 30 - k * k * 80 - R() * 5 - 16 * noise(i / 3, j / 3), y = -2 + rise * (Y(s) + 34) * Math.min(1, k * 1.35) * (.8 + .4 * noise(i / 4, 3)) + (R() - .5) * 3;
         const v = V(s, d, k === 0 ? -6 : y); cp.push(v.x, v.y, v.z);
-        const col = tmpC.copy(rock[k > .55 || noise(i / 3, j / 2) > .62 ? 3 + (R() * 2 | 0) : R() * 3 | 0]); cc.push(col.r, col.g, col.b);
+        const col = tmpC.copy(rock[k > .72 || noise(i / 2, j / 1.5) > .74 ? 3 + (R() * 2 | 0) : noise(i * 1.3, 4) * 2.99 | 0]); cc.push(col.r, col.g, col.b);
         if (i && j) { const a = i * (rows + 1) + j; ci.push(a - rows - 2, a - 1, a - rows - 1, a - rows - 1, a - 1, a); }
       }
     }
     const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }), 520), one = new THREE.Object3D(), green = ['#3b5a2c', '#4d6b33', '#2f4a28', '#5d7a3a'].map(c => new THREE.Color(c));
     for (let t = 0; t < 520; t++) {
-      const i = R() * (n - 2) + 1 | 0, j = R() < .2 ? 1 : 3 + (R() * (rows - 3) | 0), k = (i * (rows + 1) + j) * 3, r = 2.2 + R() * 3.4;
+      const i = R() * (n - 2) + 1 | 0, j = R() < .16 ? 1 : 7 + (R() * (rows - 6) | 0), k = (i * (rows + 1) + j) * 3, r = 2.2 + R() * 3.4;
       one.position.set(cp[k] + (R() - .5) * 8, cp[k + 1] + r * .4, cp[k + 2] + (R() - .5) * 8); one.scale.set(r, r * (.7 + R() * .5), r); one.rotation.y = R() * 6; one.updateMatrix(); crowns.setMatrixAt(t, one.matrix); crowns.setColorAt(t, green[R() * 4 | 0]);
     }
     crowns.computeBoundingSphere(); g.add(crowns);
     const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.setIndex(ci);
     const flatG = cg.toNonIndexed(); flatG.computeVertexNormals(); g.add(new THREE.Mesh(flatG, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
+    const white = lam('#eef0ea', { emissive: '#3a3c38' }), teal = lam('#2f8f78', { emissive: '#0e3028' }), bar = (a, b, r, m) => { const x = new THREE.Mesh(unit, m); x.position.addVectors(a, b).multiplyScalar(.5); x.scale.set(r, r, a.distanceTo(b)); x.lookAt(b); g.add(x); };
+    const side = s => lo(s) - 17, deck = s => Y(s) - 5, ends = [24640, 24930], high = s => Y(s) + 24;
+    for (const s of ends) {
+      for (const u of [-4, 4]) bar(V(s, side(s) + u, -4), V(s, side(s) + u * .7, high(s)), 2.2, white);
+      for (const y of [Y(s) + 8, Y(s) + 16, high(s) - .5]) bar(V(s, side(s) - 4, y), V(s, side(s) + 4, y), 1.3, teal);
+    }
+    for (const u of [-3, 3]) {
+      let last = null;
+      for (let i = 0; i <= 24; i++) {
+        const k = i / 24, s = lerp(ends[0], ends[1], k), y = lerp(deck(s) + 9, high(s), (2 * k - 1) ** 2), v = V(s, side(s) + u, y);
+        if (last) { bar(last, v, .7, white); bar(last.clone().setY(deck(s) + 1), v.clone().setY(deck(s) + 1), 1.2, teal); }
+        bar(v, V(s, side(s) + u, deck(s) + 1), .22, white); last = v;
+      }
+      for (const [s, out] of [[ends[0], -60], [ends[1], 60]]) bar(V(s, side(s) + u, high(s)), V(s + out, side(s) + u, deck(s) - 3), .7, white);
+    }
     return { g, base, concM, glow, glow2 };
   };
 

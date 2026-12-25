@@ -30,13 +30,13 @@ export const VILLAGES = [];
 export const WALLS = [];
 export const LAKE = { from: -1, to: -1, dam: 0, y: () => 0 };
 export const TRAFFIC = [['sedan', .38], ['suv', .22], ['van', .12], ['truck', .19], ['bus', .09]];
-export const CARS = 20, GAP = 80, LIT = true, MOUND = true, PACE = 26.5, SPREAD = 4, HEAVY = 25, PLAN = { from: 0, to: 72600, every: 450, ahead: 800, v: 28, groups: [
+export const CARS = 20, GAP = 80, LIT = true, MOUND = true, PACE = 26.5, SPREAD = 4, HEAVY = 25, PLAN = { from: 0, to: 72600, every: 600, ahead: 800, v: 28, groups: [
   [[2, 0, 'truck', 24.5], [2, 90, 'truck', 24.5], [2, 180, 'truck', 24.5], [0, 60, 0, 30]],
   [[0, 0, 0, 27.5], [2, 6, 0, 27.5], [1, 140, 0, 28]],
   [[1, 60, 0, 28.5]],
-  [[2, 0, 'truck', 23.5], [1, 8, 'bus', 25], [0, 150, 0, 30]],
+  [[2, 0, 'truck', 24.5], [2, 130, 'bus', 25], [0, 190, 0, 30]],
   [[0, 0, 0, 29], [1, 95, 0, 28], [2, 190, 'van', 26]],
-  [[2, 0, 0, 27], [1, 100, 'bus', 26], [2, 190, 'truck', 25]],
+  [[1, 0, 0, 28], [2, 100, 'bus', 26], [2, 220, 'truck', 26]],
 ] };
 export const deck = (s, side) => s > 28500 && side > 0 ? 'deck' : null;
 export const rail = (world, s, side) => side < 0 ? 'parapet' : 'rail';

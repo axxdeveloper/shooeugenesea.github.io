@@ -266,7 +266,7 @@ export default function freeway(world, R) {
       else if (kind === 'wax') grid(4, 3, (s, d, y, r) => { bushesL.push([s, d, y + 2.1, 2.9, 2.3, 2.9, r * 6, tint('#2c5a2a', R())]); if (row < 4) for (let k = 0; k < 9; k++) red.push([s + (R() - .5) * 5, d + (R() - .5) * 5, y + 1.4 + R() * 2]); });
       else if (kind === 'tea') { if (row < 6) for (let j = 0; j < 6; j++) for (let i = 0; i < 16; i++) { const s = a + 3 + i * 2.35, e = e0 + 2 + j * 3.3, u = (s - a) / 41, v = (e - e0) / 21; bushesL.push([s, d(e), lerp(lerp(h[0], h[1], u), lerp(h[3], h[2], u), v) + .35, 1.35, .6, .8, 0, tint('#3d7a34', (j % 2) * .5)]); } }
       else if (kind === 'mango') grid(4, 3, (s, d, y, r) => { bushesL.push([s, d, y + 1.9, 2.6, 2.2, 2.6, r * 6, tint('#35602a', R())]); });
-      else if (kind === 'bamboo') grid(4, 3, (s, d, y, r) => { for (let k = 0; k < 3; k++) palms.push([s + (R() - .5) * 2.5, d + (R() - .5) * 2.5, y + 3 + R() * 3.5, .75, 1.7, .75, r * 6 + k, tint('#7f9c3e', R())]); });
+      else if (kind === 'bamboo') grid(4, 3, (s, d, y, r) => { trunks.push([s, d, y, .7, 5.5 + r * 2, .7]); for (let k = 0; k < 3; k++) palms.push([s + (R() - .5) * 2.5, d + (R() - .5) * 2.5, y + 3 + R() * 3.5, .75, 1.7, .75, r * 6 + k, tint('#7f9c3e', R())]); });
       else if (kind === 'pine' && row < 3) grid(9, 6, (s, d, y, r) => pines.push([s, d, y, 1, 1, 1, r * 6, tint('#7d9168', R())]));
       else if (kind === 'pond' && row < 4 && R() < .55) { const [s, dd] = at_(1, 1, 3, 3); for (let k = 0; k < 3; k++) wheels.push([s + k * 3, dd, top + .12, 1.5, .25, 1.5]); }
     }
