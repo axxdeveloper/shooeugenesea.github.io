@@ -1,3 +1,5 @@
+import { weather } from '../weather.js';
+import { lamplight } from '../daylight.js';
 import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { clamp, lerp, smooth, noise, rng } from '../track.js';
@@ -45,7 +47,9 @@ export default function (world) {
   const wallM = textured(anchored()), ivyM = textured(masonry()), screeM = textured(rubble(), { flatShading: true }), shedM = textured(corrugated('#a8352a'), { roughness: .6, metalness: .25 }), tinM = textured(corrugated('#8c9296'), { roughness: .55, metalness: .3 });
   const fallM = new THREE.MeshBasicMaterial({ map: falls(), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#f4fbff' });
   fallM.onBeforeRender = () => fallM.color.set('#f4fbff').multiplyScalar(1 - .85 * THREE.MathUtils.smoothstep(dark_.value, .4, 1));
-  const facades = [['#d9d2c2', '#9c3b2e'], ['#c9b08c', '#6d4a32'], ['#e8e6de', '#2f6f6a'], ['#b7564a', '#e6d9bd']].map(([a, b]) => textured(facade(a, b)));
+  const panes = canvasTex(512, 512, (x, w, h, R) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const px of [12, 72]) if (R() < .42) { x.fillStyle = R() < .8 ? '#ffc478' : '#cfe0ff'; x.fillRect(i * 128 + px, j * 128 + 34, 44, 62); x.fillStyle = '#000'; x.fillRect(i * 128 + px + 20, j * 128 + 34, 4, 62); x.fillRect(i * 128 + px, j * 128 + 62, 44, 4); } });
+  panes.repeat.set(.25, .25);
+  const facades = [['#d9d2c2', '#9c3b2e'], ['#c9b08c', '#6d4a32'], ['#e8e6de', '#2f6f6a'], ['#b7564a', '#e6d9bd']].map(([a, b]) => textured(facade(a, b), { emissive: '#ffffff', emissiveMap: panes, emissiveIntensity: 0 }));
   const headGeo = new THREE.BoxGeometry(1, 1, 1), headM = new THREE.MeshStandardMaterial({ color: '#8e8c82', roughness: .9 });
   const soil = new THREE.MeshStandardMaterial({ color: '#66653f', roughness: 1, side: THREE.DoubleSide });
   const bankM = textured(canvasTex(256, 256, (x, w, h, R) => { x.fillStyle = '#6d7a3c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const px = R() * w, py = R() * h, v = R(); x.strokeStyle = v < .12 ? '#9a9180' : v < .5 ? '#8a9448' : v < .8 ? '#57682c' : '#a59a5c'; x.lineWidth = 1 + R() * 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (R() - .5) * 6, py + 4 + R() * 12); x.stroke(); } }));
@@ -353,6 +357,7 @@ export default function (world) {
     const house = (s, side, e, w, depth, floors, mat, roof) => {
       const h = floors * 3.2, p = at(s, at_(s, side, e + depth / 2), T.roadY(s)), turn = -p.h - side * Math.PI / 2, g = new THREE.BoxGeometry(w, h, depth), uv = g.attributes.uv, n = g.attributes.normal;
       for (let i = 0; i < uv.count; i++) { const across = Math.abs(n.getX(i)) > .5 ? depth : w; if (Math.abs(n.getY(i)) < .5) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(across / 6)), uv.getY(i) * floors); else uv.setXY(i, .02, .02); }
+      const kx = Math.round(Math.abs(p.x * .37 + p.z * .11)) % 4, ky = Math.round(Math.abs(p.z * .29 + p.x * .07)) % 4; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + kx, uv.getY(i) + ky);
       const m = new THREE.Mesh(g, mat); m.position.set(p.x, p.y + h / 2 - .1, p.z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; group.add(m);
       K.at(p.x, p.y, p.z, turn); K.box(-w / 2, w / 2, -12, 0, -depth / 2, depth / 2, '#8f8b80'); K.quad([-w / 2 - .4, h, depth / 2 + .7], [w / 2 + .4, h, depth / 2 + .7], [w / 2 + .4, h + 1.7, 0], [-w / 2 - .4, h + 1.7, 0], roof); K.quad([-w / 2 - .4, h + 1.7, 0], [w / 2 + .4, h + 1.7, 0], [w / 2 + .4, h, -depth / 2 - .7], [-w / 2 - .4, h, -depth / 2 - .7], roof);
       for (const x of [-w / 2 - .02, w / 2 + .02]) K.quad([x, h, depth / 2], [x, h, -depth / 2], [x, h + 1.7, 0], [x, h + 1.7, 0], '#b8b2a2');
@@ -378,8 +383,9 @@ export default function (world) {
     *build(q) { yield* build(q); yield* resort(q); },
     update(dt, st) {
       if (!st.scene) return;
-      const k = st.s / 1000, amount = smooth(96, 104, k) * (1 - smooth(119, 123, k)), L = CLOUD.findIndex(q => q[0] > k), c0 = CLOUD[Math.max(0, L < 0 ? CLOUD.length - 2 : L - 1)], c1 = CLOUD[L < 0 ? CLOUD.length - 1 : Math.max(1, L)], level = lerp(c0[1], c1[1], clamp((k - c0[0]) / (c1[0] - c0[0]), 0, 1));
-      air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? level : -1e6; air.uAmount.value = amount * .45;
+      const k = st.s / 1000, low = /dawn|pm/.test(weather.time) ? 1 : 0, amount = smooth(low ? 86 : 96, low ? 92 : 104, k) * (1 - smooth(low ? 130 : 119, low ? 136 : 123, k)), L = CLOUD.findIndex(q => q[0] > k), c0 = CLOUD[Math.max(0, L < 0 ? CLOUD.length - 2 : L - 1)], c1 = CLOUD[L < 0 ? CLOUD.length - 1 : Math.max(1, L)], level = lerp(c0[1], c1[1], clamp((k - c0[0]) / (c1[0] - c0[0]), 0, 1));
+      for (const m of facades) m.emissiveIntensity = lamplight(dark_.value) * 1.1;
+      air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? low ? T.roadY(st.s) - 175 : level : -1e6; air.uLow.value = low; air.uAmount.value = amount * .45;
       air.uHaze.value = .22 + .7 * smooth(60, 80, k) * (1 - smooth(140, 158, k)); air.uLake.value = st.s > LAKE.from && st.s < LAKE.to ? LAKE.y(T) : -1e6;
       air.uCrag.value = smooth(148, 163, k);
       let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = a[1] * (b[1] / a[1]) ** t; st.scene.fog.far = a[2] * (b[2] / a[2]) ** t;

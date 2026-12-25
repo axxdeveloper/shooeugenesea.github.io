@@ -37,10 +37,11 @@ vec3 ground(vec2 p, float h, vec3 n, vec4 w, float px){
   return mix(g, forest * mix(.46, .8, smoothstep(.15, .8, px)), wood * .94);
 }
 `;
-export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uNoise: { value: null }, uNt: night };
+export const air = { uSea: { value: -1e6 }, uAmount: { value: 0 }, uTime: { value: 0 }, uHaze: { value: 0 }, uLake: { value: -1e6 }, uOrg: { value: new THREE.Vector3() }, uCrag: { value: 0 }, uLow: { value: 0 }, uNoise: { value: null }, uNt: night };
 const noiseTex = () => { const N = 256, d = new Uint8Array(N * N * 4), lat = (n, seed) => { const g = Float32Array.from({ length: n * n }, (_, i) => { const v = Math.sin((i + seed) * 12.9898) * 43758.5453; return v - Math.floor(v); }); return (x, y) => { const u = x / N * n, v = y / N * n, i = u | 0, j = v | 0, a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), at = (s, t) => g[(t % n) * n + s % n]; return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q; }; }; const o = [lat(16, 1), lat(35, 301), lat(76, 907), lat(165, 2203)], single = lat(16, 4001); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4; d[k] = 255 * (.5 * o[0](x, y) + .25 * o[1](x, y) + .125 * o[2](x, y) + .0625 * o[3](x, y)); d[k + 1] = 255 * single(x, y); d[k + 3] = 255; } const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
-const AIR_HEAD = `uniform float uSea, uAmount, uTime, uHaze, uLake, uCrag, uNt; uniform vec3 uOrg; varying vec3 vAbs, vEye;
+const AIR_HEAD = `uniform float uSea, uAmount, uTime, uHaze, uLake, uCrag, uLow, uNt; uniform vec3 uOrg; varying vec3 vAbs, vEye;
 uniform sampler2D uNoise;
+vec4 vSea = vec4(0.);
 float cn(vec2 p){ return texture2D(uNoise, p / 16.).g; }
 float cf(vec2 p){ return texture2D(uNoise, p / 16.).r; }
 float cloudTop(vec2 p){ return uSea - 75. + smoothstep(.3, .72, cf(p / 620.)) * 165. + (cn(p / 170.) - .5) * 30.; }
@@ -62,14 +63,16 @@ const AIR = `#include <opaque_fragment>
     for (int i = 1; i <= 8; i++) { float u = float(i) / 8., at = t + span * u * u; if (vEye.y - fall * at < cloudTop(vEye.xz + ray.xz * at + drift)) { hit = at; break; } prev = at; }
     if (hit > 0.) { for (int i = 0; i < 2; i++) { float mid = (prev + hit) * .5; if (vEye.y - fall * mid < cloudTop(vEye.xz + ray.xz * mid + drift)) hit = mid; else prev = mid; }
       vec2 p = vEye.xz + ray.xz * hit + drift; float top = cloudTop(p), wisp = cf(p / 95.);
-      float a = smoothstep(0., 55., vEye.y - fall * hit - vAbs.y + (wisp - .5) * 40.) * .97;
-      float lit = clamp(.5 + (top - cloudTop(p + vec2(120., 70.))) * .011 + (top - uSea) * .0042 + (wisp - .5) * .55, 0., 1.);
-      vec3 col = mix(vec3(.36, .45, .62), vec3(.99, .97, .94), lit) * (1. - .92 * smoothstep(.4, 1., uNt));
+      float a = smoothstep(0., 55. + 45. * uLow, vEye.y - fall * hit - vAbs.y + (wisp - .5) * 40.) * .97;
+      float lit = clamp(.5 - .12 * uLow + ((top - cloudTop(p + vec2(120., 70.))) * .011 + (wisp - .5) * .55) * (1. + 1.1 * uLow) + (top - uSea) * .0042, 0., 1.);
+      vec3 col = mix(mix(vec3(.36, .45, .62), vec3(.27, .31, .47), uLow), mix(vec3(.99, .97, .94), vec3(.93, .72, .56), uLow), lit) * (1. - .92 * smoothstep(.4, 1., uNt));
       col = mix(col, vec3(.66, .73, .85), smoothstep(2500., 14000., dist * hit) * .7);
-      float k = min(1., uAmount * 2.4); gl_FragColor.rgb = mix(gl_FragColor.rgb, col, a * k); } } }`;
+      float k = min(1., uAmount * 2.4); gl_FragColor.rgb = mix(gl_FragColor.rgb, col, a * k * (1. - uLow)); vSea = vec4(col, a * k * uLow); } } }`;
+const SEA = `if (vSea.a > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(mix(vSea.rgb * clamp(dot(fogColor, vec3(.6)), .3, 1.), fogColor, smoothstep(5000., 30000., length(vAbs.xz - vEye.xz)) * .55), 1.)).rgb, vSea.a * .94);
+#include <dithering_fragment>`;
 const aired = s => { air.uNoise.value ??= noiseTex(); Object.assign(s.uniforms, air);
   s.vertexShader = 'uniform vec3 uOrg; varying vec3 vAbs, vEye;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vAbs = (modelMatrix * vec4(position, 1.)).xyz + uOrg; vEye = cameraPosition + uOrg;');
-  s.fragmentShader = AIR_HEAD + s.fragmentShader.replace('#include <opaque_fragment>', AIR); };
+  s.fragmentShader = AIR_HEAD + s.fragmentShader.replace('#include <opaque_fragment>', AIR).replace('#include <dithering_fragment>', SEA); };
 const land = () => {
   const m = landMaterial(), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'eastland';
   m.onBeforeCompile = s => {

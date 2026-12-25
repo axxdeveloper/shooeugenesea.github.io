@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, noise, rng } from '../track.js';
-import { Kit } from './towns.js';
+import { Kit, litPane } from './towns.js';
 import { C } from './cfg.js';
 import { getFlora } from '../central/flora.js';
 
@@ -53,7 +53,7 @@ export default function (world) {
           for (let n = 0; n < 4; n++) { const x = -w / 2 + .5 + r() * (w - 1.8), z = -depth + .4 + r() * 1.5; K.box(x, x + .5 + r() * .8, 0, .4 + r() * .9, z, z + .6, pick(r, ['#b06a2c', '#3f6d8c', '#7b6a4c', '#c9c5b8'])); }
         } else {
           const wall = pick(r, WALL); K.box(-w / 2, w / 2, 0, h, -depth, -.05, wall);
-          for (let y = .9; y < h - 1; y += 2.6) for (let x = -w / 2 + .6; x < w / 2 - 1.4; x += 2.1) K.box(x, x + 1.2, y, y + 1.1, -.06, .01, '#34434d');
+          for (let y = .9; y < h - 1; y += 2.6) for (let x = -w / 2 + .6; x < w / 2 - 1.4; x += 2.1) { K.box(x, x + 1.2, y, y + 1.1, -.06, .01, '#34434d'); Math.abs(Math.sin(k * 12.9 + x * 37.7 + y * 4.6 + side) * 43758) % 1 < .55 ? K.face(x, x + 1.2, y, y + 1.1, .02, '#31414c', undefined, .9) : litPane(K, x, x + 1.2, y, y + 1.1, .02); }
           K.box(-.5, .5, 0, 2.1, -.06, .02, '#5a3f30');
         }
         const hi = h + .9, z0 = -depth - .35, z1 = .7;

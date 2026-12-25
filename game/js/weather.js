@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { daylight, ROW_OF } from './daylight.js';
+import { wetRoad, puddleMesh, plume, lightning, wet, mist, impacts, thunderClap } from './rainfx.js';
 
 const BEAM = `void headBeam(const in SpotLight lamp, const in vec3 at, inout IncidentLight light) {
   vec3 up = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), ahead = -lamp.direction, f = normalize(ahead - up * dot(ahead, up)), rel = at - lamp.position;
@@ -24,7 +25,7 @@ const TURN = ['day', 'pm', 'dusk', 'night', 'dawn'];
 export const TIME_NAMES = { auto: '自動', dawn: '清晨', day: '白天', pm: '午後', dusk: '黃昏', night: '夜間' };
 export const WX_NAMES = { clear: '晴', drizzle: '小雨', storm: '暴雨', fog: '起霧', auto: '自動' };
 const OLD = { day: ['day', 'clear'], night: ['night', 'clear'], rain: ['night', 'drizzle'], fog: ['day', 'fog'], random: ['day', 'auto'] };
-let hilly = false, keys = [[0, 0, 0]], seed = 1, clock = 0, tunnel = () => false;
+let hilly = false, keys = [[0, 0, 0]], brew = null, seed = 1, clock = 0, tunnel = () => false;
 const along = t => { let i = 0; while (i < keys.length - 1 && t >= keys[i + 1][0]) i++; const a = keys[i], b = keys[i + 1] ?? a, k = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1), e = k * k * (3 - 2 * k); return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e]; };
 const place = s => weather.pick === 'auto' ? clamp((wave(s / 2600 + seed) - .22) * 3.5, 0, 1) : 1;
 const gripOf = r => r <= .5 ? 1 - .3 * r : .85 - .4 * (r - .5);
@@ -35,8 +36,9 @@ export const weather = {
   gripAt(s) { return gripOf(weather.rainAt(s)); },
   wet(live) { return live && weather.ranTime > 5 ? weather.wetTime / weather.ranTime > .2 : weather.pick === 'drizzle' || weather.pick === 'storm'; },
 };
+const gloom = () => brew ? THREE.MathUtils.smoothstep(clock, 8, brew[0]) * (1 - THREE.MathUtils.smoothstep(clock, brew[1], brew[1] + 45)) : 0;
 const plan = () => {
-  clock = 0; weather.wetTime = weather.ranTime = 0; seed = 1 + Math.random() * 900;
+  brew = null; clock = 0; weather.wetTime = weather.ranTime = 0; seed = 1 + Math.random() * 900;
   const pm = weather.time === 'pm', p = weather.pick, between = (a, b) => a + Math.random() * (b - a), flat = (r, c) => keys = [[0, r, c]];
   if (p === 'drizzle') flat(.5, .75); else if (p === 'storm') flat(1, 1); else if (p === 'fog') flat(0, 0);
   else if (p === 'clear') keys = pm && hilly ? [[0, 0, .15], [240, 0, .5]] : [[0, 0, 0]];
@@ -44,6 +46,7 @@ const plan = () => {
     let t = between(30, 60); keys = [[0, 0, .15], [t, 0, .65], [t += between(25, 40), .5, .8]];
     if (Math.random() < .75) keys.push([t += between(30, 60), .5, .9], [t += between(25, 45), 1, 1], [t += between(70, 150), 1, 1]);
     else keys.push([t += between(60, 120), .5, .8]);
+    if (keys.length > 5) brew = [keys[1][0], keys[keys.length - 3][0]];
     keys.push([t += between(30, 60), .5, .7], [t += between(30, 60), 0, .45], [t += between(60, 90), 0, .15]);
   } else if (Math.random() < (hilly ? .6 : .25)) { let t = between(30, 110); keys = [[0, 0, 0], [t, 0, .5], [t += between(30, 50), .5, .75], [t += between(60, 150), .5, .7], [t += between(30, 60), 0, .2]]; }
   else flat(0, 0);
@@ -75,16 +78,15 @@ void main(){ vec3 box = vec3(36., 18., 36.), p = mod(position * box + move - cam
 
 export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, racer, M, lite, sound, X, LANE, toast }) {
   tunnel = s => !!(T.inTunnel?.(s) || T.inShed?.(s));
-  const SP = 900, sp = new Float32Array(SP * 3), sc = new Float32Array(SP * 3), ss = new Float32Array(SP), sk = new Float32Array(SP), N = 1200, pos = new Float32Array(N * 3), tint = new Float32Array(N * 3), size = new Float32Array(N), streak = new Float32Array(N);
-  let glow = null, spot = null, rain = null, pools = null, poles = null, lens = null, drops = [], noise = null, hiss = null, low_ = null, wired = null, n = 0, ox = 0, oy = 0, oz = 0, was = false, drawn = 0, lensOn = true, spray = null, puddles = null, sn = 0, rain_ = 0, hydro = 0, again = 0, dryFor = 99, thunder = 12, rumble = null, shown = 0, sheets = null, ridges = [], sheetTex = null;
+  const N = 1200, pos = new Float32Array(N * 3), tint = new Float32Array(N * 3), size = new Float32Array(N), streak = new Float32Array(N);
+  let glow = null, spot = null, rain = null, pools = null, poles = null, lens = null, drops = [], noise = null, hiss = null, low_ = null, wired = null, n = 0, ox = 0, oy = 0, oz = 0, was = false, drawn = 0, lensOn = true, puddles = null, rain_ = 0, hydro = 0, again = 0, dryFor = 99, thunder = 12, rumble = null, shown = 0, sheets = null, ridges = [], sheetTex = null;
   const kept = {}, wrote = {};
   const haze = () => { for (const k of ['near', 'far']) if (scene.fog[k] !== wrote[k]) kept[k] = scene.fog[k]; else scene.fog[k] = kept[k]; };
   const clip = (near, far) => { scene.fog.near = wrote.near = Math.min(scene.fog.near, near); scene.fog.far = wrote.far = Math.min(scene.fog.far, far); };
   const far0 = cam.far, base = [M.road, M.road2].map(m => ({ m, color: m.color.clone(), rough: m.roughness })), P = {}, Q = {}, fwd = new THREE.Vector3(), v = new THREE.Vector3(), move = new THREE.Vector3(), fog = new THREE.Color();
   const cap = { value: 1e3 };
-  for (const m of [M.road, M.road2]) { m.onBeforeCompile = s => { s.uniforms.uCap = cap; s.fragmentShader = 'uniform float uCap;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float lum_ = dot(outgoingLight, vec3(.2126, .7152, .0722));\n if (lum_ > uCap) outgoingLight *= (uCap * (2.3 - 1.3 * exp((uCap - lum_) / (1.3 * uCap)))) / lum_;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'roadcap'; m.needsUpdate = true; }
-  const geo = new THREE.BufferGeometry(), sgeo = new THREE.BufferGeometry();
-  for (const [name, a, k] of [['position', sp, 3], ['tint', sc, 3], ['size', ss, 1], ['streak', sk, 1]]) sgeo.setAttribute(name, new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage));
+  for (const m of [M.road, M.road2]) { m.onBeforeCompile = s => { s.uniforms.uCap = cap; wetRoad(s); s.fragmentShader = 'uniform float uCap;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'float lum_ = dot(outgoingLight, vec3(.2126, .7152, .0722));\n if (lum_ > uCap) outgoingLight *= (uCap * (2.3 - 1.3 * exp((uCap - lum_) / (1.3 * uCap)))) / lum_;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'roadwet'; m.needsUpdate = true; }
+  const geo = new THREE.BufferGeometry();
   const GREY = new THREE.Color(), SKY = new THREE.Color(), HOR = new THREE.Color();
   for (const [name, a, k] of [['position', pos, 3], ['tint', tint, 3], ['size', size, 1], ['streak', streak, 1]]) geo.setAttribute(name, new THREE.BufferAttribute(a, k).setUsage(THREE.DynamicDrawUsage));
   const build = () => {
@@ -97,11 +99,7 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     poles = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, 9, .2).translate(0, 4.5, 0), new THREE.MeshLambertMaterial({ color: '#8b9095' }), 16); poles.frustumCulled = false; poles.count = 0;
   };
   const extras = () => {
-    spray = new THREE.Points(sgeo, new THREE.ShaderMaterial({ uniforms: { scale: { value: 600 }, most: { value: 90 }, reach: { value: 260 } }, vertexShader: GLOW_V, fragmentShader: 'varying vec3 vT; varying float vS; void main(){ float r = length(gl_PointCoord - .5) * 2.; if (r > 1.) discard; gl_FragColor = vec4(.78, .8, .83, vT.r * (1. - r) * (1. - r)); }', transparent: true, depthWrite: false }));
-    spray.frustumCulled = false; spray.renderOrder = 4;
-    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(.7, '#ddd'); g.addColorStop(1, '#000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-    puddles = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#a9bccb', roughness: .03, metalness: .9, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 }), 16);
-    puddles.frustumCulled = false; puddles.renderOrder = 2; puddles.count = 0;
+    puddles = puddleMesh(48);
   };
   const curtains = () => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -111,14 +109,8 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     const geo_ = new THREE.PlaneGeometry(90, 34);
     sheets = (lite() ? [75, 125] : [70, 105, 145]).map(at => { const m = new THREE.Mesh(geo_, new THREE.MeshBasicMaterial({ map: sheetTex, transparent: true, depthWrite: false, opacity: 0 })); m.frustumCulled = false; m.renderOrder = 3; m.userData.at = at; return m; });
   };
-  const splash = storm => {
-    const m = Math.round((lite() ? 70 : 220) * storm), t = performance.now() / 150;
-    for (let i = 0; i < m; i++) {
-      const phase = t + hash(i) * 7, turn = Math.floor(phase), life = phase - turn, r = hash(i * 13.1 + turn), q = hash(i * 7.7 + turn * 3.3), s = G.s + 3 + r * r * 55;
-      road(s, T.width(clamp(s, 0, T.length - 1)) * q, .08 + life * .14, P); puff(P.x, P.y, P.z, .42 * storm * (1 - life), .09 + life * .34);
-    }
-  };
-  const puff = (x, y, z, a, s) => { if (sn >= SP) return; sp[sn * 3] = x; sp[sn * 3 + 1] = y; sp[sn * 3 + 2] = z; sc[sn * 3] = a; ss[sn] = s; sn++; };
+  const fog_ = mist(), drops_ = impacts({ T, G, lite, road: (...a) => road(...a) });
+  const flash = lightning(scene, cam, () => boom());
   const pool = i => {
     const s = i * 80 + 10 + hash(i + 3) * 55; if (s < 40 || s > T.length - 40 || tunnel(s)) return null;
     const dip = height(s - 70) - height(s) > .7 && height(s + 70) - height(s) > .7;
@@ -128,19 +120,19 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
   };
   const water = storm => {
     let k = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), size = new THREE.Vector3(), at = new THREE.Vector3();
-    if (storm && !G.br) for (let i = Math.floor(G.s / 80) - 1; i < Math.floor(G.s / 80) + 4 && k < 16; i++) {
+    const lay = p => { m.compose(at.set(p.x, p.y, p.z), q.setFromEuler(e.set(p.tilt, -p.h, 0, 'YXZ')), size.set(p.wide, 1, p.len)); puddles.setMatrixAt(k++, m); };
+    if (storm && !G.br) for (let i = Math.floor(G.s / 80) - 1; i < Math.floor(G.s / 80) + 4 && k < 48; i++) {
       const p = pool(i); if (!p || weather.rainAt(p.s) < .75) continue;
       road(p.s, p.d, .035, P); road(p.s + 4, p.d, .035, Q);
-      m.compose(at.set(P.x, P.y, P.z), q.setFromEuler(e.set(Math.atan2(Q.y - P.y, 4), -P.h, 0, 'YXZ')), size.set(p.wide, 1, p.len)); puddles.setMatrixAt(k++, m);
+      const pond = { x: P.x, y: P.y, z: P.z, h: P.h, tilt: Math.atan2(Q.y - P.y, 4), len: p.len, wide: p.wide };
+      lay(pond);
       if (G.mode === 'race' && again <= 0 && G.v > 50 && Math.abs(G.s - p.s) < p.len / 2 && Math.abs(G.d - p.d) < p.wide / 2 + .5) { hydro = .7; again = 7; toast?.('水漂', '收油穩住方向', .9); }
     }
     puddles.count = k; puddles.instanceMatrix.needsUpdate = true;
   };
   const boom = () => {
     const s = sound(); if (!s || !noise) return;
-    const t = s.ac.currentTime, src = s.ac.createBufferSource(), low = s.ac.createBiquadFilter(), g = s.ac.createGain(); src.buffer = noise.buffer; src.loop = true; src.playbackRate.value = .35; low.type = 'lowpass'; low.frequency.value = 130;
-    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16, t + 1.1); g.gain.exponentialRampToValueAtTime(.05, t + 2); g.gain.exponentialRampToValueAtTime(.11, t + 2.6); g.gain.exponentialRampToValueAtTime(.0001, t + 5.5);
-    src.connect(low).connect(g).connect(s.bus); src.start(t); src.stop(t + 5.6); rumble = g;
+    rumble = thunderClap(s.ac, noise.buffer, s.bus, s.ac.currentTime);
   };
   const shower = () => {
     const count = lite() ? 800 : 4200, a = new Float32Array(count * 6), end = new Float32Array(count * 2);
@@ -155,9 +147,12 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     if (lit) for (const k of two ? [-1, 1] : [0]) {
       const x = p.x + rx * k * W * .34, z = p.z + rz * k * W * .34, back = .55;
       if (face > .1) { const a = face * face * .45; dot(x + fx * (L / 2 + .1), p.y + .72, z + fz * (L / 2 + .1), a, a * .94, a * .8, .95); if (wet) dot(x + fx * (L / 2 + 2.2), p.y + .08, z + fz * (L / 2 + 2.2), a * 1.1, a, a * .8, 6, 1); }
-      else if (face < -.1) { dot(x - fx * (L / 2 + .12), p.y + .8, z - fz * (L / 2 + .12), back, .03, .02, .6); if (wet) dot(x - fx * (L / 2 + 1.6), p.y + .08, z - fz * (L / 2 + 1.6), .9, .08, .04, 5.5, 1); }
+      else if (face < -.1) { dot(x - fx * (L / 2 + .12), p.y + .8, z - fz * (L / 2 + .12), back, .03, .02, wetting > .2 ? .85 : .6); if (wet) dot(x - fx * (L / 2 + 1.6), p.y + .08, z - fz * (L / 2 + 1.6), .9, .08, .04, 5.5, 1); }
     }
-    if (wetting > .05 && speed > 14) for (let i = 0, m = Math.round((lite() ? 4 : 11) * (.3 + wetting * .7) * (L > 7 ? 1.6 : 1)); i < m; i++) { const t = (performance.now() * .0017 + i / m + L) % 1, a = .34 * wetting * wetting * (1 - t) * clamp(speed / 45, 0, 1), back = L / 2 + .6 + t * (L > 7 ? 18 : 13), side = (hash(i + Math.floor(performance.now() / 90)) - .5) * W * 1.3; puff(p.x - fx * back + rx * side, p.y + .4 + t * (L > 7 ? 2.8 : 2), p.z - fz * back + rz * side, a * .85, (1.6 + t * 3.6) * (L > 7 ? 1.3 : 1)); }
+    if (wetting > .05) {
+      const away = Math.hypot(p.x - cam.position.x, p.z - cam.position.z);
+      if (away < 230) plume(fog_.add, p, fx, fz, L, W, wetting, speed, (lite() ? 11 : 22) * (away > 90 ? .6 : 1), away < 9 ? .35 : 1, lit, performance.now() / 1000);
+    }
   };
   const road = (s, d, lift, o) => { T.pos(clamp(s, 0, T.length - 1), d, o); o.x -= ox; o.y += lift - oy; o.z -= oz; return o; };
   const inTown = s => !!X && !!T.kindOf && (T.kindOf(s, 1) === 'town' || T.kindOf(s, -1) === 'town');
@@ -174,14 +169,14 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     }
     pools.count = k; poles.count = q; pools.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
   };
-  const studs = () => {
+  const studs = rainy => {
     if (G.br) return;
     for (let s = Math.ceil(G.s / 9) * 9; s < Math.min(T.length - 1, G.s + 170); s += 9) {
       if (T.inTunnel?.(s)) continue;
       const w = T.width(s), a = clamp(1.25 - (s - G.s) / 170, 0, 1) * .85;
       for (const d of [.2, w - .2]) { road(s, d, .06, P); dot(P.x, P.y, P.z, a, a * .55, a * .08, .22); }
       if (s % 18 < 9) for (const d of [-.5, w + .5]) { road(s, d, .75, P); dot(P.x, P.y, P.z, a, a * .7, a * .25, .2); }
-      for (let d = X ? w / 2 : LANE; d < w - 1; d += X ? w : LANE) { road(s, d, .06, P); dot(P.x, P.y, P.z, a, a, a * .9, .2); }
+      for (let d = X ? w / 2 : LANE; d < w - 1; d += X ? w : LANE) { road(s, d, .06, P); dot(P.x, P.y, P.z, a, a, a * .9, .2 - .1 * rainy); }
     }
   };
   const height = s => T.roadY ? T.roadY(clamp(s, 0, T.length)) : T.at(T.gy, clamp(s, 0, T.length));
@@ -208,31 +203,26 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     return c;
   };
   let sprite = null;
-  const glass = (dt, level, speed) => {
+  const glass = (dt, level) => {
     const on = level > .08;
     if (!on || !lensOn) { if (lens) lens.hidden = true; return; }
     if (!lens) { lens = document.createElement('canvas'); lens.id = 'lensrain'; lens.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none'; renderer.domElement.after(lens); sprite = bead(); }
     lens.hidden = false;
     if ((drawn += dt) < .04) return;
     const step = Math.min(drawn, .1); drawn = 0; const w = Math.round(innerWidth * .75), h = Math.round(innerHeight * .75); if (lens.width !== w || lens.height !== h) lens.width = w, lens.height = h;
-    const x = lens.getContext('2d'), rush = clamp(speed / 70, 0, 1), most = Math.round((lite() ? 16 : 34) * level * level) + 2; x.clearRect(0, 0, w, h);
-    if (drops.length < most && Math.random() < .12 + level * level * .55) drops.push({ x: Math.random(), y: Math.random() * .8, r: 2.4 + Math.random() ** 2 * 3.8, age: 0, life: 1.2 + Math.random() * 2 });
-    drops = drops.filter(q => { q.age += step; const k = rush * rush * step * (.2 + q.r * .06); q.vx = (q.x - .5) * k; q.vy = (q.y - .62) * k + (1 - rush) * step * .02 * q.r; q.x += q.vx; q.y += q.vy; return q.age < q.life && q.x > 0 && q.x < 1 && q.y > 0 && q.y < 1; });
-    for (const q of drops) {
-      const a = Math.min(1, (q.life - q.age) * 2), px = q.x * w, py = q.y * h, turn = Math.atan2(q.vy * h, q.vx * w) - Math.PI / 2, long = 1 + rush * .45;
-      x.save(); x.translate(px, py); x.rotate(turn);
-      if (rush > .25) { x.strokeStyle = `rgba(215,232,250,${a * .22 * rush})`; x.lineWidth = q.r * .7; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -q.r * 3 * rush); x.stroke(); }
-      x.globalAlpha = a * .85; x.drawImage(sprite, -q.r, -q.r * long, q.r * 2, q.r * 2 * long); x.restore();
-    }
+    const x = lens.getContext('2d'), most = Math.round((lite() ? 5 : 9) * level * level) + 1; x.clearRect(0, 0, w, h);
+    if (drops.length < most && Math.random() < .06 + level * level * .2) drops.push({ x: Math.random(), y: Math.random() * .8, r: 1.8 + Math.random() ** 2 * 2.2, age: 0, life: 1.5 + Math.random() * 2.5 });
+    drops = drops.filter(q => (q.age += step) < q.life);
+    for (const q of drops) { x.globalAlpha = Math.min(1, (q.life - q.age) * 2) * .8; x.drawImage(sprite, q.x * w - q.r, q.y * h - q.r, q.r * 2, q.r * 2.2); }
   };
   const leave = () => {
-    if (glow) scene.remove(glow, spot, spot.target, pools, poles, spray, puddles);
+    if (glow) scene.remove(glow, spot, spot.target, pools, poles, fog_.mesh, drops_.points, puddles);
     if (sheets) scene.remove(...sheets);
     for (const m of ridges) m.visible = true;
     ridges = [];
     if (rain) scene.remove(rain);
     for (const b of base) b.m.color.copy(b.color), b.m.roughness = b.rough;
-    scene.environmentIntensity = .45; scene.background = null; cap.value = 1e3; cam.far = far0; cam.updateProjectionMatrix();
+    wet.uWet.value = 0; scene.environmentIntensity = .45; scene.background = null; cap.value = 1e3; cam.far = far0; cam.updateProjectionMatrix();
   };
   return {
     lens(on) { lensOn = on; },
@@ -251,23 +241,24 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
       if (here > .1) dryFor = 0; else dryFor += dt;
       if (live && G.mode === 'race' && !G.br && dryFor > 25 && !inside) { const was_ = clock; clock += 10; const soon = weather.rainAt(Math.min(T.length - 1, G.s + Math.max(G.v, 20) * 10)); clock = was_; if (soon > .2) dryFor = 0, toast?.('前方下雨', '路面濕滑', 2.4); }
       patter(live && !inside ? here : 0);
-      glass(dt, live && !document.hidden && !inside ? here : 0, speed);
-      if (live && here > .8 && (thunder -= dt) < 0) thunder = 25 + Math.random() * 40, boom();
+      glass(dt, live && !document.hidden && !inside ? here : 0);
+      flash(dt, live && !inside && gloom() > .7);
+      if (live && !brew && here > .8 && (thunder -= dt) < 0) thunder = 25 + Math.random() * 40, boom();
       const active = beam || dawn || fogged || here > .01 || sky_ > .01 || inside && along(clock)[0] > 0;
       if (active !== was) haze(), leave(), was = active;
       if (!active) return;
       if (!glow) build(), extras();
       haze();
-      ox = O.x; oy = O.y; oz = O.z; n = 0; sn = 0;
+      ox = O.x; oy = O.y; oz = O.z; n = 0; fog_.reset();
       const wetness = along(clock)[0] * place(G.s), storm = clamp((wetness - .5) * 2, 0, 1), damp = clamp(wetness * 2, 0, 1), rich = damp > 0 && !lite(), lit = beam || dawn || fogged || storm > .2 || sky_ > .85;
-      if (!glow.parent) scene.add(glow, spray, puddles);
+      if (!glow.parent) scene.add(glow, fog_.mesh, drops_.points, puddles);
       if (beam) {
         if (!spot.parent) scene.add(spot, spot.target, pools, poles);
         racer.root.getWorldDirection(fwd).negate(); fwd.y = 0; fwd.normalize();
         spot.position.copy(racer.root.position).addScaledVector(fwd, -4); spot.position.y += 6.5;
         spot.target.position.copy(racer.root.position).addScaledVector(fwd, 48); spot.intensity = night ? 4.3 : 2.2;
         if (!G.br) spot.target.position.y = road(G.s + 48, G.d, 0, Q).y;
-        street(rich); studs();
+        street(rich); studs(damp);
       } else if (spot.parent) scene.remove(spot, spot.target, pools, poles);
       if (night) {
         sky.sun.intensity *= .65 - .3 * sky_; sky.hemi.intensity = 1.05 - .2 * sky_; scene.environmentIntensity = .27 + .07 * damp;
@@ -280,6 +271,11 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
         sky.u.top.value.lerp(SKY, sky_); sky.u.hor.value.lerp(HOR, sky_); sky.u.sun.value.lerp(HOR, sky_);
         sky.sun.intensity *= 1 - (.8 + .12 * storm) * sky_; sky.hemi.intensity *= 1 - .12 * sky_ - .2 * storm; scene.environmentIntensity = .45 - .15 * sky_;
         scene.fog.color.lerp(HOR, sky_);
+        const dark = gloom();
+        if (dark > 0) {
+          sky.u.top.value.lerp(GREY.set('#1b2230'), dark * .75); sky.u.hor.value.lerp(GREY.set('#56616f'), dark * .65); sky.u.sun.value.lerp(sky.u.hor.value, dark);
+          scene.fog.color.lerp(sky.u.hor.value, dark * .8); sky.sun.intensity *= 1 - .65 * dark; sky.hemi.intensity *= 1 - .2 * dark; scene.environmentIntensity *= 1 - .3 * dark;
+        }
       }
       if (damp > 0 && !fogged) {
         const far = storm > 0 ? 2200 * (1 - storm) + ((lite() ? 155 : 180) + (lite() ? 35 : 60) * wave(G.s / 700 + clock / 40)) * storm : 2200 - 700 * damp;
@@ -297,9 +293,15 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
         sheetTex.offset.y = (performance.now() * .0021) % 1; sheetTex.offset.x = (G.s * .004) % 1;
         sheets.forEach((m, i) => { if (!m.parent) scene.add(m); const at = m.userData.at; m.position.copy(cam.position).addScaledVector(v, at); m.position.x += (wave(clock / 3 + i * 9) - .5) * 24; m.position.y += 9; m.rotation.set(0, Math.atan2(-v.x, -v.z), 0); m.material.opacity = (night ? .14 : .34) * storm * (.6 + .4 * wave(clock / 2.3 + i * 4)); m.material.color.setScalar(night ? .5 : 1); });
       } else if (sheets) scene.remove(...sheets);
-      if (storm > .05 && !inside) splash(storm);
       for (const b of base) b.m.color.copy(b.color).multiplyScalar(night ? 1 - .54 * damp : 1 - .2 * damp - .2 * storm), b.m.roughness = rich ? b.rough + ((night ? .42 : .6) - b.rough) * damp - (night ? 0 : .3 * storm) : b.rough;
       cap.value = night ? .14 - .065 * damp : 1e3;
+      wet.uWet.value = night ? 0 : damp; wet.uRefl.value.copy(sky.u.hor.value).multiplyScalar(night ? 1 : .92); wet.uTop.value.copy(sky.u.top.value); wet.uTime.value = performance.now() / 1000 % 600;
+      drops_.points.visible = damp > .05 && !inside;
+      if (drops_.points.visible) {
+        drops_.frame(performance.now() / 1000, .3 * damp + .7 * storm); drops_.u.colour.value.copy(sky.u.hor.value).lerp(GREY.set('#ffffff'), night ? .12 : .35).multiplyScalar(night ? .7 : 1);
+        drops_.u.cap.value = 6 * renderer.getPixelRatio(); drops_.u.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+      }
+      fog_.colour.copy(sky.u.hor.value).lerp(GREY.set('#e4ebf2'), night ? .08 : .58).multiplyScalar(night ? .55 : 1);
       let reach = 520;
       if (fogged) {
         const far = bank();
@@ -314,8 +316,7 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
       if (lit || damp > 0) for (const c of cars) if (c.on !== false && c.g.visible && Math.abs(c.s - G.s) < 450) { const h = c.g.rotation.y; lamps(c.g.position, -Math.sin(h), -Math.cos(h), c.L || 4.6, c.W || 1.8, c.type !== 'scooter', rich && night, weather.rainAt(c.s), c.v, lit); }
       if (lit || damp > 0) for (const r of rivals) if (r.on && r.car.root.visible) { r.car.root.getWorldDirection(v); lamps(r.car.root.position, -v.x, -v.z, 5.4, 1.5, true, rich && night, weather.rainAt(r.s ?? G.s), r.v, lit); }
       if (damp > 0 && live) { racer.root.getWorldDirection(v); lamps(racer.root.position, -v.x, -v.z, 5.4, 1.7, false, false, here, G.v, false); }
-      for (const a of Object.values(sgeo.attributes)) a.needsUpdate = true;
-      sgeo.setDrawRange(0, sn); spray.material.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+      fog_.flush();
       for (const a of Object.values(geo.attributes)) a.needsUpdate = true;
       geo.setDrawRange(0, n);
       const u = glow.material.uniforms; u.reach.value = reach; u.scale.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360)); u.most.value = lite() ? 40 : 64;

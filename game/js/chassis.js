@@ -4,6 +4,7 @@ const torque = n => n < .62 ? .62 + .38 * smooth(.1, .62, n) : 1 - .24 * smooth(
 export const gripCurve = x => { const m = Math.abs(x); return Math.sign(x) * (m < 1 ? Math.sin(m * Math.PI / 2) : 1 - .17 * smooth(1, 3.2, m)); };
 export const bump = s => .5 * Math.sin(s * 1.9) + .3 * Math.sin(s * .73 + 1.7) + .2 * Math.sin(s * 4.3 + .6);
 export const engineForce = (car, v, g, thr) => { const top = car.gears[g], n = clamp(Math.abs(v) / top, .12, 1.04); return thr * car.power * 1000 * torque(n) / (torque(.93) * .93 * top) - (1 - thr) * .17 * car.power * 1000 * n / top * (v > 2 ? 1 : 0); };
+export const TOUCH = { REACH: 4.5, MORE: 9, BACK: 3, T0: .08, T1: .22 };
 export const coupeDrag = car => (car.power * 1000 * .9 / car.mass / (car.top / 3.6) - .15) / (car.top / 3.6) ** 2;
 
 export const chassis = (G, dt, o) => {
@@ -43,7 +44,13 @@ export const chassis = (G, dt, o) => {
     else { const rate = (input ? R.s * input < 0 ? 12 : sim ? lerp(14, 10, fast) : lerp(20, 18, fast) : sim ? 14 : 20) * (o.device === 'touch' ? .75 : 1); R.s += clamp(input - R.s, -rate * h, rate * h); }
     const av_f = Math.atan2(vy + a * R.rr, Math.max(Math.abs(vx), 3));
     const lock = Math.min(.55, L * amax / Math.max(V, 6) ** 2 + (sim ? .04 : lerp(.016, .004, smooth(18, 40, V)))), slid = smooth(.06, .14, Math.abs(Math.atan2(vy, Math.max(Math.abs(vx), 3)))), range = R.s * av_f > 0 ? Math.max(lock, lerp(lock, Math.min(.55, Math.abs(av_f) + lock * .5), slid)) : lock;
-    let delta = Math.sign(R.s) * Math.abs(R.s) ** (o.device === 'analog' ? 1.6 : 1.15) * range;
+    let reach = 1; const keys = !sim && o.device !== 'analog' && !o.hand;
+    R.hk = o.input && o.input * (R.hs ?? 0) > 0 ? (R.hk ?? 0) + h : 0; R.hs = o.input;
+    if (keys && V > 8 && slid < .5) {
+      const sg = Math.sign(R.s), need = Math.max(0, sg * (o.ahead ?? o.k)) * V * V, back = Math.max(0, -sg * ud) * TOUCH.BACK, q = clamp((need * 1.08 + TOUCH.REACH + TOUCH.MORE * smooth(TOUCH.T0, TOUCH.T1, R.hk) * (1 - smooth(1 / 1500, 1 / 500, Math.max(Math.abs(o.k), Math.abs(o.ahead ?? 0)))) + back) / amax, .1, 1);
+      reach = lerp(1, clamp((L * q * amax / Math.max(V, 6) ** 2 + (range - L * amax / Math.max(V, 6) ** 2) * q * q) / range, .08, 1), smooth(8, 14, V) * (1 - slid));
+    }
+    let delta = Math.sign(R.s) * Math.abs(R.s) ** (o.device === 'analog' ? 1.6 : 1.15) * range * reach;
     if (!sim && V > 8) delta = delta > 0 ? Math.min(delta, Math.max(0, av_f + PEAK * 1.02)) : Math.max(delta, Math.min(0, av_f - PEAK * 1.02));
     R.delta += (delta - R.delta) * Math.min(1, h / (sim ? .03 : .012));
     const tx = .8 * R.qx + .2 * R.vx_, ty = .8 * R.qy + .2 * R.vy_, dz = m * tx * high / L, dy = m * ty * high / T, down = m * aero / 2;

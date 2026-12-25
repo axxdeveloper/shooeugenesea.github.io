@@ -12,6 +12,7 @@ import * as furniture from './furniture.js';
 import { grade, opened, centre, earth } from './real.js';
 import { vergeLook, skidLook } from '../look.js';
 import { getFlora } from '../central/flora.js';
+import { uNight } from './towns.js';
 import { bushes } from '../flora-tex.js';
 
 export const CH = 200, BUDGET = 6, SHOULDER = .8;
@@ -194,6 +195,7 @@ export class EWorld {
     return this.chunks.get(job.i)?.info !== job.info || job.gen.next().done;
   }
   update(s, o, sync) {
+    uNight.value = night.value;
     const T = this.T, L = this.land, t0 = performance.now(), dt = clamp((t0 - this.last) / 1000, 0, .05); this.last = t0;
     const a = Math.max(0, Math.floor((s - 250) / CH)), b = Math.min(this.cells.length - 1, Math.floor((s + 1300) / CH));
     for (const [i, c] of this.chunks) if (i < a || i > b) { this.drop(c); this.chunks.delete(i); }

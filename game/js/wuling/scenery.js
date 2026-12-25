@@ -1,3 +1,4 @@
+import { weather } from '../weather.js';
 import { night as dark_ } from '../relief.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -372,7 +373,8 @@ export default function (world) {
     build,
     update(dt, st) {
       if (!st.scene) return;
-      const k = st.s / 1000, amount = smooth(38, 41, k) * (1 - smooth(58.5, 60.5, k)), sea = clamp(T.roadY(st.s) - 240, 2250, 2850);
+      const k = st.s / 1000, low = /dawn|pm/.test(weather.time) ? 1 : 0, amount = smooth(low ? 24 : 38, low ? 28 : 41, k) * (1 - smooth(low ? 60 : 58.5, low ? 61.8 : 60.5, k)), sea = low ? clamp(T.roadY(st.s) - 165, 1500, 2950) : clamp(T.roadY(st.s) - 240, 2250, 2850);
+      air.uLow.value = low;
       air.uOrg.value.set(st.o.x, st.o.y, st.o.z); air.uTime.value = st.clock % 3600; air.uSea.value = amount > 0 ? sea : -1e6; air.uAmount.value = amount * .5;
       air.uHaze.value = .24 + .3 * smooth(46, 52, k); air.uLake.value = -1e6; air.uCrag.value = .7 * smooth(43, 50, k) * (1 - smooth(59, 61, k));
       let i = 0; while (i < FOG.length - 2 && k > FOG[i + 1][0]) i++; const a = FOG[i], b = FOG[i + 1], t = clamp((k - a[0]) / (b[0] - a[0]), 0, 1); st.scene.fog.near = a[1] * (b[1] / a[1]) ** t; st.scene.fog.far = a[2] * (b[2] / a[2]) ** t;
