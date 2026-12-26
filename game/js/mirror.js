@@ -61,9 +61,9 @@ gl_FragColor = vec4(texture2D(map, vec2(1. - v.x, v.y)).rgb * gain, fade * (1. -
       if (next !== want) want = next, box.classList.toggle('on', want), document.body.classList.toggle('rear', want), age = 99;
       const before = fade; fade = driving ? Math.max(0, Math.min(1, fade + (want ? dt : -dt) / .25)) : 0;
       if (fade !== before) box.style.opacity = fade;
-      const wing = G.mode !== 'menu' && !G.cliff && (G.cam === 0 || G.cam === 2) && onScreen();
+      const wing = G.cliff ? !!glass : G.mode !== 'menu' && (G.cam === 0 || G.cam === 2) && onScreen();
       if (wing !== glass) glass = wing, racer.mirrors(wing);
-      if (!wing && !fade) { fresh = false; return; }
+      if (G.cliff || !wing && !fade) { fresh = false; return; }
       if (++count >= (phone() ? 4 : 3) || !fresh) count = 0, shoot();
       if (fade) { if (++age > 8) measure(); if (shown) show(); }
     },
