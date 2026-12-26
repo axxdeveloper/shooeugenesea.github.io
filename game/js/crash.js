@@ -104,6 +104,7 @@ export function makeCrash({ scene, T, course, G, O, cars, rivals, emit, fx, toas
         const w = o.wreck, g = w && root(o);
         if (!w || !o.car && !g.parent) { mend(w); wrecks.delete(o); continue; }
         w.t += dt; const k = out3(Math.min(1, w.t / w.len));
+        if (G.mode === 'race' && !o.car && o.v < 1 && w.t > 6) { G.unwreck(o); o.s = -1e6; continue; }
         w.yaw = w.yaw0 + (w.yawTo - w.yaw0) * k; w.roll = w.roll0 + (w.rollTo - w.roll0) * k;
         w.lift = w.rollTo ? Math.sin(Math.PI * Math.min(1, w.t / w.len)) * .6 + Math.abs(Math.sin(w.roll)) * (o.W || BW) / 2 + Math.max(0, -Math.cos(w.roll)) * w.H : 0;
         if (w.sway) w.roll = w.sway * .09 * Math.sin(w.t * 9) * Math.exp(-w.t * 2.2);
