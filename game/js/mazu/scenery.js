@@ -352,6 +352,7 @@ export default function (world) {
     const CL = 28, E0 = 3.4, WIDE = 15, ROWN = lite ? 3 : 5;
     for (let s = Math.ceil(s0 / CL) * CL; s < s1; s += CL) for (const side of [-1, 1]) {
       if (!open(s) || !open(s + CL) || temple_at(s, side) || temple_at(s + CL, side)) continue;
+      yield;
       const curve = bend(s + CL / 2), Y = T.roadY(s);
       const point = (s_, e, lift) => { const [x, z] = at(s_, D(s_, side, E(s_, side) + e)); return [x, q.groundAt(x, z) + lift, z]; };
       if (!settled(s) && Math.abs(curve) < 1 / 90) {

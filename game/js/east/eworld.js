@@ -46,7 +46,7 @@ const merge = g => {
 };
 export class EWorld {
   constructor(scene, T) {
-    this.scene = scene; this.T = T; this.layers = []; this.shapers = []; this.paint = []; this.chunks = new Map(); this.builds = []; this.warmAt = C?.WARM; this.ctx = null; this.last = 0; this.ms = [];
+    this.scene = scene; this.T = T; this.layers = []; this.shapers = []; this.paint = []; this.chunks = new Map(); this.part = new Map(); this.builds = []; this.warmAt = C?.WARM; this.ctx = null; this.last = 0; this.ms = [];
     if (C) grade(ROUTE);
     for (const f of extras) f(this);
     T.kindOf = (s, side) => barrierKind(this, s, side); this.land = new ETerrain(scene, T, this); this.lampsets = [];
@@ -89,7 +89,7 @@ export class EWorld {
     };
     return { i, s0, s1, origin: o, group, T, world, R: rng(i * 7919 + 13), samples: ss, region: T.region(s0 + CH / 2), shore: T.shore(s0 + CH / 2), coast: T.coast(s0 + CH / 2), tunnels: T.tunnels.filter(q => q.s1 > s0 && q.s0 < s1), bridges: T.bridges.filter(q => q.s1 > s0 && q.s0 < s1), tunnel: s => T.inTunnel(s), shed: s => T.inShed(s), bridge: s => T.onBridge(s), at, ground, groundAt, clear: (s, d, r) => world.clear(s, d, r), inst, strip };
   }
-  road(q) {
+  *road(q) {
     const { T, s0, s1, strip, inst, ground, R } = q, W = s => T.width(s), Y = s => T.roadY(s);
     const fringe = [], Rf = rng(Math.floor(s0 / CH) * 131 + 7);
     for (const side of [-1, 1]) for (let v = Math.ceil(s0); v < s1; v += .75 + Rf() * .5) {
@@ -99,6 +99,7 @@ export class EWorld {
       fringe.push([v, d, Y(v) - .2, size * 1.15, size * (big ? 1.25 : .95), size * 1.15, Rf() * 6.3]);
     }
     const hem = inst(bushes.g, bushes.mat, fringe); if (hem) hem.userData.shared = true;
+    yield;
     const wear = (s, d) => { const t = .95 + .1 * Math.sin(s / 17 + d * 2.3) * Math.sin(s / 41 - d) - .07 * Math.exp(-((Math.abs(((d / 3.4) % 1 + 1) % 1 - .5) - .26) ** 2) / .01); return [t, t, t * .985]; };
     strip(s => { const w = W(s), L = T.axis(s), y = Y(s); return [[-SHOULDER, y - .01, HARD, SHOULDER], [0, y, HARD, 0], [0, y, wear(s, 0)], [L / 2, y, wear(s, L / 2)], [L, y, wear(s, L)], [(L + w) / 2, y, wear(s, (L + w) / 2)], [w, y, wear(s, w)], [w, y, HARD, 0], [w + SHOULDER, y - .01, HARD, SHOULDER]]; }, M.road, { uv: (s, d, y, out) => [out === undefined ? d / 3.65 : 64 + out / 3.65, (s - s0) / 4] });
     skids(strip, { s0, s1, T });
@@ -110,6 +111,7 @@ export class EWorld {
     for (let s = Math.ceil(s0 / 9) * 9; s < s1; s += 9) if (two(s) && centre(T, s) === 'dash') line(v => T.axis(v), .12, M.yellow, null, s, Math.min(s1, s + 4));
     for (let s = s0 + 2; s < s1 - 4; s += 10) { const n = T.laneCount(s); for (let l = 1; l < n; l++) for (const dir of T.oneway(s) ? [1] : [1, -1]) line(v => { const L = T.axis(v), w = W(v); return T.oneway(s) ? l * w / n : dir > 0 ? L + l * (w - L) / n : L - l * L / n; }, .13, M.white, null, s, s + 4); }
     for (const side of [-1, 1]) {
+      yield;
       const edge = s => side > 0 ? W(s) : 0, at = (s, e) => edge(s) + side * e;
       strip(s => { if (T.inTunnel(s) || T.onBridge(s) || T.gorge(s)) return null; const y = Y(s), low = Math.min(y - .7, ground(s, at(s, 1.75)) - .35), wall = y - low > 1.3, c = wall ? STONE : DIRT; return [[at(s, SHOULDER), y - .012, DIRT], [at(s, 1.4), y - .1, DIRT], [at(s, 1.42), y - .12, c], [at(s, wall ? 1.55 : 1.85), low, c]]; }, MATS.verge, { uv: (s, d, y) => [s / 4, y / 3] });
       const wall = [];
@@ -133,7 +135,7 @@ export class EWorld {
         strip(s => { const y = Y(s), t = taper(s); return [[at(s, 1.85), y + t, DIRT], [at(s, 2.6), y + t - .05, DIRT], [at(s, 3.3), Math.min(y + t, ground(s, at(s, 3.3))) - .3, DIRT]]; }, MATS.verge, { a, b, uv: (s, d, y) => [s / 4, y / 3] });
       }
     }
-    this.bridge(q); this.tube(q); barriers(this, q);
+    yield; this.bridge(q); this.tube(q); yield; barriers(this, q);
   }
   groundY(p) { return this.land.meshY(p.x, p.z) ?? this.land.surface(p.x, p.z).h; }
   bridge(q) {
@@ -185,14 +187,19 @@ export class EWorld {
     for (const l of this.layers) l.drop?.(c.info);
     this.scene.remove(c.info.group); c.info.group.traverse(m => { if (m.isInstancedMesh) { m.dispose(); if (!m.userData.shared) m.geometry.dispose(); } else if ((m.isMesh || m.isLine) && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } });
   }
-  reset() { for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); this.builds.length = 0; }
-  chunk(i) {
-    const info = this.info(i); this.road(info); merge(info.group); this.scene.add(info.group); this.chunks.set(i, { info, g: info.group, o: info.origin });
+  reset() { for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); this.builds.length = 0; this.part.clear(); }
+  *chunk(i) {
+    const info = this.info(i); yield; yield* this.road(info); yield; merge(info.group); yield; this.prepare?.(info.group.children); yield;
+    this.scene.add(info.group); this.chunks.set(i, { info, g: info.group, o: info.origin });
     for (const l of this.layers) if (l.build) this.builds.push({ i, info, l });
   }
   step(job) {
-    if (!job.gen) { if (this.chunks.get(job.i)?.info !== job.info) return true; const r = job.l.build(job.info); if (!r?.next) return true; job.gen = r; }
-    return this.chunks.get(job.i)?.info !== job.info || job.gen.next().done;
+    if (this.chunks.get(job.i)?.info !== job.info) return true;
+    const list = job.info.group.children; job.from ??= list.length;
+    if (!job.gen) { const r = job.l.build(job.info); if (r?.next) job.gen = r; }
+    if (job.gen && !job.gen.next().done) return false;
+    if (list.length > job.from) this.prepare?.(list.slice(job.from));
+    return true;
   }
   update(s, o, sync) { for (const _ of this.work(s, o, sync)); }
   *work(s, o, sync) {
@@ -206,10 +213,13 @@ export class EWorld {
     for (const k of L.made.keys()) if (!want.has(k)) L.dropNear(k);
     const P = T.pos(clamp(s + 900, 0, T.length - 1), 0, {}), mids = L.wantMid(P.x, P.z);
     const over = () => !sync && performance.now() - t0 > BUDGET;
-    let did = 0;
-    for (const m of mids) { if (did && (!sync || did >= 4)) break; L.midTile(m.i, m.j); did++; yield; }
-    for (const i of order) { if (i > b || this.chunks.has(i) || sync && Math.abs(i - here) > 1) continue; if (did && over()) break; for (const k of this.cells[i]) if (!L.made.has(k)) { if (did && over()) break; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; yield; } if (this.cells[i].some(k => !L.made.has(k)) || did && over()) break; this.chunk(i); did++; yield; }
-    for (const k of want) { if (sync || did && over()) break; if (L.made.has(k)) continue; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; yield; }
+    let did = 0, tiles = 0; const part = this.part, at = k => [Math.floor(k / 16384) - 8192, k % 16384 - 8192];
+    const run = function* (k, make) { let g = part.get(k); if (!g) part.set(k, g = make()); while (!g.next().done) { did++; yield; if (over()) return false; } part.delete(k); did++; yield; return true; };
+    const near = k => run(k, () => L.nearGen(...at(k)));
+    for (const k of part.keys()) if (typeof k === 'number' ? !want.has(k) : k[0] === 'c' ? +k.slice(1) < a || +k.slice(1) > b : !mids.some(m => k === `m${m.i},${m.j}`)) part.delete(k);
+    for (const m of mids) { if (tiles && (!sync || tiles >= 4)) break; if (!(yield* run(`m${m.i},${m.j}`, () => L.midGen(m.i, m.j)))) break; tiles++; }
+    for (const i of order) { if (i > b || this.chunks.has(i) || sync && Math.abs(i - here) > 1) continue; if (did && over()) break; for (const k of this.cells[i]) if (!L.made.has(k)) { if (did && over() || !(yield* near(k))) break; } if (this.cells[i].some(k => !L.made.has(k)) || did && over()) break; if (!(yield* run(`c${i}`, () => this.chunk(i)))) break; }
+    for (const k of want) { if (sync || did && over()) break; if (L.made.has(k)) continue; if (!(yield* near(k))) break; }
     let n = 0; while (this.builds.length && (sync || !n && !did || !over())) { if (this.step(this.builds[0])) this.builds.shift(); n++; yield; }
     for (const c of this.chunks.values()) c.g.position.set(c.o.x - o.x, c.o.y - o.y, c.o.z - o.z);
     L.update(P.x, P.z, o);

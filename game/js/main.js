@@ -209,6 +209,12 @@ const crash = G.crashFx = makeCrash({ cam, paint: ME.color, scene, T, course, G,
 const accident = G.accident = makeAccident({ G, course, cars, root: racer.root, emit: (...a) => emit(...a), phone: () => coarse && !gamepad.active, pedal: () => !autogas, done: () => { steer = 0; } });
 stats(G, () => ({ route: ROUTE || 'national', stage: G.quick ? 'quick' : G.full ? 'full' : `${STAGES[G.stage][2]}-${STAGES[G.stage][3]}`, device: isPhone() ? 'phone' : 'computer', view: VIEW_NAMES[G.cam], control: gamepad.active ? 'pad' : !coarse ? 'keys' : steerBy }));
 const X = E ? E.makeDrive({ G, T, course, scene, rivals, cars, burst, toast: (...a) => toast(...a) }) : null; G.X = X; if (E) world.ctx = { renderer, scene, cam, sky, G };
+const sent = new WeakSet();
+if (E) world.prepare = list => {
+  const all = f => { for (const o of list) o.traverse(f); };
+  renderer.setRenderTarget(rt); renderer.compile({ traverse: all, traverseVisible() {} }, cam, scene); renderer.setRenderTarget(null);
+  all(o => { for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap, m.normalMap, m.alphaMap]) if (t?.image && !sent.has(t)) { sent.add(t); renderer.initTexture(t); } });
+};
 const wrecked = G.rivalAcc = makeRivalAccidents({ G, course, rivals, cars, same, cross: X ? null : cross, emit: (...a) => emit(...a), toast: (...a) => toast(...a), nameOf: r => table.racers[rivals.indexOf(r) + 1]?.name ?? '對手' });
 const warn = makeWarn({ G, cars, same, sky });
 const thrown = G.thrown = makeThrown({ scene, T, course, G, cars, thud: () => burst('hit', .4, .4, 'car'), toast: (...a) => toast(...a) });
@@ -474,9 +480,8 @@ async function warmUp() {
   lights(); await paint();
   if (dead() || !await sliced(prepare(CAR.sound === 'i4' ? 'I4' : undefined))) return;
   wire(); if (G.mode === 'pause') ac?.suspend()?.catch(() => {}); else wake(); if (!await sliced(spawnJob)) return;
-  if (world.warmAt && !primed) { for (const [i, s] of world.warmAt.entries()) { if (dead()) return; if (!await sliced(world.work(s, O, true))) return; view(0, clock); prime(); window.__boot?.at(10 + 35 * (i + 1) / world.warmAt.length); await paint(); } if (dead()) return; world.reset(); primed = true; }
   if (!world.built) { if (!await sliced(world.warm(G.s, O))) return; world.update(G.s, O, true); }
-  else while (!dead()) { world.update(G.s, O, false); if (world.built(G.s)) break; window.__boot?.creep(60); await paint(); }
+  else for (let t = performance.now(); !dead();) { world.update(G.s, O, false); if (world.built(G.s)) break; if (performance.now() - t > 30) { window.__boot?.creep(60); await paint(); t = performance.now(); } }
   window.__boot?.at(60); await paint();
   if (dead()) return; view(0, clock); const seen = new Set();
   scene.traverse(o => { for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap, m.normalMap, m.alphaMap]) if (t?.image && !t.isRenderTargetTexture) seen.add(t); });

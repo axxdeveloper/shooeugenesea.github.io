@@ -85,6 +85,7 @@ const land = () => {
 };
 const geometry = (v, n, u, w, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('lw', new THREE.Float32BufferAttribute(w, 4)); g.setIndex(ix); return g; };
 
+const SLICE = 3, drain = g => { let r; while (!(r = g.next()).done); return r.value; };
 export class ETerrain {
   constructor(scene, T, world) {
     this.scene = scene; this.T = T; this.world = world; this.mat = land(); this.cand = new Map(); this.level = new Map(); this.heights = new Map();
@@ -134,10 +135,11 @@ export class ETerrain {
     q.h = h; q.ty = ty; q.a = near; return q;
   }
   segs(own, i, j) { const l = this.level.get(key(i, j)); return Math.min(own, l === 2 ? SUB : l ? COARSE : 1); }
-  cell(i, j) {
+  cell(i, j) { return this.heights.get(key(i, j)) ?? drain(this.cellGen(i, j)); }
+  *cellGen(i, j) {
     const k = key(i, j); let c = this.heights.get(k); if (c) return c;
     const n = this.level.get(k) === 2 ? SUB : COARSE, st = FC / n, s = n + 1, h = new Float32Array(s * s), ty = new Float32Array(s * s), ad = new Float32Array(s * s), list = this.cand.get(k) ?? [];
-    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) { const q = this.surface(i * FC + a * st, j * FC + b * st, list); h[b * s + a] = q.h; ty[b * s + a] = q.ty; ad[b * s + a] = q.a; }
+    for (let b = 0, t = performance.now(); b <= n; b++) { for (let a = 0; a <= n; a++) { const q = this.surface(i * FC + a * st, j * FC + b * st, list); h[b * s + a] = q.h; ty[b * s + a] = q.ty; ad[b * s + a] = q.a; } if (performance.now() - t > SLICE) { yield; t = performance.now(); } }
     for (const [m, at] of [[this.segs(n, i - 1, j), t => t * s], [this.segs(n, i + 1, j), t => t * s + n], [this.segs(n, i, j - 1), t => t], [this.segs(n, i, j + 1), t => n * s + t]]) {
       if (m >= n) continue; const r = n / m; for (let t = 0; t <= n; t++) { const e = t % r; if (e) h[at(t)] = lerp(h[at(t - e)], h[at(t - e + r)], e / r); }
     }
@@ -163,16 +165,18 @@ export class ETerrain {
     if (h < -.5) water = 2;
     const w = [field, town, wood, water]; for (const f of this.world.paint) f(w, x, z, h, slope, s); return w;
   }
-  nearMesh(i, j) {
-    const c = this.cell(i, j), n = c.n, s = n + 1, st = FC / n, x0 = i * FC, z0 = j * FC, v = [], nn = [], u = [], w = [], ix = [], at = (a, b) => c.h[clamp(b, 0, n) * s + clamp(a, 0, n)];
+  nearMesh(i, j) { drain(this.nearGen(i, j)); }
+  *nearGen(i, j) {
+    const c = yield* this.cellGen(i, j), n = c.n, s = n + 1, st = FC / n, x0 = i * FC, z0 = j * FC, v = [], nn = [], u = [], w = [], ix = [], at = (a, b) => c.h[clamp(b, 0, n) * s + clamp(a, 0, n)];
     const S = this.T.near(x0 + FC / 2, z0 + FC / 2);
-    for (let b = 0; b <= n; b++) for (let a = 0; a <= n; a++) {
+    yield;
+    for (let b = 0, t = performance.now(); b <= n; b++, performance.now() - t > SLICE && (yield, t = performance.now())) for (let a = 0; a <= n; a++) {
       const p = (at(a + 1, b) - at(a - 1, b)) / ((Math.min(n, a + 1) - Math.max(0, a - 1)) * st), q = (at(a, b + 1) - at(a, b - 1)) / ((Math.min(n, b + 1) - Math.max(0, b - 1)) * st), l = Math.hypot(p, 1, q), h = c.h[b * s + a];
       v.push(a * st, h, b * st); nn.push(-p / l, 1 / l, -q / l); u.push(x0 + a * st, z0 + b * st); w.push(...this.weights(x0 + a * st, z0 + b * st, h, Math.hypot(p, q), S.s, c.ad[b * s + a]));
     }
     for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const k = b * s + a; if (!this.dropped(c, k, k + s, k + 1)) ix.push(k, k + s, k + 1); if (!this.dropped(c, k + 1, k + s, k + s + 1)) ix.push(k + 1, k + s, k + s + 1); }
     for (const at_ of [t => t, t => n * s + t, t => t * s, t => t * s + n]) for (let t = 0; t <= n; t++) { const k = at_(t), m = v.length / 3; v.push(v[3 * k], v[3 * k + 1] - 5, v[3 * k + 2]); nn.push(nn[3 * k], nn[3 * k + 1], nn[3 * k + 2]); u.push(u[2 * k], u[2 * k + 1]); w.push(w[4 * k], w[4 * k + 1], w[4 * k + 2], w[4 * k + 3]); if (t && Number.isNaN(c.ty[k]) && Number.isNaN(c.ty[at_(t - 1)])) { const p = at_(t - 1); ix.push(p, k, m - 1, k, m, m - 1, p, m - 1, k, k, m - 1, m); } }
-    const m = new THREE.Mesh(geometry(v, nn, u, w, ix), this.mat); m.renderOrder = 2; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.userData.pos = [x0, z0]; this.tuft(m, c, x0, z0, i, j); this.scene.add(m); this.made.set(key(i, j), m); this.midDirty(i, j); return m;
+    const m = new THREE.Mesh(geometry(v, nn, u, w, ix), this.mat); m.renderOrder = 2; m.receiveShadow = true; m.geometry.computeBoundingSphere(); m.userData.pos = [x0, z0]; yield; this.tuft(m, c, x0, z0, i, j); this.scene.add(m); this.made.set(key(i, j), m); this.midDirty(i, j); return m;
   }
   dropNear(k) { const m = this.made.get(k); this.scene.remove(m); m.geometry.dispose(); for (const q of m.children) q.levels[0].object.dispose(); this.made.delete(k); const [x, z] = m.userData.pos; this.midDirty(Math.round(x / FC), Math.round(z / FC)); }
   tuft(m, c, x0, z0, i, j) {
@@ -220,11 +224,12 @@ export class ETerrain {
     }
   }
   midDirty(i, j) { const q = this.mid.get(key(Math.floor(i / N), Math.floor(j / N))); if (q) q.dirty = true; }
-  midTile(ti, tj) {
+  midTile(ti, tj) { drain(this.midGen(ti, tj)); }
+  *midGen(ti, tj) {
     const T = this.T, x0 = ti * MID, z0 = tj * MID, s = N + 3, hs = new Float32Array(s * s), v = [], nn = [], u = [], w = [], at = (a, b) => hs[(b + 1) * s + a + 1];
     const S = T.near(x0 + MID / 2, z0 + MID / 2);
-    for (let b = -1; b <= N + 1; b++) for (let a = -1; a <= N + 1; a++) { const x = x0 + a * FC, z = z0 + b * FC; let h = this.raw(x, z); const list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC))); if (list) for (const i of list) { if (T.flags[i] & F.tunnel && !(T.flags[i] & 32)) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (T.flags[i] & 32) { if (d < 60) h = Math.min(h, T.ry[i] - 90); continue; } if (d < 80 && T.ry[i] - 6 < h) h = T.ry[i] - 6; } hs[(b + 1) * s + a + 1] = h; }
-    for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
+    for (let b = -1, t = performance.now(); b <= N + 1; b++, performance.now() - t > SLICE && (yield, t = performance.now())) for (let a = -1; a <= N + 1; a++) { const x = x0 + a * FC, z = z0 + b * FC; let h = this.raw(x, z); const list = this.cand.get(key(Math.floor(x / FC), Math.floor(z / FC))); if (list) for (const i of list) { if (T.flags[i] & F.tunnel && !(T.flags[i] & 32)) continue; const d = Math.hypot(T.x[i] - x, T.z[i] - z); if (T.flags[i] & 32) { if (d < 60) h = Math.min(h, T.ry[i] - 90); continue; } if (d < 80 && T.ry[i] - 6 < h) h = T.ry[i] - 6; } hs[(b + 1) * s + a + 1] = h; }
+    for (let b = 0, t = performance.now(); b <= N; b++, performance.now() - t > SLICE && (yield, t = performance.now())) for (let a = 0; a <= N; a++) {
       const x = x0 + a * FC, z = z0 + b * FC, p = at(a + 1, b) - at(a - 1, b), q = at(a, b + 1) - at(a, b - 1), l = Math.hypot(p, 2 * FC, q), h = at(a, b);
       v.push(a * FC, h, b * FC); nn.push(-p / l, 2 * FC / l, -q / l); u.push(x, z); w.push(...this.weights(x, z, h, Math.hypot(p, q) / (2 * FC), S.s, 1e4));
     }
