@@ -1,7 +1,7 @@
 import { STAGES } from './track.js';
 import { NOSE } from './wuyang.js';
 
-export const BUILD = '1224-cl';
+export const BUILD = '1224-cm';
 const NEAR = 700, EVERY = 5, KEEP = 12, HARD = 25;
 const KIND = { wall: '撞護欄', head: '對撞', rear: '追撞', side: '擦撞', crash: '撞毀', stuck: '卡住' };
 
