@@ -5,6 +5,7 @@ import { makeVehicle } from '../cars.js';
 import { driver, cruising, bendSpeed, pedal, steerTo, wobble } from '../drivers.js';
 import { latMax, grade, pull, brakeMax, powerAt, DRAGK, COUPE, BL, BW, TOPV } from '../grip.js';
 import { ram, part, shove, pace } from '../handling.js';
+import { unseenTraffic } from '../vtraffic.js';
 
 const FREEWAY = C?.FREEWAY, brake = brakeMax, drive = powerAt, DRAG = DRAGK;
 const MIX = C?.TRAFFIC ?? [['sedan', .48], ['suv', .24], ['van', .18], ['truck', .1]];
@@ -135,7 +136,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
         r.age += dt;
         if (r.acc) G.rivalAcc.step(r, dt); else {
         const near = obstacles(r), p = plan(r, near);
-        const slip = pace(G, r, dt), form = FREEWAY ? 1 - (1 - slip) * (.35) : slip, turn = corners(r, p); let want = Math.min(COUPE ? TOPV : 200, turn * form, p.cap);
+        const slip = pace(G, r, dt), form = FREEWAY ? 1 - (1 - slip) * (.35) : slip, turn = corners(r, p); let want = Math.min(COUPE ? TOPV : 200, turn * form, p.cap, unseenTraffic(r, r.c - G.c, dens()));
         const tow = [G, ...rivals].some(o => o !== r && o.on !== false && o.s - r.s > 6 && o.s - r.s < 45 && Math.abs(o.d - r.d) < 1.2) && r.v > 45;
         r.ers = Math.min(1, r.ers + r.regen * dt);
         if (r.ft && r.s > T.length - 500) want = Math.min(want, Math.sqrt(Math.max(0, T.length - 40 - r.s) * 30));

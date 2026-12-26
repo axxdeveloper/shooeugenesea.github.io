@@ -30,7 +30,7 @@ export const VILLAGES = [];
 export const WALLS = [];
 export const LAKE = { from: -1, to: -1, dam: 0, y: () => 0 };
 export const TRAFFIC = [['sedan', .5], ['suv', .28], ['van', .14], ['bus', .08]];
-export const CARS = 20, GAP = 75, LIT = true, MOUND = true, PLAN = { from: 16260, to: 28700, every: 1200, ahead: 820, v: 28, group: [[0, 0], [1, 75], [0, 150], [1, 225], [0, 300]] };
+export const CARS = 14, GAP = 75, LIT = true, MOUND = true, PLAN = { from: 16260, to: 28700, every: 1800, ahead: 820, v: 28, group: [[0, 0], [1, 75], [0, 150], [1, 225], [0, 300]] };
 export const deck = (s, side) => s > 29200 && side > 0 ? 'deck' : null;
 export const PACE = 27;
 export const rail = (world, s, side) => side < 0 ? 'parapet' : 'rail';

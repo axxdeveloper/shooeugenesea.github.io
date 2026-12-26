@@ -21,6 +21,7 @@ import { weather, TIME_NAMES, WX_NAMES, setWeather, rollWeather, showTime, raceT
 import { makeCrash } from './crash.js';
 import { makeAccident, ACC } from './accident.js';
 import { makeRivalAccidents } from './rivalacc.js';
+import { unseenTraffic } from './vtraffic.js';
 import { makeWarn } from './warn.js';
 import { makeThrown } from './thrown.js';
 import { makeCliff, qualifies } from './cliff.js';
@@ -224,7 +225,7 @@ G.qualifies = (s, side) => !!X && qualifies(T, world, s, side);
 const air = G.air = makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, racer, M: ROADS, lite, sound: () => snd && !asleep && { ac, bus: snd.bus }, X: !!X, LANE, toast: (...a) => toast(...a) });
 
 roadLook(ROADS.road); roadLook(ROADS.road2); paintLook(ROADS.white); paintLook(ROADS.yellow); grime(ROADS.build, .2); grime(ROADS.conc, .06);
-const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
+const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#car').textContent = '車種：' + CAR.name; $('#car').onclick = () => { const next = CAR.id === 'f1' ? CARS.coupe : CARS.f1; if (G.car !== CAR) return; G.car = next; $('#car').textContent = '車種：' + next.name; store.set('car', next.id); setTimeout(() => location.reload(), 60); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
 course.set(store.get('rest', true)); const showRest = () => { $('#pit').textContent = '休息站賽道：' + (course.on ? '開' : '關'); }; $('#pit').onclick = () => { course.set(!course.on); store.set('rest', course.on); world.reset(); menu(); world.update(G.s, O, true); };
 const low = s => T.ramp(s) || course.lo(s) > 1.2 ? T.laneCount(s) - 2 : 0;
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
@@ -268,10 +269,10 @@ function race(dt) {
           if (best !== r.lane && (r.pend !== best || r.age - r.seen > 1)) r.pend = best, r.seen = r.age, r.hold = .2;
           else if (best !== r.lane) { r.pend = null; r.dir = Math.sign(best - r.lane); r.tc = r.age; r.lane = best; r.wait = r.hold = .18 + Math.random() * .12; r.changes++; } else r.hold = .1;
         }
-        r.tx = at(r.lane); const next = r.via ? null : course.next(r.s), top = Math.min(r.cap, bendCap(r), limit(r, near, r.tx), next ? next.speed(r.s - next.s0) * r.corner : TOP), want = Math.min(top, Math.min(r.cap, bendCap(r), next ? next.speed(r.s - next.s0) * r.corner : TOP) * form);
+        r.tx = at(r.lane); const next = r.via ? null : course.next(r.s), top = Math.min(r.cap, bendCap(r), limit(r, near, r.tx), next ? next.speed(r.s - next.s0) * r.corner : TOP), want = Math.min(top, Math.min(r.cap, bendCap(r), next ? next.speed(r.s - next.s0) * r.corner : TOP) * form, unseenTraffic(r, r.c - G.c, G.density));
         r.v = Math.max(0, r.v + clamp((r.ft && r.s > T.length - 400 ? Math.min(want, Math.sqrt(Math.max(0, T.length - 20 - r.s) * 60)) : want) - r.v, -brake_(r.v, weather.gripAt(r.s)) * dt, acc_ * dt)); r.want = want; x = r.tx - r.d + wobble(r.seed || 0, r.s) * .3 + (r.fault < 0 ? Math.sin((r.seed || 0) * 7) * .7 : 0); for (const o of [G, ...rivals]) if (o !== r && o.on !== false && same(o, r)) x += beside(r, o) * .3; side = Math.max(Math.min(11, r.v * AUTH), r.stuck > 2 && r.v < 6 ? 2.5 : 0);
       }
-      let vt = Math.sign(x) * Math.min(Math.sqrt(2 * 16 * Math.abs(x)), Math.abs(x) * 3.5, side), m = r.v * dt; for (const o of near) if (Math.abs(o.c - r.c) < long(o) + 1 && (o.d - r.d) * vt > 0) vt = Math.sign(vt) * Math.min(Math.abs(vt), Math.sqrt(14 * Math.max(0, Math.abs(o.d - r.d) - wide(o) - .15)));
+      let vt = Math.sign(x) * Math.min(Math.sqrt(2 * 16 * Math.abs(x)), Math.abs(x) * 3.5, side), m = r.v * dt; for (const o of near) if (o.c - r.c < long(o) - .15 && r.c - o.c < long(o) + 1 && (o.d - r.d) * vt > 0) vt = Math.sign(vt) * Math.min(Math.abs(vt), Math.sqrt(14 * Math.max(0, Math.abs(o.d - r.d) - wide(o) - .15)));
       r.vd += clamp((vt - r.vd) * 8, -30, 30) * dt; let d = r.d + r.vd * dt;
       for (const o of near) { const w = wide(o) + .15; if (Math.abs(o.c - r.c) < long(o) - .15 && Math.abs(o.d - d) < w && Math.abs(o.d - d) < Math.abs(o.d - r.d)) { d = Math.abs(o.d - r.d) < w ? r.d : o.d + Math.sign(r.d - o.d) * w; r.vd = 0; } }
       for (const o of near) { const room = o.c - r.c - long(o) - .1; if (o.c > r.c && room < m && Math.abs(o.d - d) < wide(o)) { m = Math.max(room, room < 0 ? Math.min(m, ((o.av ?? o.v) - 2) * dt) : 0, 0); r.v = Math.max(Math.min(r.v, o.v), r.v - 60 * dt); } }
