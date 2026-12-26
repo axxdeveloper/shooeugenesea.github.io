@@ -165,13 +165,16 @@ const LIT = std({ color: '#2d4656', emissive: '#ffbe62', emissiveIntensity: 0, s
 
 function shapes() {
   const B = rng(8), bp = [], bc = [], tri = ([a, b, c], hex) => { for (const q of (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0 ? [a, c, b] : [a, b, c]) bp.push(...q), bc.push(...rgb(hex)); };
-  for (let i = 0; i < 40; i++) {
-    const a = B() * 6.3, r = Math.sqrt(B()) * .28, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .13 * (1 - (r / .34) ** 2) * (.4 + B() * .6), q = B() * 6.3, l = .09 + B() * .06;
-    tri([[x - Math.sin(q) * .045, y, z + Math.cos(q) * .045], [x + Math.cos(q) * l, y + .03, z + Math.sin(q) * l], [x + Math.sin(q) * .045, y, z - Math.cos(q) * .045]], B() < .5 ? '#2c5214' : '#46741f');
-  }
-  for (let i = 0; i < 18; i++) {
-    const a = B() * 6.3, r = Math.sqrt(B()) * .29, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .14 * (1 - (r / .34) ** 2) + .05 + B() * .05, tip = (B() - .5) * .012;
-    for (const [rad, lift, hex, n] of [[.026, 0, '#ffc400', 6], [.015, .005, '#a81404', 4]]) for (let k = 0; k < n; k++) { const u = k * 6.283 / n, w = (k + 1) * 6.283 / n; tri([[x, y + lift, z], [x + Math.cos(u) * rad, y + lift + tip * Math.cos(u) * 2, z + Math.sin(u) * rad], [x + Math.cos(w) * rad, y + lift + tip * Math.cos(w) * 2, z + Math.sin(w) * rad]], hex); }
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.047 + B(), r = .08 + B() * .42, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .14 + B() * .14, gold = B() < .34, turn = B() * 6.3;
+    const spoke = (u, len, lift) => [x + Math.cos(u) * len, y + lift, z + Math.sin(u) * len];
+    for (let k = 0; k < 9; k++) {
+      const u = turn + k * .698, l = spoke(u - .3, .045, .006), m = spoke(u + .3, .045, .006);
+      tri([[x, y, z], l, m], gold ? '#f7a800' : '#e2400a'); tri([l, spoke(u, .078, .012), m], '#ffc20e');
+    }
+    for (let k = 0; k < 6; k++) tri([[x, y + .014, z], spoke(turn + k * 1.047, .022, .008), spoke(turn + (k + 1) * 1.047, .022, .008)], '#6e0d02');
+    tri([[x - .008, 0, z], [x + .008, 0, z], [x, y, z]], '#3c6a1c');
+    for (let k = 0; k < 3; k++) { const u = B() * 6.3, l = .09 + B() * .07; tri([[x - Math.sin(u) * .02, .01, z + Math.cos(u) * .02], [x + Math.cos(u) * l, .06 + B() * .05, z + Math.sin(u) * l], [x + Math.sin(u) * .02, .01, z - Math.cos(u) * .02]], B() < .5 ? '#3c6a1c' : '#5c8a2c'); }
   }
   const bloom = new THREE.BufferGeometry(); bloom.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bloom.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); bloom.setAttribute('normal', new THREE.Float32BufferAttribute(bp.map((v, k) => k % 3 === 1 ? 1 : 0), 3));
   const R = rng(5), tuft = [], col = [];
@@ -186,12 +189,13 @@ function shapes() {
 }
 const tints = a => a.map(h => new THREE.Color(h));
 const ONE = tints(['#ffffff', '#e9e9e0', '#fff6e8']);
+const DRIFTS = [[2600, 3000], [7200, 7600], [13300, 13700], [15600, 16000], [21000, 21400], [27300, 27700], [30950, 31300], [33400, 33800]];
 
 export default function (world) {
   const T = world.T, P = {}, G = shapes();
   const [lx, lz] = xz(...LIGHT);
   const lite = matchMedia('(pointer: coarse)').matches;
-  const MAT = { bloom: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#060701' }), grass: std({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2c2614' }), tree: std({ vertexColors: true, flatShading: true }) };
+  const MAT = { bloom: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#1a0c00' }), grass: std({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2c2614' }), tree: std({ vertexColors: true, flatShading: true }) };
   const town = std({ map: atlas(), vertexColors: true, side: THREE.DoubleSide });
   const ground = (x, z) => world.land.surface(x, z).h;
   const settled = s => C.SETTLE.some(([a, b]) => s >= a && s < b);
@@ -286,12 +290,16 @@ export default function (world) {
     for (let s = Math.ceil(s0 / 2.5) * 2.5; s < s1; s += 2.5) {
       if (!open(s) || settled(s)) continue;
       for (const side of [-1, 1]) {
-        const flowers = noise(s / 170, side * 3.1 + 7);
-        if (flowers > (farmed(s) ? .36 : .56) && R() < .7) {
-          const cs = s + R() * 2.5, ce = 5 - R() * R() * 3.6, dense = ce > 3.6 ? 7 : 3;
-          for (let n = 0; n < (lite ? dense * .5 : dense); n++) { const a = R() * 6.3, r = Math.sqrt(R()) * 1.1, [x, z] = at(cs + Math.cos(a) * r, side, clamp(ce + Math.sin(a) * r, 1, 5.1)), k = .6 + R() * .7; put('bloom', x, z, -.02, k, k, k, R() * 6.3, pick(ONE), .25); }
+        const drift = DRIFTS.find(([a, b]) => s >= a && s < b);
+        if (drift) {
+          const fade = Math.min(1, (s - drift[0]) / 40, (drift[1] - s) / 40);
+          for (let n = 0; n < (lite ? 4 : 8); n++) {
+            const v = s + R() * 2.5, e = .8 + R() ** 1.5 * 3.8;
+            if (noise(v / 11 + side * 7, e / 1.6) * fade < .3) continue;
+            const [x, z] = at(v, side, e), k = 1.5 + R() * .7; put('bloom', x, z, -.02, k, k, k, R() * 6.3, pick(ONE), .25);
+          }
         }
-        for (let n = 0; n < (lite ? 1 : 2); n++) { const [x, z] = at(s + R() * 2.5, side, 1 + R() * R() * 26), k = .7 + R() * .7; put('grass', x, z, -.05, k, k, k, (R() - .5) * .9, pick(ONE), .3); }
+        for (let n = 0; n < (lite ? 1 : 2); n++) { const [x, z] = at(s + R() * 2.5, side, (drift ? 6 : 1) + R() * R() * 26), k = .7 + R() * .7; put('grass', x, z, -.05, k, k, k, (R() - .5) * .9, pick(ONE), .3); }
       }
     }
     for (let s = Math.ceil(s0 / 140) * 140; s < s1; s += 140) {

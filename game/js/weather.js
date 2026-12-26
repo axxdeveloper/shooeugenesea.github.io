@@ -77,6 +77,7 @@ const RAIN_V = `uniform vec3 move, fall; uniform float len; attribute float end;
 void main(){ vec3 box = vec3(36., 18., 36.), p = mod(position * box + move - cameraPosition, box) - box * .5 + cameraPosition; p -= fall * len * end; vec4 mv = viewMatrix * vec4(p, 1.); vA = (1. - end * .8) * smoothstep(.6, 3., -mv.z); gl_Position = projectionMatrix * mv; }`;
 
 export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, racer, M, lite, sound, X, LANE, toast }) {
+  let seenScale = 0, seenMost = 0, dropScale = 0, dropCap = 0;
   tunnel = s => !!(T.inTunnel?.(s) || T.inShed?.(s));
   const N = 1200, pos = new Float32Array(N * 3), tint = new Float32Array(N * 3), size = new Float32Array(N), streak = new Float32Array(N);
   let glow = null, spot = null, rain = null, pools = null, poles = null, lens = null, drops = [], noise = null, hiss = null, low_ = null, wired = null, n = 0, ox = 0, oy = 0, oz = 0, was = false, drawn = 0, lensOn = true, puddles = null, rain_ = 0, hydro = 0, again = 0, dryFor = 99, thunder = 12, rumble = null, shown = 0, sheets = null, ridges = [], sheetTex = null;
@@ -225,6 +226,12 @@ export function makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, rac
     wet.uWet.value = 0; scene.environmentIntensity = .45; scene.background = null; cap.value = 1e3; cam.far = far0; cam.updateProjectionMatrix();
   };
   return {
+    mirror(on) {
+      if (!glow) return;
+      const a = glow.material.uniforms, b = drops_.u;
+      if (on) { seenScale = a.scale.value; seenMost = a.most.value; dropScale = b.scale.value; dropCap = b.cap.value; a.scale.value = b.scale.value = 288; a.most.value = 9; b.cap.value = 2; }
+      else a.scale.value = seenScale, a.most.value = seenMost, b.scale.value = dropScale, b.cap.value = dropCap;
+    },
     lens(on) { lensOn = on; },
     day: f => ROW_OF[weather.time] ?? f,
     frame(dt, O) {

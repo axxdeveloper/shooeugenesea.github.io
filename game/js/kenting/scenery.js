@@ -8,9 +8,24 @@ import { regreen } from './ground.js';
 import { material as townSkin } from '../east/towns.js';
 import { SETTLE, coast } from './config.js';
 import { boulder, rockMaterial, craggy, rockU } from './rocks.js';
+import { soul, CROWD } from '../crowd.js';
+import { weather } from '../weather.js';
+
+const WEAR = ['#8f4a40', '#d9d5ca', '#4a6478', '#5f7a66', '#b08a4a', '#34373c', '#9a6f74', '#8092a6', '#c9c0aa', '#565f74', '#48707a', '#7b7f62'];
 
 const KX = 111320 * Math.cos(23.8 * Math.PI / 180), KZ = 110700;
 const geo = (lat, lon) => ({ x: (lon - 121.4979022) * KX, z: (25.0766762 - lat) * KZ });
+const thin = { value: 1 };
+const clearer = (root, air, foot = 0) => root.traverse(o => { const m = o.material; if (!m?.isMeshStandardMaterial) return; m.onBeforeCompile = s => {
+  Object.assign(s.uniforms, { uThin: thin, uAir: { value: air }, uFoot: { value: foot } });
+  s.vertexShader = 'varying float vRise;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRise = position.y;');
+  s.fragmentShader = 'uniform float uThin, uAir, uFoot; varying float vRise;\n' + s.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
+    float hazed = smoothstep(fogNear, fogFar, vFogDepth) * uThin, keep = step(uThin, .7);
+    if (keep > .5) hazed = max(hazed, uAir + (uFoot > 0. ? .45 * (1. - smoothstep(0., uFoot, vRise)) : 0.));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hazed);
+    gl_FragColor.a = 1. - .6 * keep;
+  #endif`);
+}; m.customProgramCacheKey = () => 'thin'; });
 const std = o => new THREE.MeshStandardMaterial({ roughness: .95, vertexColors: true, ...o });
 const COL = new THREE.Color();
 const paint = (g, hex, vary = 0, seed = 1) => {
@@ -136,7 +151,7 @@ export default function (world) {
     const parts = [box(250, 9, 130, 0, -1.5, 0, '#8d8b80', .2), box(150, 26, 34, 6, 15, -46, '#3f5a30', .4)];
     for (const u of [-42, 42]) parts.push(tube(27, 27, 46, u, 3, 0, '#c4b89c', 28), paint(new THREE.SphereGeometry(27, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .72, 1).translate(u, 49, 0), '#8f9290', .05), tube(27.8, 27.8, 2.6, u, 46.4, 0, '#8f8b7e', 28), tube(27.5, 27.5, 4, u, 3, 0, '#8f8b7e', 28));
     parts.push(box(52, 17, 30, -100, 11.5, 14, '#b9c2c4', .05), box(54, 2, 32, -100, 21, 14, '#5e6a74'), box(40, 12, 26, 102, 9, 22, '#e4e1d8', .05), tube(2.6, 1.9, 82, 82, 3, -6, '#d5d2c8', 10), tube(2.3, 2.3, 8, 82, 70, -6, '#a8463a', 10));
-    const m = solid(parts); m.scale.setScalar(2.1); m.rotation.y = toward(plant, 27300); m.userData.y = .5; return m;
+    const m = solid(parts); m.scale.setScalar(2.1); m.rotation.y = toward(plant, 27300); m.userData.y = .5; clearer(m, .14); return m;
   });
 
   const blade = paint(new THREE.BoxGeometry(2.6, 36, .4).translate(0, 19.5, 0), '#f6f7f5');
@@ -145,7 +160,7 @@ export default function (world) {
       const g = new THREE.Group(), rotor = new THREE.Group();
       g.add(solid([tube(3.6, 1.9, 76, 0, 0, 0, '#f2f3f0', 12), box(4, 4, 9, 0, 77, -.5, '#eceeeb')]));
       rotor.add(solid([0, 1, 2].map(i => blade.clone().rotateZ(i * 2.0944)).concat(paint(new THREE.SphereGeometry(2.3, 10, 8), '#e9ebe8'))));
-      rotor.position.set(0, 77, 4.8); rotor.rotation.z = n * .7; g.add(rotor); g.rotor = rotor; g.rotation.y = toward(at0, 27300); g.userData.y = floor(at0) - .5; return g;
+      rotor.position.set(0, 77, 4.8); rotor.rotation.z = n * .7; g.add(rotor); g.rotor = rotor; g.rotation.y = toward(at0, 27300); g.userData.y = floor(at0) - .5; clearer(g, .14); return g;
     });
   });
 
@@ -175,7 +190,7 @@ export default function (world) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C0, 3)); g.computeVertexNormals(); return g;
   };
   const peakShape = spire();
-  thing(peak, 7000, () => { const m = new THREE.Mesh(peakShape, std({ side: THREE.DoubleSide, roughness: 1 })); m.receiveShadow = true; m.userData.shared = true; m.scale.set(1.18, 1.42, 1.18); m.userData.y = floor(peak) - 9; return m; });
+  thing(peak, 7000, () => { const m = new THREE.Mesh(peakShape, std({ side: THREE.DoubleSide, roughness: 1 })); m.receiveShadow = true; m.userData.shared = true; m.scale.set(1.18, 1.42, 1.18); m.userData.y = floor(peak) - 9; clearer(m, .24, 75); return m; });
 
   const sailAt = () => { const f = frame(36180, 1, 1); let a = 6; while (a < 240 && shoreDist(f.x + f.nx * a, f.z + f.nz * a, .3) > 0) a += 4; const d = Math.min(a, 200) + 14; return { x: f.x + f.nx * d, z: f.z + f.nz * d }; };
   const sail = sailAt();
@@ -409,9 +424,13 @@ export default function (world) {
           p = c;
         }
       };
-      const person = (put, x, z, turn, shirt, k) => {
-        const g = paint(new THREE.CylinderGeometry(.19, .15, .66, 8).translate(0, 1.12, 0), shirt, .1), head = paint(new THREE.SphereGeometry(.14, 8, 6).translate(0, 1.62, 0), '#c99a78'), hair = paint(new THREE.SphereGeometry(.15, 8, 5, 0, 6.3, 0, 1.7).translate(0, 1.65, -.02), '#241d19');
-        for (const p of [g, head, hair, box(.13, .8, .15, -.09, .4, 0, '#2e3a4a'), box(.13, .8, .15, .09, .4, 0, '#2e3a4a'), box(.09, .6, .1, -.27, 1.12, 0, shirt), box(.09, .6, .1, .27, 1.12, 0, shirt)]) put(p.scale(k, k, k).rotateY(turn).translate(x, 0, z), folk);
+      const paveY = (t, side, e) => {
+        const road = T.pos(t, T.axis(t), {}).y - .05, h = out => { const f = frame(t, side, out); return Math.max(land(f.x, f.z), road) + .07; }, a = h(.15), b = h(7.4);
+        return a + (b - a) * (e - .15) / 7.25;
+      };
+      const person = (x, z, yaw, act, seed, y) => {
+        const R = rng(seed);
+        folk.push(soul(R, { x, y, z, yaw, shirt: WEAR[R() * WEAR.length | 0] }, act));
       };
       for (const [a, b] of SHOPS) for (let s = Math.ceil(Math.max(s0, a) / 4) * 4; s < Math.min(s1, b); s += 4) for (const side of [-1, 1]) {
         const P4 = [[s, .15], [s + 4, .15], [s + 4, 7.4], [s, 7.4]].map(([t, e]) => { const f = frame(t, side, e); return [f.x - o.x, Math.max(land(f.x, f.z), T.pos(t, T.axis(t), {}).y - .05) + .07 - o.y, f.z - o.z, e, t]; });
@@ -447,15 +466,17 @@ export default function (world) {
         if (side > 0 && n % 3 === 0) strand([near.x - o.x, base + 6.2 - o.y, near.z - o.z], [far2.x - o.x, base + 6.2 - o.y, far2.z - o.z], .7, 22);
         if (side > 0 && n % 3 === 0) for (const q of [near, far2]) wire.push(box(.14, 6.3, .14, q.x - o.x, base + 3.1 - o.y, q.z - o.z, '#4c4f52'));
         if (world.roadDist(f.x, f.z) > 6 && (n + side) % 2 === 0) {
-          const g = frame(s + 1.5, side, 5.2), gy = base, face = facing(g) , stall = (p, list = shell) => list.push(p.rotateY(face).translate(g.x - o.x, gy - o.y, g.z - o.z)), hue = ['#c5402f', '#e2a120', '#2f7f9a', '#4f8a3c'][(n + 8) % 4];
+          const g = frame(s + 1.5, side, 5.2), gy = paveY(s + 1.5, side, 5.2), face = facing(g) , stall = (p, list = shell) => list.push(p.rotateY(face).translate(g.x - o.x, gy - o.y, g.z - o.z)), hue = ['#c5402f', '#e2a120', '#2f7f9a', '#4f8a3c'][(n + 8) % 4];
           stall(box(2.2, .9, .9, 0, .45, 0, '#8f8a80', .2)); stall(box(2.3, .08, 1, 0, .93, 0, '#d8d5cc'));
           for (let k = -2; k <= 2; k++) stall(box(.3, .18, .5, k * .42, 1.06, 0, ['#e2a23c', '#b8432f', '#7ca447', '#efe2b0'][(k + 6) % 4], .4));
           for (const u of [-1.05, 1.05]) stall(box(.06, 1.6, .06, u, 1.7, -.4, '#55585a'));
           for (let k = -3; k <= 3; k++) stall(paint(new THREE.BoxGeometry(.34, .06, 1.5).rotateX(.14).translate(k * .34, 2.45, 0), k % 2 ? '#f0ece0' : hue));
           for (let k = -2; k <= 2; k++) { const p = new THREE.OctahedronGeometry(.09).translate(k * .5, 2.22, .68).rotateY(face).translate(g.x - o.x, gy - o.y, g.z - o.z); glow.push(paint(p, '#ffd27a')); }
-          { person(stall, -.5, -.85, 0, ['#d8483a', '#f2efe6', '#2f8fc0'][n % 3 < 0 ? 0 : n % 3], 1); person(stall, .55, 1.05, Math.PI, ['#3f9e6a', '#e9b52e', '#6d3b7a'][(n + 1) % 3], .95); }
+          const cy = Math.cos(face), sy = Math.sin(face);
+          person(g.x - .5 * cy - .85 * sy, g.z + .5 * sy - .85 * cy, face + Math.PI, 0, n * 97 + side + 5, gy);
+          person(g.x + .55 * cy + 1.05 * sy, g.z - .55 * sy + 1.05 * cy, face + (side > 0 ? .25 : -.25), n % 3 ? 4 : 0, n * 89 + side + 11, gy);
         }
-        for (let k = 0; k < 3; k++) if (G() < .55) { const g = frame(s - 3 + G() * 6, side, 4.2 + G() * 2.6), pk = (p, list) => list.push(p.translate(g.x - o.x, base - o.y, g.z - o.z)); person(pk, 0, 0, G() * 6.3, ['#d8483a', '#f2efe6', '#2f8fc0', '#3f9e6a', '#e9b52e', '#30343c'][G() * 6 | 0], .88 + G() * .16); }
+        for (let k = 0; k < 3; k++) if (G() < .3) { const at = s - 3 + G() * 6, e = 3.5 + G() * .55, g = frame(at, side, e), act = [6, 0, 0, 4, 6, 2, 5, 0][G() * 8 | 0]; person(g.x, g.z, facing(g) + (act === 6 || act === 2 ? Math.PI : G() * 6.3), act, n * 113 + side * 7 + k + 9, paveY(at, side, e)); }
       }
       for (const [a, b] of SHOPS) for (let s = Math.ceil(Math.max(s0, a) / 2.4) * 2.4; s < Math.min(s1, b); s += 2.4) for (const side of [-1, 1]) {
         const A = frame(s, side, 2.9), B = frame(s + 2.4, side, 2.9), dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz), y = T.pos(s, T.axis(s), {}).y + .08 - o.y, turn = Math.atan2(dx, dz);
@@ -464,7 +485,7 @@ export default function (world) {
       }
       add(shell, bodies, true); yield;
       add(plates, signs); add(wire, bodies); yield;
-      add(folk, bodies, true); yield;
+      CROWD.add(group, folk, group); yield;
       if (glow.length) add(glow, bulbs);
       if (shine.length) { const m = add(shine, glass); m.visible = night.value > .5; lamps.add(m); }
       if (pave.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pave, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(paveUv, 2)); g.computeVertexNormals(); const m = new THREE.Mesh(g, paving); m.receiveShadow = true; group.add(m); }
@@ -564,6 +585,8 @@ export default function (world) {
       if (!beam.parent) st.scene.add(beam);
       if (!warmed) { warmed = true; world.prepare?.([warm()]); }
       const here = T.pos(clamp(st.s, 0, T.length - 1), 0, P), dark = night.value > .5;
+      const fine = weather.pick !== 'fog' && weather.rainAt(st.s) < .02 && !dark ? .35 : 1;
+      thin.value += clamp(fine - thin.value, -(dt || .016) * .4, (dt || .016) * .4);
       let made = false;
       for (const t of things) {
         const d = Math.hypot(t.at.x - here.x, t.at.z - here.z);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rear } from './mirror.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { liveryFor } from './livery.js';
@@ -237,8 +238,8 @@ const cabin = (lv) => {
     K(capsule([.06, .53, .2], [.06, .6, .36], .017, 10), LEA, LEATHER);
     // header rail, sun visors, inner mirror housing and stalk
     for (const x of [-.33, .33]) K(rbox(.4, .018, .15, x, 1.243, .09, .05, 0, 0, .008), '#3a3b3e', CLOTH);
-    K(rbox(.178, .062, .032, -.03, 1.168, -.11, 0, -.3, 0, .014, 3), BLACK, GLOSS);
-    K(rod([-.02, 1.2, -.125], [0, 1.238, -.09], .007, 8), BLACK, GLOSS);
+    K(rbox(.226, .078, .032, -.03, 1.138, -.11, 0, -.3, 0, .014, 3), BLACK, GLOSS);
+    K(rod([-.02, 1.17, -.125], [0, 1.238, -.09], .007, 8), BLACK, GLOSS);
     // wiper park and cowl vents
     K(rbox(1.3, .014, .07, 0, .852, -.79, -.1), '#08080a');
   }
@@ -413,38 +414,22 @@ const instruments = () => {
   const face = dialFace(), c = document.createElement('canvas'); c.width = 768; c.height = 512; const x = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;
   const quad = (w, h, u0, v0, u1, v1) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, lerp(u0, u1, uv.getX(i)), lerp(v0, v1, uv.getY(i))); return g; };
-  const geo = merge([quad(.356, .139, 0, 1 - 300 / 512, 1, 1).rotateX(-.2).translate(-.33, .853 - DROP, -.42), quad(.163, .049, 0, 0, 512 / 768, 1 - 320 / 512).rotateY(-.3).translate(-.035, 1.168, -.092), ...[-1, 1].map(k => quad(.138, .078, k < 0 ? .42 : .25, 0, k < 0 ? .25 : .42, 1 - 320 / 512).rotateY(-k * .12).translate(k * .933 + .0074 * -k, .945, -.5173))]);
+  const geo = merge([quad(.356, .139, 0, 1 - 300 / 512, 1, 1).rotateX(-.2).translate(-.33, .853 - DROP, -.42)]);
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, color: '#d8d8d8', transparent: true, opacity: 0, blending: THREE.NoBlending, toneMapped: false }));
-  let shown = '', mirrorAt = -1;
-  const draw = (gear, kmh, rpm, behind, sky, time) => {
-    const rev = clamp((rpm - .2) / .8, 0, 1), r = 1000 + rev * 7000, key = `${gear}|${kmh}|${Math.round(r / 60)}`, look = behind && time - mirrorAt > .07;
-    if (key === shown && !look) return;
-    if (key !== shown) {
-      shown = key; x.drawImage(face, 0, 0);
-      const A = Math.PI * .75, S = Math.PI * 1.5;
-      needle(x, 250, 152, 108, A + S * r / 9000); needle(x, 542, 152, 104, A + S * clamp(kmh, 0, 260) / 260);
-      needle(x, 62, 176, 36, Math.PI * 1.46, 3); needle(x, 720, 176, 32, Math.PI * 1.66, 3);
-      x.fillStyle = '#ffb347'; x.font = `700 34px ${FONT}`; x.textAlign = 'center'; x.fillText(gear, 396, 262);
-    }
-    if (look) {
-      mirrorAt = time; const tube = !!behind.tunnel, night = tube ? 1 : sky?.night ?? 0, top = sky ? '#' + sky.u.top.value.getHexString() : '#7f9ab5', hor = sky ? '#' + sky.u.hor.value.getHexString() : '#c3cfd8';
-      x.save(); x.beginPath(); x.rect(0, 320, 512, 192); x.clip();
-      const g = x.createLinearGradient(0, 320, 0, 410); g.addColorStop(0, top); g.addColorStop(1, hor); x.fillStyle = g; x.fillRect(0, 320, 512, 96);
-      x.fillStyle = night > .5 ? '#0b0d0c' : '#34432f'; x.beginPath(); x.moveTo(0, 410); for (let i = 0; i <= 512; i += 32) x.lineTo(i, 402 + Math.sin(i * .045) * 9); x.lineTo(512, 512); x.lineTo(0, 512); x.fill();
-      x.fillStyle = night > .5 ? '#151719' : '#54585a'; x.beginPath(); x.moveTo(216, 412); x.lineTo(296, 412); x.lineTo(470, 512); x.lineTo(42, 512); x.fill();
-      if (tube) { x.fillStyle = '#23221f'; x.fillRect(0, 320, 512, 92); x.fillStyle = '#5d5a50'; for (const k of [-1, 1]) { x.beginPath(); x.moveTo(256 + k * 42, 380); x.lineTo(256 + k * 256, 330); x.lineTo(256 + k * 256, 512); x.lineTo(256 + k * 214, 512); x.lineTo(256 + k * 42, 412); x.fill(); } x.fillStyle = '#0c0c0b'; x.fillRect(214, 380, 84, 32); x.fillStyle = '#fff1cf'; for (const [p, w, h] of [[.12, 5, 2], [.3, 9, 3], [.55, 16, 5], [.95, 28, 8]]) for (const k of [-1, 1]) x.fillRect(256 + k * (14 + 90 * p) - w / 2, 378 - 54 * p, w, h); }
-      x.strokeStyle = night > .5 ? '#56584f' : '#d9d8c8'; x.lineWidth = 3; x.setLineDash([14, 12]); x.beginPath(); x.moveTo(256, 414); x.lineTo(256, 512); x.stroke(); x.setLineDash([]);
-      for (const [dx, back, col] of [...behind].sort((a, b) => b[1] - a[1])) {
-        const s = 260 / Math.max(3, back), px = 256 - dx * s * .9, py = 418 + s * 1.05, w = s * 1.72, h = s * 1.1;
-        x.fillStyle = col; x.beginPath(); x.roundRect(px - w / 2, py - h * .62, w, h * .55, h * .18); x.fill(); x.beginPath(); x.roundRect(px - w * .32, py - h, w * .64, h * .45, h * .15); x.fill();
-        x.fillStyle = '#10151a'; x.fillRect(px - w * .25, py - h * .92, w * .5, h * .24); x.fillRect(px - w / 2, py - h * .14, w * .18, h * .16); x.fillRect(px + w * .32, py - h * .14, w * .18, h * .16);
-        if (night > .5) { x.fillStyle = '#fff6d8'; for (const k of [-1, 1]) { x.beginPath(); x.arc(px + k * w * .34, py - h * .4, Math.max(2, h * .09), 0, TAU); x.fill(); } }
-      }
-      x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 320, 512, 192); x.restore();
-    }
+  const glass = new THREE.Mesh(merge([quad(.212, .064, 1, .02, 0, .98).rotateY(-.3).translate(-.035, 1.138, -.092), ...[-1, 1].map(k => quad(.144, .083, k < 0 ? 1 : .45, .06, k < 0 ? .55 : 0, .94).rotateY(-k * .12).translate(k * .9256, .945, -.5173))]), new THREE.MeshBasicMaterial({ map: rear.texture, color: '#d8d8d8', transparent: true, opacity: 0, blending: THREE.NoBlending, fog: false }));
+  mesh.add(glass);
+  let shown = '';
+  const draw = (gear, kmh, rpm) => {
+    const rev = clamp((rpm - .2) / .8, 0, 1), r = 1000 + rev * 7000, key = `${gear}|${kmh}|${Math.round(r / 60)}`;
+    if (key === shown) return;
+    shown = key; x.drawImage(face, 0, 0);
+    const A = Math.PI * .75, S = Math.PI * 1.5;
+    needle(x, 250, 152, 108, A + S * r / 9000); needle(x, 542, 152, 104, A + S * clamp(kmh, 0, 260) / 260);
+    needle(x, 62, 176, 36, Math.PI * 1.46, 3); needle(x, 720, 176, 32, Math.PI * 1.66, 3);
+    x.fillStyle = '#ffb347'; x.font = `700 34px ${FONT}`; x.textAlign = 'center'; x.fillText(gear, 396, 262);
     tex.needsUpdate = true;
   };
-  return { mesh, draw };
+  return { mesh, glass, draw };
 };
 
 export function makeCoupe(c1 = '#0a5a3a', c2 = '#e9ece6', c3 = '#c9302a', own = false) {
@@ -466,8 +451,7 @@ export function makeCoupe(c1 = '#0a5a3a', c2 = '#e9ece6', c3 = '#c9302a', own = 
   const out = { root, body, wheels, rain, flame, helmet, color, mats: [paint, trim, lampM, rubber] };
   let heat = 0, steered = 0, clock = 0, level = own ? 0 : 1, tints = { 1: bodyMesh.geometry }, hub = null, dials = null, wipers = null, inside = false, sweep = 0;
   const night = sky => sky?.night ?? 0;
-  // s: { dt, v, ax, ay, steer, brake, boost, sky, behind: [[right, metres back, colour]], wet }
-  out.animate = ({ dt, v = 0, ax = 0, ay = 0, steer = 0, brake = false, sky, behind, wet }) => {
+  out.animate = ({ dt, v = 0, ax = 0, ay = 0, steer = 0, brake = false, sky, wet }) => {
     clock += dt; const f = Math.min(1, v / 70), buzz = Math.sin(clock * 47) * Math.sin(clock * 31) * f * f, dark = night(sky);
     body.position.y = -.01 * f * f + buzz * .0025; body.rotation.set(clamp(ax * .0009, -.026, .016), 0, clamp(ay * .0011, -.038, .038)); body.updateMatrix();
     wheels.forEach(w => w.piv.position.y = WR + buzz * .0012);
@@ -491,8 +475,9 @@ export function makeCoupe(c1 = '#0a5a3a', c2 = '#e9ece6', c3 = '#c9302a', own = 
   wipers = new THREE.Group(); wipers.visible = false; body.add(wipers);
   { const tilt = Math.atan2(.76, .39), blade = finish(merge([new THREE.BoxGeometry(.46, .012, .008).translate(.33, 0, 0), new THREE.BoxGeometry(.34, .02, .012).translate(.4, -.014, 0)]), '#050506', GLOSS);
     for (const x of [-.58, .02]) { const arm = new THREE.Group(); arm.position.set(x, .884 - DROP, -.775); arm.rotation.x = tilt; add(blade, trim, arm, false); wipers.add(arm); } }
-  out.mats.push(dials.mesh.material);
+  out.mats.push(dials.mesh.material, dials.glass.material);
   out.view = on => { inside = on; helmet.visible = !on; hub.visible = dials.mesh.visible = on; glassMesh.visible = !on; lamps.visible = !on; };
-  out.dash = (gear, kmh, rpm, behind, sky) => { if (inside) dials.draw(gear, kmh, rpm, behind, sky, clock); };
+  out.dash = (gear, kmh, rpm) => { if (inside) dials.draw(gear, kmh, rpm); };
+  out.mirrors = on => dials.glass.material.color.set(on ? '#d8d8d8' : '#05070a');
   return Object.assign(out, { hub, dash: out.dash });
 }

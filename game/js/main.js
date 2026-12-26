@@ -21,8 +21,9 @@ import { weather, TIME_NAMES, WX_NAMES, setWeather, rollWeather, showTime, raceT
 import { makeCrash } from './crash.js';
 import { makeAccident, ACC } from './accident.js';
 import { makeRivalAccidents } from './rivalacc.js';
-import { unseenTraffic } from './vtraffic.js';
+import { unseenTraffic, trafficNerve } from './vtraffic.js';
 import { makeWarn } from './warn.js';
+import { makeMirror } from './mirror.js';
 import { makeThrown } from './thrown.js';
 import { makeCliff, qualifies } from './cliff.js';
 import { HANDLING, PEAK, tyres, tyreGrip, tyreStep, state as realState, steer as steerReal, drive as realDrive, Marks } from './real.js';
@@ -75,13 +76,14 @@ const SHUTTER = 1 / 75, pm = new THREE.ShaderMaterial({ depthTest: false, depthW
     #include <tonemapping_fragment>
     #include <colorspace_fragment>${POST_GRADE}  }` }); post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), pm)); post.children[0].frustumCulled = false;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, still_ = calm ? 0 : 1, before = { m: new THREE.Matrix4(), o: null, t: 0 };
+let mirror = null;
 const LOCAL = new THREE.Vector3(), holds = (m, L, W) => { if (!m.visible || Math.abs(m.position.x - cam.position.x) > 12 || Math.abs(m.position.z - cam.position.z) > 12) return m.userData.held = false; m.updateMatrixWorld(); m.worldToLocal(LOCAL.copy(cam.position)); const e = m.userData.held ? .6 : .25; return m.userData.held = Math.abs(LOCAL.x) < W / 2 + e && Math.abs(LOCAL.z) < L / 2 + e && LOCAL.y > -.5 && LOCAL.y < 4.2; };
 const around = () => { if (G.mode === 'menu') return []; const hid = [...cars.filter(c => holds(c.g, c.L || 5, c.W || 2)).map(c => c.g), ...rivals.filter(r => holds(r.car.root, BL, BW)).map(r => r.car.root)]; for (const m of hid) m.visible = false; return hid; };
 const draw = () => {
   cam.updateMatrixWorld(); const now = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), dt = clock - before.t, o = [O.x, O.y, O.z], q = before.o, ok = q && dt > .002 && dt < .1 && Math.hypot(o[0] - q[0], o[2] - q[2]) < 15;
   if (ok) pm.uniforms.back.value.copy(before.m).multiply(new THREE.Matrix4().makeTranslation(o[0] - q[0], o[1] - q[1], o[2] - q[2])).multiply(now.clone().invert());
   if (ok || dt > 0) { pm.uniforms.amt.value = ok && !calm && G.mode !== 'pause' ? SHUTTER / dt * Math.max(0, 1 - G.shake * 5) : 0; before.m.copy(now); before.o = o; before.t = clock; } else pm.uniforms.amt.value = 0;
-  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); postFrame(pm.uniforms, cam, rt, scene, sky.night, lite()); sunFrame(pm.uniforms, cam, sky); pm.uniforms.thin.value = EAST ? .45 : 0; if (ROUTE === 'guo6') pm.uniforms.haze.value *= .35; const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; for (const m of hid) m.visible = true; };
+  people.update(cam, O, clock); syncFleet(dt, sky.night, !lite(), O); postFrame(pm.uniforms, cam, rt, scene, sky.night, lite()); sunFrame(pm.uniforms, cam, sky); pm.uniforms.thin.value = EAST ? .45 : 0; if (ROUTE === 'guo6') pm.uniforms.haze.value *= .35; const hid = around(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); renderer.info.autoReset = false; renderer.render(post, pcam); renderer.info.autoReset = true; mirror?.frame(); for (const m of hid) m.visible = true; };
 let ratio = 1;
 const gov = new Governor(() => size()), size = () => { ratio = Math.max(Math.min(.75, devicePixelRatio), Math.min(devicePixelRatio, lite() ? 1.5 : 2) * gov.scale); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight, false); rt.setSize(Math.round(innerWidth * ratio), Math.round(innerHeight * ratio)); cam.aspect = innerWidth / innerHeight; }; addEventListener('resize', size);
 const tier = () => {
@@ -223,6 +225,7 @@ const cliff = G.cliffFx = makeCliff({ G, T, world, course, scene, cam, racer, cr
 G.qualifies = (s, side) => !!X && qualifies(T, world, s, side);
 { const b = $('#cliffx'), put = () => { b.textContent = '墜崖畫面：' + (store.get('cliff', true) ? '開' : '關'); }; b.hidden = !X; b.onclick = () => { store.set('cliff', !store.get('cliff', true)); put(); }; put(); }
 const air = G.air = makeWeather({ scene, cam, renderer, sky, T, cars, rivals, G, racer, M: ROADS, lite, sound: () => snd && !asleep && { ac, bus: snd.bus }, X: !!X, LANE, toast: (...a) => toast(...a) });
+mirror = G.mirror = makeMirror({ renderer, scene, main: cam, sky, racer, G, cars, rivals, air, pcam, store, phone: isPhone, coupe: !!COUPE });
 
 roadLook(ROADS.road); roadLook(ROADS.road2); paintLook(ROADS.white); paintLook(ROADS.yellow); grime(ROADS.build, .2); grime(ROADS.conc, .06);
 const showRivals = () => { $('#riv').textContent = '對手：' + (rivalsOn ? '5 台' : '關'); }; $('#car').textContent = '車種：' + CAR.name; $('#car').onclick = () => { const next = CAR.id === 'f1' ? CARS.coupe : CARS.f1; if (G.car !== CAR) return; G.car = next; $('#car').textContent = '車種：' + next.name; store.set('car', next.id); setTimeout(() => location.reload(), 60); }; $('#riv').onclick = () => { rivalsOn = !rivalsOn; store.set('rivals', rivalsOn); menu(); }; showRivals();
@@ -235,7 +238,7 @@ const names = list => { const free = NICKS.filter(n => n !== nick), saved = Arra
 names(); let fresh = true;
 { const show = () => { $('#nick').textContent = nick; }; show(); $('#reroll').onclick = () => { store.set('nick', nick = roll(nick)); show(); names(); }; }
 const wide = o => ((o.W || BW) + BW) / 2, long = o => ((o.L || BL) + BL) / 2, aim = o => o.dir ? (o.lane + .5) * LANE : o.tx ?? o.d, off = (x, o) => Math.max(0, Math.min(o.d, aim(o)) - x, x - Math.max(o.d, aim(o)));
-const limit = (r, near, x) => { let v = 200; for (const o of near) { const e = o.c - r.c, w = wide(o) + .08, dd = Math.abs(o.d - r.d), now = dd < w, later = off(x, o) < w; if (e <= 0 || !now && !later) continue; const g = e - long(o) - .8; if (!now && g < 3) { if (Math.abs(r.v - o.v) < 8) v = Math.min(v, o.v - 4); continue; } if (now && !later && dd >= wide(o)) continue; let q = g > 0 ? Math.min(Math.sqrt(o.v * o.v + r.nerve * brake_((r.v + o.v) / 2, weather.gripAt(r.s)) * g), o.v + g * 5) : o.v - 3; if (now && !later) q = Math.max(q, o.v + Math.max(0, g + .6) / (Math.max(0, wide(o) - dd) / 9 + .04)); v = Math.min(v, q); } return Math.max(0, v); };
+const limit = (r, near, x) => { let v = 200; for (const o of near) { const e = o.c - r.c, w = wide(o) + .08, dd = Math.abs(o.d - r.d), now = dd < w, later = off(x, o) < w; if (e <= 0 || !now && !later) continue; const g = e - long(o) - .8; if (!now && g < 3) { if (Math.abs(r.v - o.v) < 8) v = Math.min(v, o.v - 4); continue; } if (now && !later && dd >= wide(o)) continue; let q = g > 0 ? Math.min(Math.sqrt(o.v * o.v + r.nerve * (o === G ? 1 : trafficNerve[G.level ?? 1]) * brake_((r.v + o.v) / 2, weather.gripAt(r.s)) * g), o.v + g * 5) : o.v - 3; if (now && !later) q = Math.max(q, o.v + Math.max(0, g + .6) / (Math.max(0, wide(o) - dd) / 9 + .04)); v = Math.min(v, q); } return Math.max(0, v); };
 const bendCap = r => { let v = 200; for (let e = 0; e <= 120; e += 40) { const q = Math.abs(course.curve({ s: r.s + e })); if (q > 1 / 600) v = Math.min(v, Math.sqrt((cornerSpeed(1 / q, G.sim) * (COUPE ? .99 : 1)) ** 2 * weather.gripAt(r.s + e) + 40 * e)); } return v; };
 function race(dt) {
   const flow = cars.filter(c => c.dir > 0);
@@ -408,7 +411,6 @@ const sparkle = dt => { const f = dt * 60; if (G.mode === 'race') { if (!G.br &&
   sparks.forEach((p, i) => { p.l -= dt; if (p.l <= 0) { sa.fill(0, i * 6, i * 6 + 6); return; } p.s += p.v * dt; p.d += p.x * dt; p.y -= 9.8 * dt; p.h = Math.max(.03, p.h + p.y * dt); if (p.h <= .03) p.y = Math.abs(p.y) * .4; for (const [o, b] of [[0, 0], [3, .5]]) { if (p.via) onDeck(T, p.s - b, p.d, P); else T.pos(p.s - b, p.d, P); sa[i * 6 + o] = P.x - O.x; sa[i * 6 + o + 1] = P.y - O.y + p.h; sa[i * 6 + o + 2] = P.z - O.z; } }); sg.attributes.position.needsUpdate = true; };
 G.pilot = pilot;
 document.body.classList.toggle('coupe', !!COUPE); const GEARS = CAR.gears; let gear = 1, wheel = 0, cd = 0;
-let mirrored = [];
 const helmetHide = h => { racer.helmet.visible = !h; }, TQ = new THREE.Quaternion(), TE = new THREE.Euler();
 function view(dt, time) { viewCar(dt, time); cam.updateMatrixWorld(); if (G.mode !== 'menu') table.tags(G, cam, innerWidth, innerHeight); }
 G.O = O;
@@ -426,8 +428,7 @@ function cliffView(dt, time) {
 function viewCar(dt, time) {
   course.pose(G, 0, G.d, O); if (G.cliff && cliffView(dt, time)) return; const R = racer.root, yaw = G.acc ? -G.acc.psi : G.rev ? -Math.atan2(G.vd, Math.max(G.rv, 12)) * 1.25 : (G.sim || G.phys) && G.mode !== 'menu' && G.mode !== 'done' ? G.real.psi : Math.atan2(G.vd, Math.max(G.v, 12)) * 1.25 * (1 - .3 * G.slip) + G.drift.dir * G.drift.amt * .55, sl = Math.atan(course.slope(G)), bend = course.curve(G); R.position.set(0, .02, 0); G.roll = lerp(G.roll || 0, G.phys ? clamp(G.ay * .0007, -.035, .035) : 0, 1 - Math.exp(-dt * 8)); G.dive = lerp(G.dive || 0, G.phys ? clamp(G.ax * .0005, -.022, .012) : 0, 1 - Math.exp(-dt * 8)); R.rotation.set(sl + G.dive, -O.h - yaw, G.roll, 'YXZ'); crash.pose(R);
   wheel += (G.rev ? -G.rv : G.v) * dt / .36; racer.wheels.forEach(w => { w.m.rotation.x = -wheel; if (w.front) w.piv.rotation.y = G.phys ? -clamp(G.real.delta * 2.2 + Math.sign(steer) * Math.abs(steer) * .08 - G.drift.dir * G.drift.amt * .3, -.42, .42) : -(steer - G.drift.dir * G.drift.amt * 1.8) * .16 * (1 + .6 * (G.slip || 0)) - bend * 3.4; }); racer.flame.visible = !!G.boost; racer.flame.scale.set(1, 1, .45 + Math.random() * .5); racer.rain.visible = G.boost ? (time * 8 % 1) > .5 : sky.night > .25 || !!key.brake;
-  mirrored = rivals.filter(r => r.on && r.car.root.visible && G.c - r.c > 3 && G.c - r.c < 70).sort((a, b) => b.c - a.c).slice(0, 2).map(r => [r.d - G.d, G.c - r.c, r.car.color]); mirrored.tunnel = !G.br && !!T.inTunnel?.(Math.max(0, G.s - 25));
-  racer.animate({ dt, v: G.v, wet: (weather.rainAt?.(G.s) ?? 0) > .2, ax: G.ax, ay: G.ay, steer: helmAt(time, dt), brake: G.mode === 'race' && G.ax < -8, boost: !!G.boost, sky, behind: mirrored }); if (COUPE) { const q = G.phys && !(calm && G.cam === 0) ? G.real : null; racer.body.rotation.set((q?.qx ?? 0) * .0024, 0, (q?.qy ?? 0) * .0032); }
+  racer.animate({ dt, v: G.v, wet: (weather.rainAt?.(G.s) ?? 0) > .2, ax: G.ax, ay: G.ay, steer: helmAt(time, dt), brake: G.mode === 'race' && G.ax < -8, boost: !!G.boost, sky }); if (COUPE) { const q = G.phys && !(calm && G.cam === 0) ? G.real : null; racer.body.rotation.set((q?.qx ?? 0) * .0024, 0, (q?.qy ?? 0) * .0032); }
   G.lift = G.mode === 'count' ? 1 : Math.max(0, (G.lift || 0) - dt * .8); const f = clamp(G.v / 100, 0, 1.1), menu = G.mode === 'menu', cm = G.mode === 'crash' ? 3 : G.cam, portrait = innerHeight > innerWidth, small = !portrait && innerHeight < 500; let back = 5.4 + clamp(G.ax * .035, -1.1, .5), up = 1.38, look = 10, side = G.d + .07 * (course.mid(G) - G.d), tilt = .75, on = 0;
   if (menu) { const a = time * .13; back = Math.cos(a) * 5.2 - 1; side = G.d + Math.sin(a) * 4.2; up = 1.7 + Math.sin(a * .7) * .45; const wide = innerHeight > innerWidth ? 1.9 : 1.3; back *= wide; side += Math.sin(a) * (wide - 1) * 4; side = clamp(side, course.bounds(G)[0] + .6, course.bounds(G)[1] + .4); up += Math.sqrt(Math.max(0, (4.4 * wide) ** 2 - back * back - (side - G.d) ** 2)) * .55; } else if (cm === 0) on = racer.view ? [CAR.eye.z, CAR.eye.y, -.042, CAR.eye.x] : portrait ? [TALL[0], TALL[1], TALL[2]] : small ? [LOW[0], LOW[1], LOW[2]] : [.5, 1.2, -.315 + .17 * smooth(0, 1, G.lift)]; else if (cm === 2) on = racer.view ? [-.66, 1.08, -.085] : [.13, .8, -.045]; else if (cm === 3) { back = 9.5; up = 3.4; tilt = .7; }
   const nose = !menu && cm === 4, slim = !menu && !on && !nose && innerHeight > innerWidth; document.body.classList.toggle('nose', nose); document.body.classList.toggle('rev', !!G.rev); if (slim) { const b = cm === 3 ? 11.6 : 9; up *= b / back; back = b; }
@@ -444,7 +445,7 @@ function viewCar(dt, time) {
   if (!menu) { const joint = feel.update(dt, time, cam); if (joint && snd && !(asleep && !nap)) snd.car.joint(joint); }
   const rush = !!G.boost && G.mode === 'race'; $('#rush').classList.toggle('on', rush); $('#rush').classList.toggle('lite', lite()); if (rush && !wasBoost && ac && ac.currentTime > (snd?.rushT || 0)) { burst('pass', .22, .5); if (snd) snd.rushT = ac.currentTime + 1.5; } wasBoost = rush; cam.updateProjectionMatrix(); sky.dome.position.copy(cam.position); sky.mt.position.set(cam.position.x, 0, cam.position.z);
   { const v = G.v; G.v = Math.min(v, GEARS[GEARS.length - 1] - .1); const eg = engine(G, dt, GEARS, G.gas); G.v = v; gear = eg.gear; G.rpm = eg.rpm; if ((COUPE || G.sim) && G.phys && G.real.gear) gear = G.real.gear, G.rpm = Math.max(.3, G.real.rpm); }
-  racer.dash(G.rev ? 'R' : gear, Math.round((G.rev ? G.rv : G.v) * 3.6), G.rpm, mirrored, sky);
+  racer.dash(G.rev ? 'R' : gear, Math.round((G.rev ? G.rv : G.v) * 3.6), G.rpm);
   if (snd && !(asleep && !nap)) { const t = ac.currentTime, on = G.mode === 'race' || G.mode === 'count', tun = T.inShed?.(G.s) || T.inTunnel?.(G.s), rock = !!T.gorge?.(G.s), hill = on ? clamp(course.slope(G), -.1, .1) : 0;
     snd.eg.gain.setTargetAtTime(on ? G.mode === 'count' ? .55 : (1 + Math.max(0, hill) * 1.5) * (fx.duck > t ? .5 : 1) : 0, t, .08);
     snd.car.update({ on, rpm: clamp(G.rpm * (1 - hill * .7), 0, 1), gear, speed: G.rev ? G.rv : G.v, boost: !!G.boost, throttle: G.mode === 'count' ? .25 : G.throttle || 0, cover: !tun || G.br ? null : T.inShed?.(G.s) || rock ? 'gallery' : 'tunnel', surface: G.surface, gorge: rock, rivals: rivalsOn ? rivals.map((r, id) => ({ id, on: r.on, ahead: X ? r.s - G.s : r.c - G.c, side: r.d - G.d, closing: r.v - G.v, speed: r.v })).filter(r => r.on) : [] });
@@ -475,7 +476,7 @@ function begin(stage, full = false, res, tour, quick, via) {
   G.seaUp = 0; G.warm = 0; if (later) warmUp(), window.__boot?.stage(G);
 }
 let warmJob = 0, primed = false, spawnJob = null; const pinned = new Set();
-const prime = () => { const off = [], set = (o, k, v) => { if (o[k] !== v) off.push([o, k, o[k]]), o[k] = v; }; scene.traverse(o => { if (!o.isLight) set(o, 'visible', true), set(o, 'frustumCulled', false); }); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); for (const [o, k, v] of off) o[k] = v; scene.traverse(o => { if (!o.userData.own) return; const p = renderer.properties.get(o.material).currentProgram; if (p && !pinned.has(p)) pinned.add(p), o.userData.own = false; }); };
+const prime = () => { const off = [], set = (o, k, v) => { if (o[k] !== v) off.push([o, k, o[k]]), o[k] = v; }; scene.traverse(o => { if (!o.isLight) set(o, 'visible', true), set(o, 'frustumCulled', false); }); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); mirror.prime(); for (const [o, k, v] of off) o[k] = v; scene.traverse(o => { if (!o.userData.own) return; const p = renderer.properties.get(o.material).currentProgram; if (p && !pinned.has(p)) pinned.add(p), o.userData.own = false; }); };
 async function warmUp() {
   const job = G.warm = ++warmJob, paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r))), dead = () => job !== G.warm || G.mode === 'menu';
   const breathe = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); });

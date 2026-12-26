@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rear } from './mirror.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AT, SW, swatch, liveryFor, livery, finishSheet, weave, wheelSheet, ledSheet } from './livery.js';
 // Metres; front is -z. Proportions follow a current ground-effect car: 5.5 long, 2.0 wide, 3.6 wheelbase, 0.72 tyres, 0.95 high.
@@ -107,28 +108,24 @@ const fxGeo = () => {
   const add = (g, k, uvOf) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); q.push(...uvOf(uv, i)); kind.push(k); } };
   add(new THREE.PlaneGeometry(3.2, 6.8).rotateX(-Math.PI / 2).translate(0, -.012, 0), 0, () => [0, 0]);
   for (const [z, inner] of [[FA, .6725], [RA, .5825]]) for (const k of [-1, 1]) { add(new THREE.CylinderGeometry(.162, .162, .045, 20, 1, true).rotateZ(Math.PI / 2).translate(k * (inner - .092), .345, z), 1, () => [0, 0]); add(new THREE.RingGeometry(.075, .158, 20).rotateY(-k * Math.PI / 2).translate(k * (inner - .11), .345, z), 1, () => [0, 0]); }
-  for (const k of [-1, 1]) add(new THREE.PlaneGeometry(.174, .054).translate(k * .575, .74, -.359), k < 0 ? 2 : 3, (uv, i) => [uv.getX(i) * 2 - 1, uv.getY(i) * 2 - 1]);
+  for (const k of [-1, 1]) add(new THREE.PlaneGeometry(.188, .064).translate(k * .575, .743, -.359), k < 0 ? 2 : 3, (uv, i) => [uv.getX(i) * 2 - 1, uv.getY(i) * 2 - 1]);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('q', new THREE.Float32BufferAttribute(q, 2)); g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1)); g.computeBoundingSphere(); return g;
 };
 const fxMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-  uniforms: { bodyM: { value: new THREE.Matrix4() }, heat: { value: 0 }, top: { value: new THREE.Color('#5d86b8') }, hor: { value: new THREE.Color('#b9c6d0') }, night: { value: 0 }, roll: { value: 0 }, blobs: { value: [new THREE.Vector4(), new THREE.Vector4()] }, tint: { value: [new THREE.Color(), new THREE.Color()] } },
+  uniforms: { bodyM: { value: new THREE.Matrix4() }, heat: { value: 0 }, top: { value: new THREE.Color('#5d86b8') }, hor: { value: new THREE.Color('#b9c6d0') }, rear: { value: null }, live: { value: 0 } },
   vertexShader: `attribute vec2 q; attribute float kind; uniform mat4 bodyM; varying vec2 vq; varying vec3 vp; varying float vk;
     void main(){ vq = q; vk = kind; vp = position; vec4 p = vec4(position, 1.); if (kind > 1.5) p = bodyM * p; gl_Position = projectionMatrix * modelViewMatrix * p; }`,
-  fragmentShader: `uniform float heat, night, roll; uniform vec3 top, hor, tint[2]; uniform vec4 blobs[2]; varying vec2 vq; varying vec3 vp; varying float vk;
+  fragmentShader: `uniform float heat, live; uniform vec3 top, hor; uniform sampler2D rear; varying vec2 vq; varying vec3 vp; varying float vk;
     float box(vec2 p, vec2 c, vec2 h, float soft){ vec2 d = abs(p - c) - h; return 1. - smoothstep(-soft, soft, length(max(d, 0.)) + min(max(d.x, d.y), 0.)); }
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main(){
       if (vk < .5) { vec2 p = vp.xz; float a = 1. - (1. - .66 * box(p, vec2(0., .35), vec2(.78, 1.45), .24)) * (1. - .4 * box(p, vec2(0., .1), vec2(.95, 2.35), .55)) * (1. - .34 * box(p, vec2(0., -1.75), vec2(.14, .75), .22)) * (1. - .36 * box(p, vec2(0., -2.48), vec2(.86, .17), .2)) * (1. - .4 * box(p, vec2(0., 2.2), vec2(.45, .34), .25));
-        for (int i = 0; i < 4; i++) { float s = i < 2 ? -1. : 1., rear = mod(float(i), 2.); vec2 c = vec2(s * mix(.825, .785, rear), mix(-1.75, 1.85, rear)); float w = mix(.15, .2, rear); a = 1. - (1. - a) * (1. - .92 * box(p, c, vec2(w - .015, .1), .06)) * (1. - .66 * box(p, c, vec2(w + .03, .27), .22)); }
+        for (int i = 0; i < 4; i++) { float s = i < 2 ? -1. : 1., aft = mod(float(i), 2.); vec2 c = vec2(s * mix(.825, .785, aft), mix(-1.75, 1.85, aft)); float w = mix(.15, .2, aft); a = 1. - (1. - a) * (1. - .92 * box(p, c, vec2(w - .015, .1), .06)) * (1. - .66 * box(p, c, vec2(w + .03, .27), .22)); }
         gl_FragColor = vec4(0., 0., 0., min(a, .94)); return; }
       if (vk < 1.5) { gl_FragColor = vec4(vec3(1.9, .42, .04) * heat * heat, 0.); return; }
-      float side = vk < 2.5 ? -1. : 1., h = .34 + vq.x * side * .03; vec3 c;
-      if (vq.y > h) c = mix(hor, top, clamp((vq.y - h) * .9, 0., 1.));
-      else { float d = 1. / (h - vq.y + .09), x = (vq.x + side * .55) * d; float streak = hash(vec2(floor(x * 9.), floor(d * .7 + roll))) * .5 + hash(vec2(floor(x * 23.), 3.)) * .5;
-        c = vec3(.035, .036, .04) * (.7 + .6 * streak) + vec3(.55) * step(abs(fract(x * .42) - .5), .025) * .5; c = mix(c, hor * .28, smoothstep(.2, .7, side * vq.x + (h - vq.y) * -.4)); c = mix(c, hor * .6, smoothstep(.22, 0., h - vq.y)); c *= 1. - night * .6; }
-      for (int i = 0; i < 2; i++) { vec4 b = blobs[i]; if (b.z <= 0. || b.w * side < 0.) continue; vec2 p = (vq - b.xy) * vec2(1., .31) / b.z; float body = box(p, vec2(0.), vec2(.55, .25), .1), wheels = box(vec2(abs(p.x), p.y), vec2(.78, -.08), vec2(.19, .27), .08); c = mix(c, tint[i] * (.55 - night * .3), body); c = mix(c, vec3(.012), wheels); }
-      c *= 1. - .35 * smoothstep(.6, 1.25, length(vq * vec2(1., .8)));
-      gl_FragColor = vec4(c * .9, 1.);
+      float side = vk < 2.5 ? -1. : 1., u = (side < 0. ? 0. : .45) + .55 * (vq.x * .5 + .5);
+      vec3 c = live > .5 ? texture2D(rear, vec2(1. - u, .5 + vq.y * .3)).rgb : mix(hor, top, clamp(vq.y * .5 + .2, 0., 1.)) * .45;
+      c *= 1. - .35 * smoothstep(.8, 1.35, length(vq * vec2(1., .8)));
+      gl_FragColor = vec4(c, 1.);
     }` });
 
 const profile = h => {
@@ -308,15 +305,14 @@ export function makeF1(c1 = '#0a5a3a', c2 = '#e9ece6', c3 = '#c9302a', own = fal
   const flame = new THREE.Mesh(new THREE.ConeGeometry(.04, .24, 10).rotateX(Math.PI / 2).translate(0, 0, .12), new THREE.MeshBasicMaterial({ color: '#ff9a4a', transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false })); flame.position.set(0, .52, 2.47); body.add(flame);
   const out = { root, body, wheels, rain, flame, helmet, color: L.base, mats: [paint, carbon, rubber] };
   let heat = 0, open = 0, steered = 0, clock = 0, hub = null, drs = () => {}, arms = () => {};
-  // s: { dt, v, ax, ay, steer, brake, boost, sky, behind: [[right, metres back, colour]] }
-  out.animate = ({ dt, v = 0, ax = 0, ay = 0, steer = 0, brake = false, boost = false, sky, behind }) => {
+  out.mirrors = on => { U.live.value = on ? 1 : 0; U.rear.value = on ? rear.texture : null; };
+  out.animate = ({ dt, v = 0, ax = 0, ay = 0, steer = 0, brake = false, boost = false, sky }) => {
     clock += dt; const f = Math.min(1, v / 90), buzz = Math.sin(clock * 47) * Math.sin(clock * 31) * f * f;
     body.position.y = -.016 * f * f + buzz * .0035; body.rotation.set(Math.max(-.014, Math.min(.008, ax * .00032)), 0, Math.max(-.022, Math.min(.022, ay * .0005))); body.updateMatrix();
     wheels.forEach((w, i) => w.piv.position.y = .336 + (i < 2 ? 1 : .6) * buzz * .0016);
     rubber.userData.blur.value = .11 * Math.min(1, Math.max(0, (v - 8) / 55));
-    heat = brake && v > 12 ? Math.min(1, heat + dt * 1.8) : Math.max(0, heat - dt * .7); U.heat.value = heat; U.bodyM.value.copy(body.matrix); U.roll.value = (U.roll.value + v * dt * .6) % 997;
-    if (sky) { U.top.value.copy(sky.u.top.value); U.hor.value.copy(sky.u.hor.value); U.night.value = sky.night; } if (behind?.tunnel) U.top.value.set('#3b3a36'), U.hor.value.set('#1c1b19'), U.night.value = Math.max(.7, U.night.value);
-    U.blobs.value.forEach((b, i) => { const c = behind?.[i]; if (!c) return b.z = 0; const [dx, back, col] = c, side = dx < 0 ? -1 : 1; b.set(Math.max(-.9, Math.min(.9, dx / back * 2.6 - side * .3)), .3 - 3 / back, Math.min(.85, 6 / back), side); U.tint.value[i].set(col); });
+    heat = brake && v > 12 ? Math.min(1, heat + dt * 1.8) : Math.max(0, heat - dt * .7); U.heat.value = heat; U.bodyM.value.copy(body.matrix); 
+    if (sky) U.top.value.copy(sky.u.top.value), U.hor.value.copy(sky.u.hor.value);
     if (!hub) { const turn = Math.max(-.42, Math.min(.42, ay * .012)); helmet.rotation.set(Math.max(-.08, Math.min(.05, ax * .0022)), -turn, Math.max(-.16, Math.min(.16, ay * .0036))); const c = V(0, .66, .12); helmet.position.copy(c).sub(c.clone().applyEuler(helmet.rotation)); return; }
     const to = boost ? 1 : 0; if (open !== to) { open = Math.max(0, Math.min(1, open + (to ? 7 : -9) * dt)); drs(open); }
     steered += (steer - steered) * Math.min(1, dt * 18); hub.rotation.z = -steered * .55; arms(steered);

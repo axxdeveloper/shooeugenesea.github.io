@@ -1,14 +1,15 @@
 import { COUPE } from './grip.js';
 
 const LOSS = {
-  national: [[4000, .3, [.019, .12, .155]], [5000, .26, [.013, .072, .270]]],
+  national: [[4000, .33, [.035, .2, .26]], [5000, .26, [.013, .072, .270]]],
   guo5: [[800, .3, [.106, .370, .702]], [800, .25, [.074, .297, .513]]],
   guo10: [[400, .12, [.294, .419, .320]], [1800, .42, [.101, .355, .356]]],
   guo6: [[400, .12, [.294, .419, .320]], [1800, .42, [.101, .355, .356]]],
   guo3: [[400, .12, [.308, .345, .341]], [2500, .25, [.048, .082, .086]]],
 };
-const NEAR = -200, FAR = 900, BLEND = 200;
 const route = globalThis.location && new URLSearchParams(location.search).get('route') || 'national';
+const NEAR = route === 'national' && !COUPE ? -400 : -200, FAR = 900, BLEND = 200;
+export const trafficNerve = route === 'national' && !COUPE ? [.3, .3, .45] : [1, 1, 1];
 const [cycle, depth, covers] = LOSS[route]?.[COUPE ? 1 : 0] ?? [];
 const DENSITIES = [0, .4, 1, 1.7];
 const coverAt = d => { const i = Math.max(1, DENSITIES.findIndex(q => q >= d)), a = DENSITIES[i - 1], f = Math.min(1, (d - a) / (DENSITIES[i] - a)); return (i > 1 ? covers[i - 2] : 0) * (1 - f) + covers[i - 1] * f; };

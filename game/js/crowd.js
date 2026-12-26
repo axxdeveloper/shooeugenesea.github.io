@@ -23,7 +23,7 @@ export const CROWD = {
   near(x, z, r) { for (const { list } of lists.values()) if (list.some(q => (q.x - x) ** 2 + (q.z - z) ** 2 < r * r)) return true; return false; },
 };
 
-const SHIRTS = ['#e6e3da', '#e6e3da', '#23252a', '#2d3a55', '#8b8e92', '#5d7ba0', '#9e4a42', '#7d8f72', '#c9bb9c', '#a9bfd2', '#b9963f', '#c98f98', '#4a6468', '#6f5a72', '#c0663a', '#f0eee6'], JACKETS = ['#2d3a55', '#23252a', '#7a2f2c', '#3f5446', '#5b626c', '#a8612e', '#35627a', '#b9b2a2'], COATS = ['#d9c34a', '#4f86b8', '#c9d3d8', '#d27a8a', '#6fa58a', '#8d76ad'];
+const SHIRTS = ['#a8584a', '#dcd8ce', '#47657f', '#57796a', '#b9924c', '#33363c', '#a97c88', '#7e93ac', '#8f454c', '#e4e2da', '#5a6684', '#b06c40', '#467079', '#7d6b8c', '#8a9070', '#c8bea8'], JACKETS = ['#2d3a55', '#23252a', '#7a2f2c', '#3f5446', '#5b626c', '#a8612e', '#35627a', '#b9b2a2'], COATS = ['#d9c34a', '#4f86b8', '#c9d3d8', '#d27a8a', '#6fa58a', '#8d76ad'];
 const BODY = [[1, 1], [.95, .94], [1.05, .97], [.98, 1.14], [1.02, 1.07], [.92, 1.09], [1.07, 1.03], [.9, .95]], hash = (q, k) => q.ph * k % 1;
 const TROUSERS = ['#2c3444', '#3b3d42', '#6e604b', '#26272c', '#4d607f', '#a89f8a', '#1f2430', '#5a4a3c'];
 const pick = (R, a) => a[R() * a.length | 0];
@@ -58,12 +58,38 @@ const stallGeo = (awn, R) => {
   return merge(v);
 };
 
+const lowFigure = (parts, max) => {
+  const P = [], N = [], K = [];
+  for (const [w, h, d, x, y, z, slot] of parts) {
+    const g = (d ? new THREE.BoxGeometry(w, h, d) : new THREE.PlaneGeometry(w, h)).translate(x, y, z).toNonIndexed();
+    for (let i = 0; i < g.attributes.position.count; i++) P.push(...[0, 1, 2].map(k => g.attributes.position.array[i * 3 + k])), N.push(...[0, 1, 2].map(k => g.attributes.normal.array[i * 3 + k])), K.push(slot);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, a, n] of [['position', P, 3], ['normal', N, 3], ['slot', K, 1]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
+  for (const k of ['iA', 'iShirt', 'iPants']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(max * (k === 'iA' ? 4 : 3)), k === 'iA' ? 4 : 3));
+  const mat = new THREE.MeshLambertMaterial({ side: d0(parts) ? THREE.FrontSide : THREE.DoubleSide });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uT = uT;
+    sh.vertexShader = 'uniform float uT; attribute float slot; attribute vec4 iA; attribute vec3 iShirt, iPants; varying vec3 vCloth;\n' + sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position;
+      vCloth = slot < .5 ? vec3(.5, .28, .18) : slot < 1.5 ? iShirt : slot < 2.5 ? iPants : vec3(.03, .02, .015);
+      if (abs(iA.y - 6.) < .5) { float u = fract(uT * .09 + iA.x), dir = u < .5 ? 1. : -1.; transformed = vec3(-transformed.z, transformed.y, transformed.x) * vec3(-dir, 1., -dir); transformed.x += (abs(u * 2. - 1.) - .5) * -6.; }`);
+    sh.fragmentShader = 'varying vec3 vCloth;\n' + sh.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb = vCloth;');
+  };
+  mat.customProgramCacheKey = () => 'folk-low';
+  const m = new THREE.InstancedMesh(g, mat, max);
+  m.frustumCulled = false; m.count = 0; m.visible = false; m.raycast = () => {};
+  return m;
+};
+const d0 = parts => parts[0][2] > 0;
+const LOW = [[.13, .84, .14, -.09, .42, 0, 2], [.13, .84, .14, .09, .42, 0, 2], [.36, .62, .2, 0, 1.15, 0, 1], [.09, .6, .1, -.24, 1.13, 0, 1], [.09, .6, .1, .24, 1.13, 0, 1], [.19, .22, .2, 0, 1.6, 0, 0], [.21, .08, .22, 0, 1.73, .01, 3]];
+const CARD = [[.28, .84, 0, 0, .42, 0, 2], [.42, .64, 0, 0, 1.16, 0, 1], [.19, .26, 0, 0, 1.62, 0, 0]];
+
 export default function crowds(scene, T, world, route, G, lite) {
   const root = new THREE.Group(); scene.add(root);
   const east = !!route, ground = world.groundY ? p => world.groundY(p) : null;
-  const FAR = 320, NEAR = 45, caps = () => lite() ? [40, 300] : [40, 700], cold = route === 'wuling';
+  const FAR = 180, NEAR = 30, MID = 80, caps = () => lite() ? [32, 200, 200] : [40, 500, 500], cold = route === 'wuling';
   const X = new THREE.Object3D(), col = new THREE.Color();
-  const meshes = people([300, 700]);
+  const meshes = [people([300, 1])[0], lowFigure(LOW, 500), lowFigure(CARD, 500)];
   root.add(...meshes);
   const dot = document.createElement('canvas'); dot.width = dot.height = 64; { const x = dot.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }
   const blot = new THREE.InstancedMesh(new THREE.PlaneGeometry(.85, .85).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dot), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 330);
@@ -185,19 +211,19 @@ export default function crowds(scene, T, world, route, G, lite) {
         const near = [];
         for (const { list } of lists.values()) for (const q of list) { const dx = q.x - x, dz = q.z - z, d = dx * dx + dz * dz; if (d > FAR * FAR || d > 400 && dx * fw.x + dz * fw.z < -.25 * Math.sqrt(d)) continue; q.dd = d; near.push(q); }
         near.sort((a, b) => a.dd - b.dd);
-        const max = caps(), used = [0, 0]; let blots = 0;
+        const max = caps(), used = [0, 0, 0]; let blots = 0;
         for (const q of near) {
-          let lv = q.dd < NEAR * NEAR && used[0] < 40 ? 0 : 1; if (lv && used[1] >= max[1]) break;
+          const lv = q.dd < NEAR * NEAR && used[0] < max[0] ? 0 : q.dd < MID * MID && used[1] < max[1] ? 1 : 2; if (used[lv] >= max[lv]) continue;
           const m = meshes[lv], i = used[lv]++, a = m.geometry.attributes;
           const body = BODY[q.ph * 97 % BODY.length | 0], size = q.sex === 2 ? q.size / .68 : q.size, tall = q.act === 14 || q.act === 15 ? 1 : body[0], wide = q.act === 14 || q.act === 15 ? 1 : 1 + (body[1] - 1) * .5;
-          X.position.set(q.x - x, q.y - y, q.z - z); X.rotation.set(0, q.yaw, 0); X.scale.set(size * wide, size * tall, size * wide); X.updateMatrix(); m.setMatrixAt(i, X.matrix);
+          X.position.set(q.x - x, q.y - y, q.z - z); X.rotation.set(0, lv < 2 ? q.yaw : Math.atan2(x - q.x, z - q.z), 0); X.scale.set(size * wide, size * tall, size * wide); X.updateMatrix(); m.setMatrixAt(i, X.matrix);
           const wet = sky && q.act !== 7 && q.act !== 6, brolly = wet && q.act !== 12 && q.act < 13 && hash(q, 23.1) < .45, coat = wet && !brolly, warm = cold && q.act !== 7;
           const family = q.sex === 2 ? KIDS : q.sex === 1 ? WOMEN : MEN;
           const kind = coat ? KIND.coat : warm && q.sex !== 2 ? (q.sex === 1 ? KIND.womanJacket : KIND.manJacket) : family[q.ph * 89 % family.length | 0];
-          a.iA.setXYZW(i, q.ph, brolly ? 5 : q.act, q.look, kind); for (const [k, c] of [['iShirt', coat ? COATS[q.ph * 59 % COATS.length | 0] : warm ? JACKETS[q.ph * 71 % JACKETS.length | 0] : q.shirt], ['iPants', q.pants], ['iAcc', brolly && q.act !== 5 ? BROLLY[q.ph * 97 % BROLLY.length | 0] : q.acc]]) { col.set(c); a[k].setXYZ(i, col.r, col.g, col.b); }
-          if (q.dd < 100 * 100 && q.act !== 6 && !q.rides && blots < 330) { X.scale.setScalar(size); X.position.y += .03; X.updateMatrix(); blot.setMatrixAt(blots++, X.matrix); }
+          a.iA.setXYZW(i, q.ph, brolly ? 5 : q.act, q.look, kind); for (const [k, c] of [['iShirt', coat ? COATS[q.ph * 59 % COATS.length | 0] : warm ? JACKETS[q.ph * 71 % JACKETS.length | 0] : q.shirt], ['iPants', q.pants], ['iAcc', brolly && q.act !== 5 ? BROLLY[q.ph * 97 % BROLLY.length | 0] : q.acc]]) if (a[k]) { col.set(c); a[k].setXYZ(i, col.r, col.g, col.b); }
+          if (q.dd < NEAR * NEAR && q.act !== 6 && !q.rides && blots < 330) { X.scale.setScalar(size); X.position.y += .03; X.updateMatrix(); blot.setMatrixAt(blots++, X.matrix); }
         }
-        meshes.forEach((m, i) => { m.count = used[i]; m.visible = used[i] > 0; m.instanceMatrix.needsUpdate = true; for (const k of ['iA', 'iShirt', 'iPants', 'iAcc']) m.geometry.attributes[k].needsUpdate = true; });
+        meshes.forEach((m, i) => { m.count = used[i]; m.visible = used[i] > 0; m.instanceMatrix.needsUpdate = true; for (const k of ['iA', 'iShirt', 'iPants', 'iAcc']) if (m.geometry.attributes[k]) m.geometry.attributes[k].needsUpdate = true; });
         blot.count = blots; blot.visible = blots > 0; blot.instanceMatrix.needsUpdate = true; api.shown = used; api.total = near.length;
       }
       root.position.set(at.x - O.x, at.y - O.y, at.z - O.z);
