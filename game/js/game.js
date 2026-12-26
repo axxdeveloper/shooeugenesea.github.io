@@ -1,9 +1,10 @@
 export const LEVELS = ['輕鬆', '一般', '困難'];
 export const QUICK = { lanyu: { s: 10200, len: 4700, title: '雙獅岩到東清灣' }, mazu: { s: 103565, len: 4600, title: '衝過西螺大橋' }, penghu: { s: 19700, len: 5000, title: '飛越澎湖跨海大橋' }, guo6: { s: 14300, len: 5900, title: '九九峰下鑽進山洞' }, guo3c: { s: 29200, len: 7000, title: '火炎山下過大安溪' }, guo3n: { s: 19900, len: 7000, title: '飛越碧潭' }, guo3: { s: 25600, len: 6600, title: '飛越高屏溪' }, guo5: { s: 25800, len: 6700, title: '衝出雪山隧道' }, nanhui: { s: 33200, len: 3600, title: '壽卡髮夾彎下山' }, neicoast: { s: 46600, len: 5900, title: '龜山島在前' }, yangjin: { s: 13300, len: 4200, title: '小油坑噴煙衝頂' }, wuling: { s: 48720, len: 3400, title: '昆陽直上武嶺' }, ali: { s: 22400, len: 4000, title: '隙頂雲海茶園' }, west: { s: 125200, len: 6500, title: '火炎山下坡到后里' }, east: { s: 153600, len: 3800, title: '清水斷崖' }, nine: { s: 47000, len: 4200, title: '九彎十八拐下山' }, suhua: { s: 153600, len: 3800, title: '清水斷崖' }, central: { s: 168000, len: 5000, title: '九曲洞' }, south: { s: 139700, len: 4400, title: '霧鹿峽谷・天龍吊橋' } };
 QUICK.kinmen = { s: 8300, len: 4200, title: '慈堤看鸕鶿' };
+QUICK.kenting = { s: 32800, len: 4200, title: '墾丁大街到船帆石' };
 const ROUTE = globalThis.location && new URLSearchParams(location.search).get('route');
 const ROUTE_PACE = { central: 1.05, south: 1 }[ROUTE] ?? 1;
-const TAIL = 1, LONG = { east: 1.04, suhua: 1.045, nine: 1.05, ali: 1.02, south: 1.02, wuling: 1.03, yangjin: 1.055, neicoast: 1.075, nanhui: 1.11, guo3: 1.02, guo3c: 1.025, mazu: .98, lanyu: 1.045 }[ROUTE] ?? 1;
+const TAIL = 1, LONG = { east: 1.04, suhua: 1.045, nine: 1.05, ali: 1.02, south: 1.02, wuling: 1.03, yangjin: 1.055, neicoast: 1.075, kenting: 1.05, nanhui: 1.11, guo3: 1.02, guo3c: 1.025, mazu: .98, lanyu: 1.045 }[ROUTE] ?? 1;
 const FORM = [1, .75, .45, .2, 0];
 const CAPS = [[83, 80.5, 78, 75.5, 73], [91, 88, 84.5, 79, 74], [92, 89.5, 87, 84, 80]];
 export const skill = (r, level, east, i, quick, free) => {

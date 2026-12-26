@@ -54,10 +54,12 @@ function node(i, j) {
   for (let r = 1; r <= 8 && r * r < best; r++) for (let a = -r; a <= r; a++) for (const [u, w] of [[a, -r], [a, r], [-r, a], [r, a]]) { const d = u * u + w * w; if (d < best && landAt(i + u, j + w) !== land) best = d; }
   v = (land ? 1 : -1) * (Math.sqrt(best) - .5) * FC; if (nodes.size > 90000) nodes.clear(); nodes.set(key, v); return v;
 }
+let carve = null;
+export const setCarve = f => { carve = f; };
 export function shoreDist(x, z, grain = .5) {
   const u = x / FC, v = z / FC, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
   const d = lerp(lerp(node(i, j), node(i + 1, j), a), lerp(node(i, j + 1), node(i + 1, j + 1), a), b);
-  return Math.min(basin(x, z), d + (noise(x / 43, z / 43) - .5) * (10 + 16 * grain) + (noise(x / 11, z / 11) - .5) * 5);
+  return Math.min(basin(x, z), carve ? carve(x, z) : 1e9, d + (noise(x / 43, z / 43) - .5) * (10 + 16 * grain) + (noise(x / 11, z / 11) - .5) * 5);
 }
 
 export function viewCap(T) {

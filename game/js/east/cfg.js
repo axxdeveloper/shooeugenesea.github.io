@@ -14,5 +14,6 @@ import * as penghu from '../penghu/config.js';
 import * as mazu from '../mazu/config.js';
 import * as lanyu from '../lanyu/config.js';
 import * as kinmen from '../kinmen/config.js';
+import * as kenting from '../kenting/config.js';
 
-export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, guo3n, guo3c, guo6, yangjin, neicoast, nanhui, penghu, mazu, lanyu, kinmen }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';
+export const ROUTE = new URLSearchParams(location.search).get('route'), CENTRAL = ROUTE === 'central', SOUTH = ROUTE === 'south', C = { central, south, ali, wuling, guo5, guo3, guo3n, guo3c, guo6, yangjin, neicoast, nanhui, penghu, mazu, lanyu, kinmen, kenting }[ROUTE] ?? null, AIRED = !!C, SUHUA = ROUTE === 'suhua';

@@ -16,6 +16,7 @@ const shield = (kind, num) => kind === 'county' ? svg(`<rect x="3" y="6" width="
   : svg(`<path class="sh" d="M5 5q7 3 15-2 8 5 15 2 3 8 1 17-3 11-16 16C7 33 4 23 4 22 2 13 5 5 5 5z"/><text x="20" y="27" ${num.length > 2 ? 'class="small"' : ''}>${num}</text>`, '0 0 40 40', 'shield prov');
 const ROADS = { lanyu: ['county', '80'], mazu: ['nat', '1'], penghu: ['county', '203'], '': ['nat', '1'], east: ['prov', '9'], nine: ['prov', '9'], suhua: ['prov', '9'], central: ['prov', '8'], south: ['prov', '20'], ali: ['prov', '18'], wuling: ['prov', '14甲'], guo5: ['nat', '5'], guo3: ['nat', '3'], guo3n: ['nat', '3'], guo3c: ['nat', '3'], guo6: ['nat', '6'], yangjin: ['prov', '2甲'], neicoast: ['prov', '2'], nanhui: ['prov', '9'] };
 ROADS.kinmen = ['county', '環'];
+ROADS.kenting = ['prov', '26'];
 
 const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
 function record(id) {
