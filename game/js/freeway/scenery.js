@@ -84,7 +84,7 @@ export function banks(env, cutH, { crop = true, side = 1, edge = () => 0 } = {})
 }
 
 export default function freeway(world, R) {
-  const T = world.T, L = T.length, P = {};
+  const R_ = R, T = world.T, L = T.length, P = {};
   const W = s => T.width(s), Y = s => T.roadY(s);
   const { ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL } = R, onSpan = R.onSpan ?? (() => false), wideOpp = R.wideOpp ?? (() => null), noSign = R.noSign ?? (() => false), oppLow = R.oppLow ?? (() => false);
 
@@ -174,14 +174,15 @@ export default function freeway(world, R) {
     face(q, tag(key, wide, tall, dark_ ? '#0b0c0e' : GREEN, draw), s - .1, w / 2, y + 6.1 + tall / 2);
   };
   const frame = (x, w, h) => { x.strokeStyle = '#fff'; x.lineWidth = 7; x.strokeRect(7, 7, w - 14, h - 14); };
-  const shield = (x, cx, cy, r) => { x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.strokeStyle = '#0a5c36'; x.lineWidth = r * .14; x.beginPath(); x.arc(cx, cy, r * .8, 0, 7); x.stroke(); x.fillStyle = '#0a5c36'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${r * 1.15}px ${FONT}`; x.fillText('3', cx, cy + r * .06); };
+  const shieldNo = R.shield ?? '3';
+  const shield = (x, cx, cy, r) => { x.fillStyle = '#fff'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.strokeStyle = '#0a5c36'; x.lineWidth = r * .14; x.beginPath(); x.arc(cx, cy, r * .8, 0, 7); x.stroke(); x.fillStyle = '#0a5c36'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${r * (shieldNo.length > 1 ? .9 : 1.15)}px ${FONT}`; x.fillText(shieldNo, cx, cy + r * .06); };
   const exitSign = (zh, en, gap) => (x, w, h) => { frame(x, w, h); shield(x, h * .3, h * .36, h * .2); text(x, zh, w * .55, h * .27, w * .66, h * .34); text(x, en, w * .55, h * .55, w * .66, h * .18, '#fff', 700); text(x, gap, w / 2, h * .8, w - 60, h * .22); };
   const list = rows => (x, w, h) => { frame(x, w, h); rows.forEach(([zh, n], i) => { const y = h * (rows.length > 2 ? .2 + i * .3 : .28 + i * .44); text(x, zh, w * .34, y, w * .45, h * (rows.length > 2 ? .2 : .28)); text(x, n + ' km', w * .76, y, w * .34, h * .22); }); };
   const title = (a, b) => (x, w, h) => { frame(x, w, h); text(x, a, w / 2, h * .36, w - 40, h * .38); text(x, b, w / 2, h * .74, w - 40, h * .2, '#fff', 700); };
   const vms = words => (x, w, h) => text(x, words, w / 2, h * .53, w - 30, h * .5, '#ffb21c');
   const SIGNS = [], open = s => s > 60 && s < L - 60 && !T.inTunnel(s) && !T.inTunnel(s + 40) && !noSign(s);
   const sign = (s, w, h, draw, key = 's' + s, lit) => open(s) && SIGNS.push([s, key, w, h, draw, lit]);
-  for (const [s, zh, en] of ICS) { sign(s - 1000, 7, 2.6, exitSign(zh, en, '出口 EXIT 1 公里')); sign(s - 300, 7, 2.6, exitSign(zh, en, '出口 ↗ 300 m')); }
+  for (const [s, zh, en, no] of ICS) { sign(s - 1000, 7, 2.6, exitSign(zh, en, no ? `出口 ${no} · 1 公里` : '出口 EXIT 1 公里')); sign(s - 300, 7, 2.6, exitSign(zh, en, no ? `出口 ${no} ↗ 300 m` : '出口 ↗ 300 m')); }
   for (let i = 0; i < ICS.length - 2; i++) { const s = ICS[i][0] + 700; sign(s, 6.4, 3, list(ICS.slice(i + 1, i + 4).map(([v, zh]) => [zh, Math.max(1, Math.round((v - s) / 1000))]))); }
   for (const [s, a, b] of R.titles) sign(s, 8, 2.5, title(a, b));
   for (const [s, words] of R.vms) sign(s, 8.4, 1.4, vms(words), 'v' + s, true);
@@ -272,7 +273,7 @@ export default function freeway(world, R) {
       else if (kind === 'pond' && row < 4 && R() < .55) { const [s, dd] = at_(1, 1, 3, 3); for (let k = 0; k < 3; k++) wheels.push([s + k * 3, dd, top + .12, 1.5, .25, 1.5]); }
     }
     for (const [kind, b] of bags) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i); g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); const mesh = new THREE.Mesh(g, ground_[kind]); mesh.receiveShadow = true; q.group.add(mesh); }
-    for (const [geom, mat, items] of [[trunkG, trunkM, trunks], [palmG, leafM, palms], [bananaG, leafM, bananas], [bushG, bushM, bushesL], [dotG, bagM, fruit], [dotG, redM, red], [rosetteG, leafM, pines], [box, M.steel, wheels], [ringG, ringM, rings], [trunkG, bushLeafM, shafts], [areca, leafM, crowns]]) q.inst(geom, mat, items);
+    for (const [geom, mat, items] of [[trunkG, trunkM, trunks], [palmG, leafM, palms], [...(R_.banana ?? [bananaG, leafM]), bananas], [...(R_.bush ?? [bushG, bushM]), bushesL], [dotG, bagM, fruit], [dotG, redM, red], [rosetteG, leafM, pines], [box, M.steel, wheels], [ringG, ringM, rings], [trunkG, bushLeafM, shafts], [areca, leafM, crowns]]) q.inst(geom, mat, items);
   }
 
   const HOUSE = { ...STYLES.village, walk: 0, sign: 0, vsign: 0, tiled: .4 }, CITY = { ...STYLES.village, walk: 0, sign: 0, vsign: 0, tiled: 0, wall: ['#e2ddd2', '#cfc3ae', '#b9c2c6', '#c7a48e', '#e8e6df'] };
@@ -341,17 +342,17 @@ export default function freeway(world, R) {
     for (const [c, , w] of RIVERS) {
       if (R.ownRiver?.(c)) continue;
       const a = Math.max(s0, c - w / 2), b = Math.min(s1, c + w / 2); if (b - a < 2) continue;
-      for (const side of [-1, 1]) for (const [mat, lift, inner] of [[gravelM, .35, 0], [water, .55, 1]]) {
-        const p = [], ix = [], n = Math.ceil((b - a) / 10), E = [24, 70, 140, 240, 360, 500];
+      for (const side of [-1, 1]) for (const [mat, lift, inner] of [[R.gravel ?? gravelM, .35, 0], [water, .55, 1]]) {
+        const p = [], uv = [], ix = [], n = Math.ceil((b - a) / 10), E = [24, 70, 140, 240, 360, 500];
         for (let i = 0; i <= n; i++) {
           const s = a + (b - a) * i / n, u = (s - c) / (w / 2);
           E.forEach((e, j) => {
             const ss = clamp(inner ? c + (u * .5 + .3 * Math.sin(e / 110 + side * 2)) * w / 2 : s + noise(e / 60, i) * 8, 0, L - 1), off = side < 0 && offAt(ss) ? offAt(ss) : 0, d = side > 0 ? W(ss) + e - 22 : off + 22 - e - (e > 22 ? 6 : 0), o = at(ss, d, 0), h = world.land.meshY(o.x + q.origin.x, o.z + q.origin.z), v = at(ss, d, Math.max(h ?? 0, .2) + lift);
-            p.push(v.x, v.y, v.z);
+            p.push(v.x, v.y, v.z); uv.push((v.x + q.origin.x) / 90, (v.z + q.origin.z) / 90);
             if (i && j) { const k = i * E.length + j; ix.push(k - E.length - 1, k - E.length, k - 1, k - E.length, k, k - 1); }
           });
         }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0);
         q.group.add(new THREE.Mesh(g, mat));
       }
     }
@@ -402,7 +403,13 @@ export default function freeway(world, R) {
     build,
     update(dt, st) {
       if (!st.scene) return;
-      if (!added) added = true, st.scene.add(...fleet.map(f => f.mesh));
+      if (!added) {
+        added = true; st.scene.add(...fleet.map(f => f.mesh));
+        const primer = new THREE.Group(), steel = new THREE.InstancedMesh(box, M.steel, 1);
+        steel.setColorAt(0, new THREE.Color(1, 1, 1)); steel.castShadow = steel.receiveShadow = true;
+        primer.add(steel, ...SIGNS.map(([, key, w, h, draw, lit]) => tag(key, w, h, lit ? '#0b0c0e' : GREEN, draw)));
+        primer.position.y = -4000; primer.visible = false; st.scene.add(primer);
+      }
       for (const m of [screenM, leafM]) m.emissive.set(m === screenM ? '#1b5a34' : '#243f16').multiplyScalar(1 - .85 * dark.value);
       bagM.emissive.set('#555248').multiplyScalar(1 - .85 * dark.value);
       own.update?.(dt, st);

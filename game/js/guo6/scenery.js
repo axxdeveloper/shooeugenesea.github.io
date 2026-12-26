@@ -192,7 +192,7 @@ function creek(T, base) {
 }
 
 const route = world => ({
-  ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL,
+  ICS, SERVICE, OVERPASS, RIVERS, NOISEWALL, shield: '6',
   view: (s, side) => side > 0 && within(s, VALLEY) || side < 0 && within(s, PEAKS) || within(s, BASIN) || RIVERS.some(([r, , w]) => Math.abs(s - r) < w / 2 + 250),
   bare: (s, side) => side > 0 && (within(s, VALLEY, -200) || within(s, [6300, 7300])) || side < 0 && within(s, PEAKS, -200) || within(s, [19750, 20100]),
   paint: (w, x, z, h, slope) => {
