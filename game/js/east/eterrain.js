@@ -205,9 +205,13 @@ export class ETerrain {
       if (C?.coast && sx > .9 && T.view?.(at, (x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h) < 0 ? -1 : 1)) return false;
       return lat > T.width(at) / 2 + 1.1 + sx * 1.4 || y > T.roadY(at) + 7 + sx * 1.4;
     };
+    const paved = tall => ([u, y, v, sx, sy]) => {
+      const T = this.T, x = x0 + u, z = z0 + v, at = T.near(x, z).s, W = T.width(at), p = T.pos(at, W / 2, {}), up = y + sy * tall - T.roadY(at);
+      return up < 0 || y > T.roadY(at) + 2.5 || Math.abs((x - p.x) * Math.cos(p.h) + (z - p.z) * Math.sin(p.h)) > W / 2 + .2 || T.onBridge(at);
+    };
     if (C?.BALD?.some(([a, b]) => { const s = this.T.near(x0 + FC / 2, z0 + FC / 2).s; return s > a && s < b; })) shrubs.length = 0;
     for (const [kind, all] of [[tufts, list], [bushes, shrubs]]) {
-      const items = C?.MOUND || C?.coast ? all.filter(open) : all;
+      const items = (C?.MOUND || C?.coast ? all.filter(open) : all).filter(paved(kind === bushes ? 1.15 : .95));
       if (!items.length) continue;
       const im = new THREE.InstancedMesh(kind.g, kind.mat, items.length);
       items.forEach(([x, y, z, sx, sy, ry, t], k) => { D.position.set(x - mid, y, z - mid); D.rotation.y = ry; D.scale.set(sx, sy, sx); D.updateMatrix(); im.setMatrixAt(k, D.matrix); im.setColorAt(k, tint.setRGB(.7 + t * .55, .78 + t * .38, .68 + (1 - t) * .28)); });

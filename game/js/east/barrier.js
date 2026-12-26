@@ -5,6 +5,7 @@ import { C, CENTRAL } from './cfg.js';
 import { M } from '../world.js';
 import { MATS } from './eworld.js';
 import { verge } from './real.js';
+import { GUARD, MARK, guardWall } from './guardwall.js';
 
 const col = h => new THREE.Color(h).toArray();
 const STONE = [col('#a5a49a'), col('#8f8e86'), col('#b2afa3')], DARK = col('#66645a'), PAVE = col('#9d9a92'), KERB = col('#b4463a'), DIRT = col('#8a8270');
@@ -67,13 +68,19 @@ export function barriers(world, q) {
     }
     for (const { kind, a, b } of runs) {
       if (!kind || kind === 'none') continue;
-      const line = (rows, mat, color) => strip(s => rows.map(([o, y]) => [d(s, o), Y(s) + y, color]), mat, { a, b, uv: (s, x, y) => [s / 4, (x + y) / 3] });
+      const dress = GUARD && kind !== 'town' && kind !== 'closed' && kind !== 'tunnel' ? guardWall() : null, base = Math.floor(s0 / 16000) * 16000, high = (s, x, y) => y - Y(s) + Math.abs(x - d(s, 0));
+      const line = (rows, mat, color, p = a, z = b, lift = 0) => strip(s => rows.map(([o, y]) => [d(s, o), Y(s) + y, color]), mat, { a: p, b: z, uv: mat === dress ? (s, x, y) => [s - base, high(s, x, y) + lift] : (s, x, y) => [s / 4, (x + y) / 3] });
       const each = (step, o, y, w, h, c) => { for (let s = Math.ceil(a / step) * step; s < b; s += step) posts.push([s, d(s, o), Y(s) + y, w, h, w, 0, c]); };
+      const ends = dress && MARK[kind] ? [a, b].map((v, k) => !MARK[barrierKind(world, clamp(Math.round((v + (k ? 2.5 : -2.5)) / 5) * 5, 0, T.length - 1), side, q.ground)]) : [false, false];
       const solid = (rows, mat, color) => {
-        line(rows, mat, color);
-        for (const s of [a, b]) {
+        if (dress && (mat === M.conc || kind === 'cut' || kind === 'moss')) mat = dress, color = undefined;
+        const tip = mat === dress ? Math.min(1.6, (b - a) / 2) : 0, p = ends[0] ? a + tip : a, z = ends[1] ? b - tip : b;
+        line(rows, mat, color, p, z);
+        if (ends[0]) line(rows, mat, color, a, p, MARK[kind]);
+        if (ends[1]) line(rows, mat, color, z, b, MARK[kind]);
+        for (const [e, s] of [a, b].entries()) {
           const v = [], u = [], c = [];
-          for (const [o, y] of rows) { const p = at(s, d(s, o), Y(s) + y); v.push(p.x, p.y, p.z); u.push(o, y / 3); if (color) c.push(...color); }
+          for (const [o, y] of rows) { const p = at(s, d(s, o), Y(s) + y); v.push(p.x, p.y, p.z); u.push(...mat === dress ? [s - base + o, y + o + (ends[e] ? MARK[kind] : 0)] : [o, y / 3]); if (color) c.push(...color); }
           const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); if (color) g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
           g.setIndex(rows.slice(2).flatMap((_, k) => [0, k + 1, k + 2])); g.computeVertexNormals(); const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; group.add(mesh);
         }
