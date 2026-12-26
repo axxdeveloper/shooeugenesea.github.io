@@ -6,6 +6,7 @@ const PRESETS = {
   A: { fire: [140, 400], orders: [.32, .85, .28, .95, .28, .8, .7, .42, .45, .25, .24, .14, .1, .07, .04, .03], breath: .6, jit: .012, lp: [650, 700, 500], form: [[125, 1, 2], [330, 1.3, 1.5], [700, 1.6, 2], [1250, 2, 1]], hum: .05, bite: .06, gain: 2.2 } };
 const ORDERS = [1 / 3, .5, 2 / 3, 1, 4 / 3, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9], RATE = 24000, WAVE = Float32Array.from({ length: 4096 }, (_, i) => Math.sin(i / 4096 * 2 * Math.PI));
 const LOAD = [{ tilt: -.3, breath: 2.3, jit: 1.6, rms: .1 }, { tilt: 0, breath: 1, jit: 1, rms: .17 }];
+const blank = (ac, n) => ac ? ac.createBuffer(1, n, RATE) : new AudioBuffer({ length: n, sampleRate: RATE });
 const loop = (ac, p, fire, k, bank) => {
   const q = LOAD[k], cycles = Math.round(fire / 6 * (bank ? 2.7 : 2.2)), n = Math.round(cycles * 6 / fire * RATE), x = new Float32Array(n), air = new Float32Array(n);
   let seed = 11 + Math.round(fire) * 7 + k * 3 + bank; const rnd = () => (seed = (seed * 48271) % 2147483647) / 1073741824 - 1;
@@ -21,7 +22,7 @@ const loop = (ac, p, fire, k, bank) => {
   for (let i = 0; i < n + 400; i++) { const at = i % n, beat = .5 + .5 * WAVE[turn[at] * 24576 & 4095]; low += .3 * (rnd() - low); lower += .012 * (low - lower); if (i >= 400 || n < 400) air[at] = (low - lower) * (.35 + beat * beat) * am[at >> 6]; }
   const rms = v => { let mean = 0, e = 0; for (const a of v) mean += a / n; for (let i = 0; i < n; i++) v[i] -= mean, e += v[i] * v[i] / n; return Math.sqrt(e); };
   const ex = rms(x), ea = rms(air), mix = p.breath * q.breath; for (let i = 0; i < n; i++) x[i] = x[i] / ex + air[i] / ea * mix;
-  const buf = ac.createBuffer(1, n, RATE), d = buf.getChannelData(0), e = rms(x); for (let i = 0; i < n; i++) d[i] = Math.tanh(x[i] / e * q.rms * 1.3) / 1.3;
+  const buf = blank(ac, n), d = buf.getChannelData(0), e = rms(x); for (let i = 0; i < n; i++) d[i] = Math.tanh(x[i] / e * q.rms * 1.3) / 1.3;
   return buf;
 };
 const four = (ac, rpm, k, bank) => {
@@ -42,7 +43,7 @@ const four = (ac, rpm, k, bank) => {
   let low = 0, mean = 0; for (const v of x) mean += v / n;
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) { low += (k ? .5 : .28) * (x[i] - mean - low); if (pass) x[i] = low; }
   let power = 0; for (const v of x) power += v * v / n;
-  const buf = ac.createBuffer(1, n, RATE), d = buf.getChannelData(0), gain = (k ? .17 : .09) / Math.sqrt(power);
+  const buf = blank(ac, n), d = buf.getChannelData(0), gain = (k ? .17 : .09) / Math.sqrt(power);
   for (let i = 0; i < n; i++) d[i] = Math.tanh(x[i] * gain * 1.25) / 1.25;
   return buf;
 };
@@ -57,6 +58,12 @@ const room = (ac, sec, dark, early) => {
   return b;
 };
 const node = (ac, type, props, to) => { const q = ac[type](); for (const [k, v] of Object.entries(props)) if (q[k]?.setValueAtTime) q[k].value = v; else q[k] = v; if (to) q.connect(to); return q; };
+const made = new Map(), bandsOf = p => p.bands ? p.bands.map(r => r / 30) : [0, 1, 2, 3].map(i => p.fire[0] * (p.fire[1] / p.fire[0]) ** (i / 3));
+const take = (ac, preset, base, k, b) => { const key = `${preset}|${base}|${k}|${b}`, p = PRESETS[preset]; let q = made.get(key); if (!q) made.set(key, q = p.bands ? four(ac, Math.round(base * 30), k, b) : loop(ac, p, base, k, b)); return q; };
+export function* prepare(preset = PRESET) {
+  if (typeof AudioBuffer !== 'function') return;
+  for (const k of [0, 1]) for (const base of bandsOf(PRESETS[preset])) for (const b of [0, 1]) { try { take(null, preset, base, k, b); } catch { return; } yield; }
+}
 export class Sound {
   constructor(ac, engine, mix, preset = PRESET) {
     this.ac = ac; this.gear = 1; this.cutAt = this.crackAt = -9; this.thr = this.spool = this.calm = this.push = this.wob = 0; this.cover = null; this.downs = 0;
@@ -67,9 +74,9 @@ export class Sound {
     this.roll = []; this.roll[1] = f('lowpass', p.lp[0], -3, this.shelf); this.roll[0] = f('lowpass', p.lp[0], -3, this.roll[1]);
     let head = this.roll[0]; for (const [frequency, Q, gain] of [...p.form].reverse()) head = node(ac, 'createBiquadFilter', { type: 'peaking', frequency, Q, gain }, head);
     this.top = f('highpass', 55, -3, head); this.cut = g(1, this.top);
-    this.bands = p.bands ? p.bands.map(r => r / 30) : [0, 1, 2, 3].map(i => p.fire[0] * (p.fire[1] / p.fire[0]) ** (i / 3));
+    this.bands = bandsOf(p);
     const banks = [side(-.45, this.cut), side(.45, this.cut)];
-    this.layers = [0, 1].map(k => this.bands.map(base => { const gain = [g(0, banks[0]), g(0, banks[1])]; return { base, gain, src: gain.map((to, b) => src(p.bands ? four(ac, Math.round(base * 30), k, b) : loop(ac, p, base, k, b), to, b * .004)) }; }));
+    this.layers = [0, 1].map(k => this.bands.map(base => { const gain = [g(0, banks[0]), g(0, banks[1])]; return { base, gain, src: gain.map((to, b) => src(take(ac, preset, base, k, b), to, b * .004)) }; }));
     const nz = noise(ac, 3.1), hum = (type, freq, q, to = this.all) => { const gain = g(0, to), filter = f(type, freq, q, gain); src(nz, filter, Math.random() * 3).playbackRate.value = .9 + Math.random() * .2; return { gain, filter }; };
     this.intake = hum('bandpass', 700, .7, f('lowpass', 1700, -3, f('lowpass', 2200, -3, this.all))); this.pipe = hum('lowpass', 420, -3); this.whistle = hum('bandpass', 1900, 5); this.tyre = hum('lowpass', 500, -3);
     this.wind = g(0, mix); src(nz, f('lowpass', 850, -3, f('lowpass', 1400, -3, this.wind)));

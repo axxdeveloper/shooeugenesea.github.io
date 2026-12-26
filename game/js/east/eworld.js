@@ -194,7 +194,8 @@ export class EWorld {
     if (!job.gen) { if (this.chunks.get(job.i)?.info !== job.info) return true; const r = job.l.build(job.info); if (!r?.next) return true; job.gen = r; }
     return this.chunks.get(job.i)?.info !== job.info || job.gen.next().done;
   }
-  update(s, o, sync) {
+  update(s, o, sync) { for (const _ of this.work(s, o, sync)); }
+  *work(s, o, sync) {
     uNight.value = night.value;
     const T = this.T, L = this.land, t0 = performance.now(), dt = clamp((t0 - this.last) / 1000, 0, .05); this.last = t0;
     const a = Math.max(0, Math.floor((s - 250) / CH)), b = Math.min(this.cells.length - 1, Math.floor((s + 1300) / CH));
@@ -206,10 +207,10 @@ export class EWorld {
     const P = T.pos(clamp(s + 900, 0, T.length - 1), 0, {}), mids = L.wantMid(P.x, P.z);
     const over = () => !sync && performance.now() - t0 > BUDGET;
     let did = 0;
-    for (const m of mids) { if (did && (!sync || did >= 4)) break; L.midTile(m.i, m.j); did++; }
-    for (const i of order) { if (i > b || this.chunks.has(i) || sync && Math.abs(i - here) > 1) continue; if (did && over()) break; for (const k of this.cells[i]) if (!L.made.has(k)) { if (did && over()) break; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; } if (this.cells[i].some(k => !L.made.has(k)) || did && over()) break; this.chunk(i); did++; }
-    for (const k of want) { if (sync || did && over()) break; if (L.made.has(k)) continue; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; }
-    let n = 0; while (this.builds.length && (sync || !n && !did || !over())) { if (this.step(this.builds[0])) this.builds.shift(); n++; }
+    for (const m of mids) { if (did && (!sync || did >= 4)) break; L.midTile(m.i, m.j); did++; yield; }
+    for (const i of order) { if (i > b || this.chunks.has(i) || sync && Math.abs(i - here) > 1) continue; if (did && over()) break; for (const k of this.cells[i]) if (!L.made.has(k)) { if (did && over()) break; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; yield; } if (this.cells[i].some(k => !L.made.has(k)) || did && over()) break; this.chunk(i); did++; yield; }
+    for (const k of want) { if (sync || did && over()) break; if (L.made.has(k)) continue; L.nearMesh(Math.floor(k / 16384) - 8192, k % 16384 - 8192); did++; yield; }
+    let n = 0; while (this.builds.length && (sync || !n && !did || !over())) { if (this.step(this.builds[0])) this.builds.shift(); n++; yield; }
     for (const c of this.chunks.values()) c.g.position.set(c.o.x - o.x, c.o.y - o.y, c.o.z - o.z);
     L.update(P.x, P.z, o);
     const state = { s, o, dt, night: night.value, clock: t0 / 1000, ...this.ctx };

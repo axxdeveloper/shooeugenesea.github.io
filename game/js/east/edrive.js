@@ -47,12 +47,13 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     }
     flock = k; return true;
   };
-  const reset = () => {
+  const reset = () => { for (const _ of resetting()); };
+  function* resetting() {
     flock = null;
     for (const c of cars) scene.remove(c.g); cars.length = 0;
     const n = Math.round((C?.CARS ?? 9) * dens()), along = C?.CARS ? n : Math.round(n * 4 / 9), all = C?.AGAINST ? along + Math.round(C.AGAINST * dens()) : n;
-    for (let i = 0; i < all; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); }
-  };
+    for (let i = 0; i < all; i++) { const c = driver(Object.assign(makeVehicle(pick(), Math.random()), { dir: i < along ? 1 : -1, on: false, wait: 0, s: 0, d: 0, v: 0 })); scene.add(c.g); cars.push(c); if (!T.oneway(G.s) || c.dir > 0) place(c, true); yield; }
+  }
   const obstacles = self => {
     const out = [];
     for (const r of rivals) if (r.on && r !== self && Math.abs(r.s - self.s) < 260) out.push(r);
@@ -195,7 +196,7 @@ export function makeDrive({ G, T, course, scene, rivals, cars, burst, toast }) {
     }
   }
   return {
-    free: FREEWAY, banned: bannedAt, plan, obstacles, pilot, limit, grid, start, race, traffic, reset,
+    free: FREEWAY, banned: bannedAt, plan, obstacles, pilot, limit, grid, start, race, traffic, reset, resetting,
     seaOpen(world) {
       const s = G.s, c = T.coast(s); if (c.dist > 250 || T.inTunnel(s) || T.inShed(s) || (world.townAt?.(s) ?? 'farm') !== 'farm') return 0;
       const e = c.sign > 0 ? T.width(s) : 0, y = T.roadY(s), p = {}; for (const out of [14, 40]) { T.pos(s, e + c.sign * out, p); const h = world.land.meshY(p.x, p.z); if (h !== null && h > y + .5) return 0; } return world.seaWall?.(s, c.sign) ? 1.8 : 1;

@@ -130,6 +130,16 @@ export class World {
     for (const c of [...this.chunks.values(), ...this.rest.values()]) c.g.position.set(c.o.x - o.x, c.o.y - o.y, c.o.z - o.z);
     for (const [i, c] of this.chunks) for (const m of c.lod) m.visible = i * CH - s < this.lodFar && i * CH - s > -900;
   }
+  *warm(s, o) {
+    if (this.extra?.warm) yield* this.extra.warm(s);
+    this.land ??= new Terrain(this.scene, this.T, M.land); yield; this.land.last = s;
+    for (let n = -1; n !== this.land.made.size;) { n = this.land.made.size; this.land.update(s, o); yield; }
+    this.marks ??= new Landmarks(this.scene, this.T, marks);
+    do { this.marks.update(s, o, false, night.value); yield; } while (this.marks.marks.some(m => m.job));
+    this.rest ??= new Map(); for (const q of this.T.areas) if (s > q.s0 - 3000 && s < q.s1 + 900 && !this.rest.has(q)) { const c = this.makeRest(q); this.scene.add(c.g); this.rest.set(q, c); yield; }
+    const a = Math.floor(s / CH) - (this.T.areas.some(q => s > q.s0 && s < q.s1) ? 2 : 1), b = Math.min(a + this.reach, Math.floor(this.T.length / CH) - 1);
+    for (let i = Math.max(0, a); i <= b; i++) if (!this.chunks.has(i)) { this.chunks.set(i, yield* this.parts(i)); yield; }
+  }
   reset() { this.extra?.reset(); this.job = null; for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); for (const c of this.rest?.values() ?? []) this.drop(c); this.rest?.clear(); }
   drop(c) { this.scene.remove(c.g); c.g.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh && !m.userData.shared) m.geometry.dispose(); if (m.userData.own) { m.material.map.dispose(); m.material.dispose(); } }); }
   build(i) { const g = this.parts(i); let r; do r = g.next(); while (!r.done); return r.value; }
@@ -404,10 +414,10 @@ export class World {
     for (const [s, name, ref] of T.ic) for (const [off, note] of [[1000, '1 公里'], [250, '出口 ↗']]) {
       const q = s - off; if (q < s0 || q >= s0 + CH || T.areas.some(a => q > a.s0 - a.fun - 90 && q < a.s1 + 30 || Math.abs(q - a.s0 + 1000) < 60)) continue; const svc = /服務區/.test(name), end = /端$/.test(name), num = ref.replace('高架', '');
       yield;
-      gantry(q); yield; const p = panel(6.6, 3.3, svc ? '#1c4f9c' : '#00693e', (x, w, h) => { fit(x, name.replace('交流道', ''), w / 2, h * .4, w - 60, 100, 900); fit(x, end && off < 999 ? '終點' : note, w / 2, h * .77, w - 160, 58); if (num) { x.fillStyle = '#ffd23a'; fit(x, num, w - 62, h * .8, 90, 44); } });
+      gantry(q); yield; const p = panel(6.6, 3.3, svc ? '#1c4f9c' : '#00693e', () => {}), c = p.material.map.image, x = c.getContext('2d'), w = c.width, h = c.height; fit(x, name.replace('交流道', ''), w / 2, h * .4, w - 60, 100, 900); yield; fit(x, end && off < 999 ? '終點' : note, w / 2, h * .77, w - 160, 58); if (num) { x.fillStyle = '#ffd23a'; fit(x, num, w - 62, h * .8, 90, 44); }
       put(p, q - .3, W(q) - 1.4, Y(q) + 7.2);
       yield;
-      const n = T.ic.find(v => v[0] > s + 500); if (n && W(q) > 9) put(panel(5, 2.5, '#00693e', (x, w, h) => { fit(x, '國道 1 南下', w / 2, h * .34, w - 60, 62); fit(x, n[1].replace('交流道', '') + ' ' + Math.round((n[0] - q) / 1000) + ' km', w / 2, h * .7, w - 50, 62, 900); }), q - .3, W(q) - 8, Y(q) + 7.2);
+      const n = T.ic.find(v => v[0] > s + 500); if (n && W(q) > 9) { const p = panel(5, 2.5, '#00693e', () => {}), c = p.material.map.image, x = c.getContext('2d'), w = c.width, h = c.height; fit(x, '國道 1 南下', w / 2, h * .34, w - 60, 62); yield; fit(x, n[1].replace('交流道', '') + ' ' + Math.round((n[0] - q) / 1000) + ' km', w / 2, h * .7, w - 50, 62, 900); put(p, q - .3, W(q) - 8, Y(q) + 7.2); }
     }
     yield;
     for (let k = Math.ceil(T.realKm(s0)); k < T.realKm(s0 + CH); k++) { yield; const s = s0 + (k - T.realKm(s0)) / (T.realKm(s0 + CH) - T.realKm(s0)) * CH; if (T.onLoop(s, W(s) + 4) || T.blocked(s, W(s) + 5)) continue; put(panel(1.1, .9, '#00693e', (x, w, h) => fit(x, String(k), w / 2, h * .54, w - 70, 270, 900)), s, W(s) + 4, Y(s) + 2.2); inst(post, M.steel, [[s, W(s) + 4, Y(s) - .3, 1, 2.6, 1]]); }

@@ -39,6 +39,9 @@ export function* stock() {
   onePlate = true;
   for (const type in COLORS) for (let i = 0; i < 600; i++) { const q = model(type, i * .6180339887 % 1); if (!cache[q.key]) q.make(), yield; }
 }
+export function* prebuild() {
+  for (const type in COLORS) for (let i = 0; i < 600; i++) { const was = onePlate; onePlate = true; const q = model(type, i * .6180339887 % 1); onePlate = was; if (!cache[q.key]) q.make(), yield; }
+}
 export function makeVehicle(type, r) {
   const [L, W] = SIZE[type], q = model(type, r).make(), m = materials();
   const g = new THREE.Group(), body = new THREE.Mesh(q.body, m.plain); body.castShadow = body.receiveShadow = true;
