@@ -100,20 +100,21 @@ const roadText = t => { const c = canvas(256, 256 * t.length, (x, w, h) => { x.c
 const vms = t => { const c = canvas(512, 256, (x, w, h) => { x.fillStyle = '#0b0c0b'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffb02e'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 104px ${FONT}`; x.fillText(t.slice(0, 4), w / 2, 72); x.fillStyle = '#7dff5a'; x.fillText(t.slice(4), w / 2, 188); x.fillStyle = 'rgba(0,0,0,.45)'; for (let i = 0; i < 512; i += 5) x.fillRect(i, 0, 1.5, h); for (let i = 0; i < 256; i += 5) x.fillRect(0, i, w, 1.5); }); const m = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.9), new THREE.MeshBasicMaterial({ map: c })); m.userData.own = true; return m; };
 export const tools = { canvas, fit, panel, unit, TREES, hedge, palm, lampPole, lampHead };
 const marks = { TREES, palm, leaf: M.leaf, prop: M.prop };
+{ const x = document.createElement('canvas').getContext('2d'); for (const w of [700, 900]) { x.font = `${w} 64px ${FONT}`; x.measureText('國道南下北上交流道服務區公里出口終點系統收費'); } }
 const tint = ['#ffffff', '#d5e4bc', '#bfd0a4', '#ece2b4', '#a9c0a0', '#f2f6e2'].map(h => new THREE.Color(h));
 const WHITE = new THREE.Color(1, 1, 1), SPLIT = new Map(['steel', 'seam', 'white', 'conc'].map(k => [M[k], M[k + 'Inst'] = M[k].clone()]));
 const tank = merge([cyl(.5, .5, .75, 0, .62, 0, '#c9ced1', 10), cyl(.12, .5, .18, 0, 1.08, 0, '#aab1b5', 10), box(.8, .26, .8, 0, .13, 0, '#6d6e6c')]);
 const house = new THREE.CylinderGeometry(.5, .5, 1, 9, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), film = std({ color: '#d4dbd6', roughness: .35, side: D });
 // Strips that share a material become one mesh per chunk.
-const weld = g => {
+const weld = function* (g) {
   const sets = new Map();
   for (const m of [...g.children]) if (m.isMesh && !m.isInstancedMesh && !m.userData.own && !m.userData.shared && !m.position.lengthSq() && !m.rotation.x && !m.rotation.y) { const k = m.material.id + Object.keys(m.geometry.attributes).sort().join() + m.receiveShadow; (sets.get(k) ?? sets.set(k, []).get(k)).push(m); }
   for (const list of sets.values()) {
     if (list.length < 2) continue;
-    const out = new THREE.BufferGeometry(), first = list[0].geometry, ix = []; let base = 0;
+    const out = new THREE.BufferGeometry(), first = list[0].geometry, verts = list.reduce((n, m) => n + m.geometry.attributes.position.count, 0), ix = new (verts > 65535 ? Uint32Array : Uint16Array)(list.reduce((n, m) => n + m.geometry.index.count, 0)); let base = 0, end = 0;
     for (const name in first.attributes) { const a = new Float32Array(list.reduce((n, m) => n + m.geometry.attributes[name].array.length, 0)); let at = 0; for (const m of list) { a.set(m.geometry.attributes[name].array, at); at += m.geometry.attributes[name].array.length; } out.setAttribute(name, new THREE.BufferAttribute(a, first.attributes[name].itemSize)); }
-    for (const { geometry } of list) { const q = geometry.index.array; for (let i = 0; i < q.length; i++) ix.push(q[i] + base); base += geometry.attributes.position.count; geometry.dispose(); }
-    out.setIndex(ix); const m = new THREE.Mesh(out, list[0].material); m.receiveShadow = list[0].receiveShadow; m.renderOrder = list[0].renderOrder; g.remove(...list); g.add(m);
+    for (const { geometry } of list) { const q = geometry.index.array; for (let i = 0; i < q.length; i++) ix[end++] = q[i] + base; base += geometry.attributes.position.count; geometry.dispose(); }
+    out.setIndex(new THREE.BufferAttribute(ix, 1)); const m = new THREE.Mesh(out, list[0].material); m.receiveShadow = list[0].receiveShadow; m.renderOrder = list[0].renderOrder; g.remove(...list); g.add(m); yield;
   }
 };
 export class World {
@@ -153,6 +154,7 @@ export class World {
       const k = geo.id + ':' + mat.id + ':' + !!shadow + !!own; (batch.get(k) ?? batch.set(k, { geo, mat, shadow, own, list: [] }).get(k)).list.push(...list);
     };
     const flush = function* () { let done = 0; for (const { geo, mat, shadow, own, list } of batch.values()) {
+      yield;
       if (++done % 4 === 0) yield; const m = new THREE.InstancedMesh(geo, SPLIT.get(mat) ?? mat, list.length);
       list.forEach(([s, d, y, sx = 1, sy = 1, sz = 1, ry = 0, c], k) => { T.pos(s, d, P); X.position.set(P.x - o.x, y - o.y, P.z - o.z); X.rotation.set(sy < .01 && sz > 1.5 ? Math.atan((T.roadY(s + 2) - T.roadY(s - 2)) / 4) : 0, ry - P.h, 0, 'YXZ'); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); m.setColorAt(k, c || WHITE); });
       m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); if (mat === leafMat && !own) lod.push(m);
@@ -176,8 +178,11 @@ export class World {
     const flank = s0 + 200 < T.e0, od = s => -2.4 - W(s) - 3, near = T.ic.filter(q => /交流道|轉接道/.test(q[1]) && q[0] > s0 - 1200 && q[0] < s0 + CH + 1200), aux = s => near.some(q => s > q[0] - 550 && s < q[0] + 450) || s > 300 && s < 700;
     const steepUp = !elev && Math.max(T.at(T.up, s0), T.at(T.up, s0 + CH)) > .3, style = noise(i * .37, 4.2), city = z.b > .55 || flank;
     carriageway(strip, W, Y, span, ruv, s0);
+    yield;
     line(-.1, .16, M.yellow); line(s => W(s) + .1, .18, M.white);
+    yield;
     for (let k = 1; k < 5; k++) { for (let s = s0 + 2; s < s0 + CH; s += 10) if (k < T.laneCount(s) - (aux(s) ? 1 : 0)) dash(k * LANE, s, Y(s)); for (let s = s0 + 1; s < s0 + CH; s += 4) if (k === T.laneCount(s) - 1 && aux(s)) dashes.push([s, k * LANE, Y(s) + .02, .32, .006, 2]); }
+    yield;
     strip(12.5, s => hard(nj(-1.3)(s)), M.conc, cuv);
     const lamps = [], heads = [], twins = [], lit = T.lit(s0 + 1), piers = [], flares = [], hedges = [];
     // box-girder viaduct: haunched soffit, parapets, flared piers
@@ -190,27 +195,36 @@ export class World {
       for (let s = s0 + 20; s < s0 + CH; s += 40) if (at(s)) { const [l, r, y] = at(s), c = (l + r) / 2, g0 = G(s) - .5, t = y - soffit(s); if (t - g0 > 5.2) { piers.push([s, c, g0, 2.5, t - 4.2 - g0 + .05, 2.1]); flares.push([s, c, t - 4.2]); } else if (t > g0) piers.push([s, c, g0, 4.4, t - g0, 2.1]); }
       for (let s = s0 + 40; s < s0 + CH; s += 80) if (at(s)) { const q = at(s); lamps.push([s, q[1] - .1, q[2] + 1]); heads.push([s, q[1] - .1, q[2] + 1]); }
     };
+    yield;
     if (s0 < T.e1) { viaduct(s => T.deckL(s), true); if (!elev) viaduct(s => T.deckR(s), true); }
     yield;
     // Wugu: a second, higher viaduct on the left
     if (flank && s0 < 9200) viaduct(s => { const q = T.deckL(s), k = smooth(600, 1800, s) * (1 - smooth(7600, 9000, s)); return k < .03 || !q ? null : [q[0] - 14, q[0] - 3, q[2] + 7 * k - 1]; }, true);
+    yield;
     if (elev) {
       const open = T.areas.filter(r => r.ramp).map(r => r.mouth[0]), lip = s => open.some(([a, b]) => s > a && s < b) ? .04 : 1;
       { let a = s0; for (const [p, q] of [...[...open, joinGap].sort((x, y) => x[0] - y[0]).filter(([p, q]) => q > s0 && p < s0 + CH), [s0 + CH, s0 + CH]]) { strip(12.5, s => hard(nj(s => W(s) + 3.1, 1.1)(s)), M.conc, cuv, null, a, p); strip(12.5, s => [[W(s) + 3.05, Y(s) + 1.4], [W(s) + 3.05, Y(s) + 1.5]], M.steel, null, null, a, p); a = Math.max(a, q); } }
+      yield;
       viaduct(s => [-1.65, W(s) + 3.45, Y(s) - .06, lip(s)], false, false);
       const gy = s => G(s) + .3; strip(12.5, s => span(-34, -5, gy(s)), M.road, ruv); strip(12.5, s => { const y = gy(s); return [[-19.9, y], [-19.8, y + .85], [-19.4, y + .85], [-19.3, y]]; }, M.conc, cuv); line(-20.6, .16, M.yellow, .03, gy); line(-18.6, .16, M.yellow, .03, gy); line(-7, .16, M.white, .03, gy); line(-32, .16, M.white, .03, gy);
+      yield;
       for (let s = s0 + 2; s < s0 + CH; s += 10) { for (const d of [-14.9, -11, -24.4, -28.2]) dash(d, s, gy(s)); const q = T.deckL(s); if (q) for (const k of [1, 2]) dash(q[1] - k * LANE - .6, s, q[2]); }
+      yield;
       for (let s = s0; s < s0 + CH; s += 3) hedges.push([s, -19.6, gy(s) + .7, .8, .75, 1, 0]);
     } else {
+      yield;
       strip(6.25, s => span(od(s), -1.4, Y(s)), M.road, ruv); line(-2.5, .16, M.yellow); line(s => -2.6 - W(s), .18, M.white);
+      yield;
       for (let s = s0 + 2; s < s0 + CH; s += 10) for (let k = 1; k < T.laneCount(s); k++) dash(-2.5 - k * LANE, s, Y(s));
       // median: hedge or anti-glare panels
       const green = !wet && (s0 > 150000 ? noise(i * .19, 1.3) > .2 : s0 > 9500 && s0 < 21000 ? false : style > .55);
+      yield;
       if (green) { strip(6.25, s => { const y = Y(s), k = (within(PADDY, s) ? .2 : .42) + .12 * noise(s / 3.1, 4); return [[-1.55, y + .8], [-1.57, y + .8 + .5 * k], [-1.42, y + .86 + .6 * k], [-1.16, y + .84 + .62 * k], [-1.04, y + .8 + .45 * k], [-1.06, y + .8]]; }, M.hedge, (s, d, y, j) => [(s - s0) / 4, j * .3]); for (let s = s0 + 1; s < s0 + CH; s += 1.25) { const low = within(PADDY, s) ? .45 : 1; hedges.push([s + R() * .5, -1.3 + (R() - .5) * .3, Y(s) + .95 + R() * .25 * low - (1 - low) * .2, (.36 + R() * .12) * (low + .2), (.34 + R() * .18) * low, .5, R() * 6]); } if (noise(i * .53, 7.7) > .6) { const q = []; for (let s = s0 + 2; s < s0 + CH; s += 4) q.push([s, -1.85, Y(s) + .85, 1, 1.25, 1]); inst(slat, M.glare, q); } } else if (!wet || s0 > 190000) { const q = []; for (let s = s0 + .8; s < s0 + CH; s += 1.6) q.push([s, -1.3, Y(s) + .93]); inst(slat, M.glare, q); }
       // edges
       const deco = near.filter(q => !T.areas.some(r => r.sMax > q[0] - (r.ramp ? 450 : 260) && r.sMin < q[0] + (r.ramp ? 700 : 480)) && !T.closed?.some(v => Math.abs(v - q[0]) < 50));
       const gaps = deco.filter(q => !flank && !wet).map(q => [q[0] - 262, q[0] - 95, q[0] + 60, q[0] + 215]).concat(T.areas.filter(q => q.s1 > s0 - 900 && q.s0 < s0 + CH + 900).map(q => [...q.mouth[0], ...q.mouth[1]])).concat([[...forkGap, ...forkGap], [...joinGap, ...joinGap]]);
       const solid = []; { let a = s0; for (const [p, q] of gaps.flatMap(q => [[q[0], q[1]], [q[2], q[3]]]).sort((x, y) => x[0] - y[0])) { if (p > a) solid.push([a, p]); a = Math.max(a, q); } if (a < s0 + CH) solid.push([a, s0 + CH]); }
+      yield;
       for (const q of T.areas) if (!q.ramp && q.sMax > s0 && q.sMin < s0 + CH) for (let k = solid.length - 1; k >= 0; k--) { const [a, b] = solid[k], keep = []; for (let t = a, from = null; ; t = Math.min(b, t + 2)) { const p = T.pos(t, W(t) + 3.3, P), open = t > q.sMin && t < q.sMax && q.dist(p.x, p.z) < 9.2; if (!open) from ??= t; if (from != null && (open || t >= b)) { if (t - from > 3) keep.push([from, t]); from = null; } if (t >= b) break; } solid.splice(k, 1, ...keep); }
       const kerb = city || wet || steepUp || noise(i * .41, 2.7) > .34, belt = s0 < 1600, vista = s0 > 333000 && s0 < 345000 || s0 > 147000 && s0 < 151500, clearOf = d => { for (let s = s0; s < s0 + CH; s += 8) { const p = T.pos(s, d(s), P); if (hides(T, p.x, p.z, Y(s) + 4)) return false; } return true; }, soundR = clearOf(s => W(s) + 3.7) && !vista && !within(CUTS, s0 + CH / 2) && !within(BELTS, s0 + CH / 2) && !wet && !steepUp && !belt && (s0 < 2800 || (z.b > .6 && R() > .35) || s0 > 98000 && s0 < 132000 && noise(i * .31, 3.3) > .6), soundL = !vista && !wet && !steepUp && city && noise(i * .29, 8.8) > .45 && clearOf(s => -2.4 - W(s) - 3.6);
       noisy = [soundR, soundL];
@@ -219,23 +233,35 @@ export class World {
     yield;
       // retaining wall at the foot of real cut slopes
       for (const k of [1, -1]) { const off = s => k > 0 ? W(s) + 6.5 : od(s) - 4.5, rise = s => T.blocked(s, off(s)) || T.areas.some(q => s > q.sMin - 60 && s < q.sMax + 60) ? 0 : clamp(T.ground(s, off(s) + k * 8) - Y(s) - .4, 0, 4); if (flank && k < 0 || near.length || [0, .25, .5, .75, 1].some(t => { const p = T.pos(s0 + t * CH, off(s0 + t * CH), P); return hides(T, p.x, p.z, Y(s0 + t * CH) + 3); }) || k > 0 && (sight(s0 + CH / 2, 1) || CUTS.some(q => s0 + CH > q[0] && s0 < q[1])) || noise(i * .21, 9 + k) < .58 || ![0, .25, .5, .75, 1].some(t => rise(s0 + t * CH) > 1)) continue; strip(12.5, s => { const d = off(s), h = rise(s), y = Y(s) - (h < .5 ? 1.8 : .3); return hard([[d, y], [d + k * .45, y + h + .3], [d + k * .9, y + h + .3], [d + k * 1.1, Math.min(y + h, T.ground(s, d + k * 1.1))]]); }, M.conc, cuv); cuts[k > 0 ? 0 : 1] = true; }
+      yield;
       for (const [a, b] of solid) {
+        yield;
         if (kerb) { strip(12.5, s => hard(nj(s => W(s) + 3.2, .85)(s)), M.conc, cuv, null, a, b); if (flank && s0 > 9000) strip(12.5, s => [[W(s) + 3.02, Y(s) + .62], [W(s) + 3.08, Y(s) + .82]], M.orange, null, null, a, b); for (let s = Math.ceil(a / 12) * 12; s < b; s += 12) refl.push([s, W(s) + 3.2, Y(s) + .85]); }
         else { strip(12.5, s => [[W(s) + 3.2, Y(s) + .45], [W(s) + 3.26, Y(s) + .54], [W(s) + 3.2, Y(s) + .62], [W(s) + 3.26, Y(s) + .7], [W(s) + 3.2, Y(s) + .8]], M.steel, null, null, a, b); const p = []; for (let s = Math.ceil(a / 4) * 4; s < b; s += 4) p.push([s, W(s) + 3.35, Y(s) - .05]); inst(post, M.steel, p); }
+        yield;
         if (kerb) { strip(12.5, s => [[W(s) + 3.24, Y(s) + 1.06], [W(s) + 3.16, Y(s) + 1.13], [W(s) + 3.24, Y(s) + 1.2], [W(s) + 3.3, Y(s) + 1.13]], M.steel, null, null, a, b); const p = []; for (let s = Math.ceil(a / 3) * 3; s < b; s += 3) p.push([s, W(s) + 3.24, Y(s) + .82, .7, .4, .7]); inst(post, M.steel, p); }
+        yield;
         if (soundR) strip(12.5, s => [[W(s) + 3.7, Y(s) + 3.9], [W(s) + 3.7, Y(s) + .5]], green_ ? M.wallGreen : M.wallGrey, (s, d, y, j) => [(s - s0) / 4, 1 - j], null, a, b);
       }
+      yield;
       if (kerb) for (let s = s0 + 6; s < s0 + CH; s += 24) refl.push([s, -1.3, Y(s) + .962]); inst(reflector, M.amber, refl); inst(bracket, M.steel, refl);
+      yield;
       if (kerb) strip(12.5, s => hard(nj(od, .85)(s)), M.conc, cuv); else strip(12.5, s => [[od(s) - .2, Y(s) + .45], [od(s) - .26, Y(s) + .54], [od(s) - .2, Y(s) + .62], [od(s) - .26, Y(s) + .7], [od(s) - .2, Y(s) + .8]], M.steel);
+      yield;
       if (soundL) strip(12.5, s => [[od(s) - .6, Y(s) + 3.7], [od(s) - .6, Y(s) + .4]], s0 < 6000 ? M.wallGreen : green_ ? M.wallWhite : M.wallGrey, (s, d, y, j) => [(s - s0) / 4, 1 - j]);
+      yield;
       if (wet) { strip(12.5, s => hard([[W(s) + 3.5, Y(s) - .1], [W(s) + 3.5, Y(s) - 1.1], [W(s) + 1, Y(s) - 2.5], [od(s) + 2, Y(s) - 2.5], [od(s) - .4, Y(s) - 1.1], [od(s) - .4, Y(s) - .1]]), M.soffit, cuv); for (let s = s0 + 20; s < s0 + CH; s += 40) for (const c of [W(s) / 2, -W(s) / 2 - 3]) piers.push([s, c, G(s) - 2, 3, Y(s) - G(s), 2]); }
+      yield;
       if (steepUp) for (const f of [s => W(s) + 3.5, s => od(s) - .4]) strip(12.5, s => [[f(s), Y(s)], [f(s), G(s) - 1]], M.soffit, (s, d, y, j) => [(s - s0) / 5, j * 1.4]);
     yield;
       // exit and entry ramps with their own rails, plus gore lines
       for (const q of deco) if (!flank && !wet) for (const [a, b, dir] of [[q[0] - 260, q[0] + 190, 1], [q[0] + 30, q[0] + 480, -1]]) {
         const t = s => dir > 0 ? (s - a) / (b - a) : (b - s) / (b - a), off = s => W(s) + 3.4 - 5.4 + 21 * smooth(0, .95, t(s)) ** 1.25, yy = s => Y(s) + .012 + 5.5 * smooth(.35, 1, t(s)) * (/系統/.test(q[1]) ? 1 : .55), lo = Math.max(a, s0), hi = Math.min(b, s0 + CH); if (hi <= lo) continue;
+      yield;
         strip(10, s => span(off(s), off(s) + 5.4, yy(s)), M.road, ruv, wear, a, b); line2(s => off(s) + 5, .16, yy, a, b); line2(s => off(s) + .4, .16, yy, dir > 0 ? a + 165 : a, dir > 0 ? b : b - 165);
+        yield;
         strip(10, s => [[off(s) + 5.9, yy(s) + .35], [off(s) + 5.97, yy(s) + .55], [off(s) + 5.9, yy(s) + .75]], M.steel, null, null, a, b); strip(10, s => [[off(s) - .5, yy(s) + .75], [off(s) - .57, yy(s) + .55], [off(s) - .5, yy(s) + .35]], M.steel, null, null, dir > 0 ? a + 185 : a, dir > 0 ? b : b - 185);
+        yield;
         for (const e of [-.55, 5.95]) strip(10, s => [[off(s) + e, yy(s)], [off(s) + e + Math.sign(e) * 3.2, Math.min(yy(s), T.ground(s, off(s) + e + Math.sign(e) * 3.2)) - .4]], M.land, (s, d, y, j, p) => [p.x, p.z], null, e < 0 ? (dir > 0 ? a + 230 : a) : a, e < 0 ? (dir > 0 ? b : b - 230) : b);
       }
     yield;
@@ -243,6 +269,7 @@ export class World {
       if (!wet && !flank && !within(CUTS, s0 + CH / 2) && !T.blocked(s0 + 200, W(s0 + 200) + 6) && !T.areas.some(q => s0 + CH > q.sMin - 30 && s0 < q.sMax + 30) && [0, .25, .5, .75, 1].every(t => T.ground(s0 + t * CH, W(s0 + t * CH) + 15.4) - Y(s0 + t * CH) > 1.5) && z.t > .7 && style > .45 && style < .62) strip(12.5, s => [4.8, 7, 9.5, 12, 15.4].map(e => [W(s) + e, T.ground(s, W(s) + e) + .06]), M.grid, (s, d, y, j) => [(s - s0) / 2.6, j * 1.05]);
       // road bridge crossing overhead
       const cross = [...near.filter(q => !flank && q[0] + 20 >= s0 && q[0] + 20 < s0 + CH).map(q => q[0] + 20), ...(!flank && !wet && !steepUp && !near.length && i % 9 === 4 && !T.blocked(s0 + 180, W(s0 + 180) + 6) ? [s0 + 180] : [])];
+      yield;
       for (const s of cross) { const y = Y(s) + 6, sk = (noise(i, 2.2) - .5) * .5, w = W(s), c = 0, L = 2 * (w + 34); inst(unit, M.soffit, [[s, c, y, L, 1.5, 9.5, sk], [s - 4.7, c, y + 1.5, L, .95, .25, sk], [s + 4.7, c, y + 1.5, L, .95, .25, sk], ...[w + 6.5, -w - 9.5].flatMap(d => [[s, d, G(s) - .5, 1.1, y - G(s) + .5, 6.5, sk]])], true); inst(unit, M.road2, [[s, c, y + 1.5, L, .02, 9.2, sk]]); for (const k of [-1, 1]) piers.push([s, k * (w + 34), G(s) - 2, 16, 8.6, 10]); inst(unit, M.steel, [[s - 4.7, c, y + 2.7, L, .07, .07, sk], [s + 4.7, c, y + 2.7, L, .07, .07, sk]]); }
       // painted road names
       const word = near.find(q => q[0] - 420 >= s0 && q[0] - 420 < s0 + CH); if (word || i % 5 === 2) { const s = word ? word[0] - 420 : s0 + 210, d = (T.laneCount(s) - .5) * LANE; put(roadText(word ? word[1].replace(/交流道$/, '交流道') : i % 2 ? '中山高速公路' : '國道1號'), s, d, Y(s) + .035, Math.atan((Y(s + 6) - Y(s - 6)) / 12)); }
@@ -250,100 +277,149 @@ export class World {
       if (!wet && i % 13 === 6 && !T.blocked(s0 + 150, W(s0 + 150) + 5) && !T.onLoop(s0 + 150, W(s0 + 150) + 4.6, 12)) { const s = s0 + 150, d = W(s) + 4.6, y = Y(s); inst(unit, M.steel, [[s, d, y - .5, .3, 7.6, .3], [s - .1, d - 1.6, y + 5.1, 4.3, 2.1, .25]]); put(vms(['前方路況正常', '保持安全車距', '注意側風減速', '平面順暢 90'][i % 4]), s - .26, d - 1.6, y + 6.15); }
     }
     { const patches = [], seams = [];
+      yield;
       for (let k = 0; k < 14; k++) { const s = s0 + 10 + R() * (CH - 30), lanes = T.laneCount(s), l = R() * (lanes + .7) | 0, len = 3 + R() ** 2 * 22; if (elev && k > 6) continue; patches.push([s, l < lanes ? (l + .5) * LANE : W(s) + 1.5, Y(s) + .004, l < lanes ? 1.6 + R() * 1.9 : 2.4, .006, len]); if (R() < .6) seams.push([s + len / 2, patches.at(-1)[1], Y(s) + .006, patches.at(-1)[3], .006, .09]); }
+      yield;
       for (let s = s0 + 12; s < s0 + CH; s += 23 + R() * 40) seams.push([s, W(s) / 2 + 1.4, Y(s) + .006, W(s) + 2.8, .005, .06]);
+      yield;
       for (let s = s0; s < s0 + CH; s += 8) { seams.push([s + 4, W(s) + .55, Y(s) + .006, .05, .005, 8]); if (T.laneCount(s) > 2 && noise(s / 260, 1.5) > .5) seams.push([s + 4, LANE * 2 + .2, Y(s) + .006, .04, .005, 8]); }
+      yield;
       inst(unit, M.patch, patches); inst(unit, M.seam, seams); }
+    yield;
     if (!wet && !elev && !flank && s0 < T.length - CH) { const side = noise(i * .13, 2.2) > .5 ? 1 : -1, off = s => side > 0 ? W(s) + 27 : -W(s) - 34, poles = [], arms = [];
+      yield;
       for (let s = s0; s < s0 + CH; s += 40) { const d = off(s), y = T.ground(s, d) - .5; if (T.blocked(s, d) || T.onLoop(s, d) || T.at(T.water, s) > .1) continue; poles.push([s, d, y, .3, 12, .3]); arms.push([s, d, y + 11.3, 2.2, .14, .14], [s, d, y + 10.4, 1.6, .12, .12]); }
+      yield;
       inst(unit, M.soffit, poles, true); inst(unit, M.steel, arms);
+      yield;
       if (poles.length > 8) for (const [x, h] of [[-1, 11.4], [0, 11.95], [1, 11.4], [.6, 10.5]]) strip(10, s => { const d = off(s) + x, u = (s % 40) / 40, y = T.ground(Math.floor(s / 40) * 40, off(s)) * (1 - u) + T.ground(Math.floor(s / 40) * 40 + 40, off(s)) * u + h - .5 - 2 * u * (1 - u); return [[d, y], [d + .035, y + .035]]; }, M.seam); }
+    yield;
     if (piers.length) inst(unit, M.soffit, piers, true); inst(flare, M.soffit, flares, true); inst(hedge, M.leaf, hedges); inst(unit, M.white, dashes);
+    yield;
     if (lit) for (let s = s0 + 20; s < s0 + CH; s += 40) { if (!elev && !wet && city && s0 < 9000 || !elev && z.b > .85) twins.push([s, -1.3, Y(s) + .8]); else { lamps.push([s, W(s) + 3.5, Y(s)]); heads.push([s, W(s) + 3.5, Y(s)]); } }
+    yield;
     inst(lampPole, M.prop, lamps); inst(lampHead, M.lamp, heads); inst(lampTwin, M.prop, twins); inst(twinHead, M.lamp, twins);
     yield;
     // scenery
     const ponds = [], banks = [];
+    yield;
     if (!wet && z.p > .35) for (const side of [-1, 1]) for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) {
       const s = s0 + a * 66 + 33, d = side > 0 ? W(s) + 44 + b * 48 : -(s0 < T.e1 ? 92 : 62) - b * 48, y = T.ground(s, d); if (noise(s / 500, d / 260) < .56 || R() < .25 || T.near(T.pos(s, d, P).x, P.z).dist < 30 || Math.abs(T.ground(s + 30, d) - y) + Math.abs(T.ground(s - 30, d) - y) > 1.2) continue;
       ponds.push([s, d, y - .7, 38, 1, 54, 0, col(R() < .5 ? '#33524f' : '#3f5a44')]); for (const k of [-1, 1]) banks.push([s, d + k * 20.5, y - .4, 3.4, 1.1, 60], [s + k * 29.5, d, y - .4, 44, 1.1, 3.4]);
     }
+    yield;
     inst(unit, M.pond, ponds); inst(unit, M.conc, banks);
     const trees = [[], [], []], palms = [], builds = [], sheds = [], signs = [[], [], [], []], roofs = [], tanks = [], huts = [], films = [], rural = z.f > .45, hue = ['#ffffff', '#f4ecda', '#dde5e8', '#f4e0d2', '#d6cdbd', '#fffaee', '#dcbcac', '#ccdacc', '#efe2b8'].map(col), tin = ['#ffffff', '#e4ecf0', '#c2d4e8', '#f2f2ec', '#cfe0d4'].map(col), rh = ['#3f7f63', '#3c6f9b', '#a4463a', '#8f9698', '#c2c6c4'].map(col);
+    yield;
     if (!wet) {
       const L0 = s0 < T.e1 ? 60 + (s0 < 9200 && flank ? 6 : 0) : W(s0) + 15, R0 = flank ? 23 : 14, wood = clamp(z.t * 1.15 - z.f * .5 - z.b * .35, .06, 1), tallL = flank && s0 > 9000;
+      yield;
       for (let k = 0, n = 22 + wood * 170; k < n; k++) { const side = R() < .5 ? -1 : 1, s = s0 + R() * CH, e = R() < .55 ? R() ** 1.5 * 34 : 20 + R() ** 1.4 * 300, d = side > 0 ? W(s) + R0 + e : -L0 - e, q = .8 + R() * .6, type = (side < 0 && tallL && e < 40) || R() < .07 ? 1 : R() < .5 ? 0 : 2; if (near.some(v => side > 0 && s > v[0] - 270 && s < v[0] + 490 && e < 16)) continue; trees[type].push([s, d, T.ground(s, d) - .3, q, q * (.85 + R() * .35), q, R() * 6, tint[R() * tint.length | 0]]); }
+      yield;
       if (z.t > .35 && !elev && greenness(s0 + 200) < .35) for (const side of [-1, 1]) for (let s = s0 + 2; s < s0 + CH; s += 4.5) { const d = side > 0 ? W(s) + 14 + R() * 9 : -L0 + 14 - R() * 16, q = .55 + R() * .5; if (side < 0 && flank || noise(s / 120, side * 7) < .5 - z.t * .18 || side > 0 && near.some(v => s > v[0] - 270 && s < v[0] + 490) || side < 0 && d > -W(s) - 9) continue; trees[R() < .5 ? 0 : 2].push([s + R() * 3, d, T.ground(s, d) - .8, q, q * (.9 + R() * .5), q, R() * 6, tint[R() * tint.length | 0]]); }
+      yield;
       for (let k = 0, n = z.p * 34; k < n; k++) { const side = R() < .5 ? -1 : 1, s = s0 + R() * CH, d = side > 0 ? W(s) + 12 + R() * 150 : -(s0 < T.e1 ? 72 : 45) - R() * 150, q = .8 + R() * .5; palms.push([s, d, T.ground(s, d) - .2, q, q, q, R() * 6]); }
+      yield;
       for (const side of [-1, 1]) for (let k = 0, n = Math.round(z.b * 34); k < n; k++) {
         const s = s0 + (k + R()) / n * CH, gapL = s0 < T.e1 ? 74 : 52, d0 = (s0 < 800 ? 40 : 24) + R() ** 1.3 * 310, d = side > 0 ? W(s) + d0 : -gapL - d0 + 14, y = T.ground(s, d) - 2; if (Math.abs(y + 2 - G(s)) > 35) continue;
+        yield;
         if (side < 0 && s0 > 334000 && s0 < 340000 || sight(s, side)) continue;
         const factory = R() < (z.b > .75 ? .42 : .3) && d0 > 30, w = factory ? 20 + R() * 26 : 9 + R() * 13, dp = factory ? 18 + R() * 24 : 10 + R() * 10, h = 2 + (factory ? 4 + R() * 4 : rural ? 3.5 + R() * 4.5 : (R() < .14 * z.b ? 38 + R() * 42 : 7 + R() ** 1.4 * 22 * (.4 + z.b * .6)));
         (factory ? sheds : builds).push([s, d, y, w, h, dp, (R() - .5) * .3, (factory ? tin : hue)[R() * (factory ? tin : hue).length | 0]]);
+        yield;
         if (factory && d0 < 110 && R() < .3 && y + h + 2 > Y(s) + 4) signs[R() * 4 | 0].push([s, d - side * w / 2, y + h + 3, 1, 1, 1]);
+        yield;
         if (factory) roofs.push([s, d, y + h, w * 1.04, 3, dp * 1.1, sheds.at(-1)[6], rh[R() * rh.length | 0]]); else if (h < 34) { if (rural || R() < .35) roofs.push([s, d, y + h, w * 1.02, 2.4, dp * 1.05, builds.at(-1)[6], rh[R() * rh.length | 0]]); else { for (let t = R() * 3 | 0; t >= 0; t--) { const q = 1.5 + R(); tanks.push([s + (R() - .5) * dp * .7, d + (R() - .5) * w * .7, y + h, q, q * (1 + R() * .5), q]); } if (R() < .6) huts.push([s, d + (R() - .5) * w * .3, y + h, w * (.4 + R() * .5), 2.4 + R(), dp * (.4 + R() * .5), builds.at(-1)[6], rh[R() * rh.length | 0]]); } }
       }
+      yield;
       if (z.b > .6 && !elev) for (const side of [-1, 1]) for (let s = s0 + 4, w; s < s0 + CH - 6; s += w + 1 + R() * 9) {
         w = 7 + R() * 13; if (sight(s, side) || R() > z.b * .8 || noisy[side > 0 ? 0 : 1] && R() < .5 || near.some(v => side > 0 && s > v[0] - 300 && s < v[0] + 530) || side < 0 && s0 > 334000 && s0 < 340000) continue;
         const dp = 8 + R() * 9, d = side > 0 ? W(s) + 8.5 + dp / 2 + R() * 6 : -W(s) - 14 - dp / 2 - R() * 7, y = T.ground(s, d) - .6, shed = R() < .42, h = shed ? 4 + R() * 4 : 7 + R() * 9, c = (shed ? tin : hue)[R() * (shed ? tin : hue).length | 0];
+        yield;
         if (Math.abs(y - G(s)) > 9) continue;
         (shed ? sheds : builds).push([s + w / 2, d, y, dp, h, w, 0, c]);
+        yield;
         if (shed) roofs.push([s + w / 2, d, y + h, dp * 1.05, 2.2, w * 1.04, 0, rh[R() * rh.length | 0]]);
         else { const q = 1.4 + R(); tanks.push([s + 2 + R() * (w - 4), d + (R() - .5) * dp * .6, y + h, q, q * 1.3, q]); if (R() < .65) huts.push([s + w / 2, d, y + h, dp * (.5 + R() * .45), 2.3 + R(), w * (.4 + R() * .55), 0, rh[R() * rh.length | 0]]); }
       }
+      yield;
       if (rural) for (let k = 0; k < 3; k++) { if (R() > .7) continue; const side = R() < .5 ? -1 : 1, s = s0 + R() * 340, d0 = 26 + R() * 130, len = 24 + R() * 22; for (let e = 0, n = 3 + R() * 5 | 0; e < n; e++) { const d = side > 0 ? W(s) + d0 + e * 7.4 : -(s0 < T.e1 ? 74 : 40) - d0 - e * 7.4; films.push([s, d, T.ground(s, d) - .4, 7, 7, len, 0]); } }
+      yield;
       if (z.b > .65) for (let k = 0; k < 5; k++) { const side = R() < .5 ? -1 : 1, s = s0 + (k + R()) * 80, d = side > 0 ? W(s) + 8 + R() * 7 : -W(s) - 15 - R() * 9, y = T.ground(s, d), h = 6 + R() * 6; if (near.some(v => side > 0 && s > v[0] - 290 && s < v[0] + 510) || noisy[side > 0 ? 0 : 1] && h < 8) continue; signs[R() * 4 | 0].push([s, d, y + h, .6, .7 + R() * .4, .7 + R() * .3, (R() - .5) * .25 + side * 1.2]); huts.push([s, d, y - .5, .35, h - 1, .35]); }
     }
     yield;
     if (s0 < 1600) { const q = s => s < 300 ? T.ramp(s) + 1 : 0; for (let k = 0; k < 230; k++) { const s = s0 + R() * CH, d = W(s) + 6 + q(s) + R() * 5.5, h = .55 + R() * .4; trees[R() < .72 ? 2 : 0].push([s, d, T.ground(s, d) - .8, h, h * (.95 + R() * .3), h, R() * 6]); } const low = []; for (let s = s0; s < s0 + CH; s += 1.5) low.push([s, W(s) + 4.7 + q(s) + R() * .5, Y(s) - .1, .9, 1.1 + R() * .8, 1.2, R() * 6]); inst(hedge, M.leaf, low); }
     const bushes = []; if (!wet && !elev) for (let k = 0, n = 70 * (1 - greenness(s0 + 200)); k < n; k++) { const side = R() < .5 ? -1 : 1, s = s0 + R() * CH, d = side > 0 ? W(s) + 5.6 + R() ** 1.4 * 14 : -W(s) - 8 - R() ** 1.4 * 14, q = .6 + R() * .7; if (side > 0 && s < 330 || near.some(v => side > 0 && s > v[0] - 270 && s < v[0] + 490)) continue; bushes.push([s, d, T.ground(s, d) - .2, q, q, q, R() * 6]); }
+    yield;
     inst(hedge, M.leaf, bushes); yield; verge({ T, s0, len: CH, o, inst, group: g, wet, elev, near, walls: (s, side) => noisy[side > 0 ? 0 : 1], cut }); trees.forEach((l, k) => { l = l.filter(([s, d]) => !underDeck(s, d) && !sight(s, Math.sign(d))); inst(TREES[k][0], M.leaf, l, k !== 1); inst(TREES[k][1], M.prop, l); });
+    yield;
     if (!wet && i % 5 === 1 && z.b < .8) { const s = s0 + 120, d = (i % 2 ? 1 : -1) * (120 + R() * 60); inst(pylon, M.prop, [[s, d, T.ground(s, d) - 1, 1, 1, 1, .4]]); }
     yield;
     if (!wet) { const far = [];
+      yield;
       for (let k = 0; k < 420 + greenness(s0 + 200) * 480; k++) { const side = R() < .5 ? -1 : 1, s = s0 + R() * CH, d = side > 0 ? W(s) + 24 + R() * 420 : -(s0 < T.e1 ? 70 : 44) - R() * 420; if (T.ground(s, d) - G(s) < 4.5 || noise(s / 90, d / 70) < .3) continue; const q = 3 + R() * 2.5; far.push([s, d, T.ground(s, d) - .6, q, q * (.9 + R() * .7), q, R() * 6, tint[R() * tint.length | 0]]); }
+      yield;
       if (z.f > .45) for (let k = 0; k < 7; k++) { const side = R() < .5 ? -1 : 1, s = s0 + R() * CH, d = side > 0 ? W(s) + 30 + R() * 340 : -60 - R() * 340, along = R() < .5; for (let e = 0; e < 14; e++) { const a = s + (along ? e * 5 : R()), b = d + (along ? R() : e * 5 * side), q = 2 + R() * 1.6; far.push([a, b, T.ground(a, b) - .5, q, q * (1 + R()), q, R() * 6, tint[R() * tint.length | 0]]); } }
+      yield;
       inst(hedge, M.leaf, far); }
+    yield;
     inst(palm, M.prop, palms); inst(unit, M.build, builds); inst(unit, M.corr, sheds); inst(unit, M.corr, huts); inst(tank, M.prop, tanks); inst(house, film, films); inst(roofGeo, M.roof, roofs); signs.forEach((l, k) => inst(sign, M['bill' + (k + 1)], l));
+    yield;
     if (!wet && !elev) for (const [a, b, walled] of CUTS) {
       const lo = Math.max(a, s0), hi = Math.min(b, s0 + CH); if (hi <= lo) continue;
       const taken = s => s < a || s > b || T.blocked(s, W(s) + 12) || T.onLoop(s, W(s) + 12, 15), rise = s => { let k = 1; for (let e = 8; e <= 56 && k === 1; e += 8) if (taken(s - e) || taken(s + e)) k = (e - 8) / 56; return k; };
       const face = walled ? [[4.6, -.2], [7, 1], [10, 2.6], [10.2, 2.6], [11, 6.4], [11.7, 6.5], [15, 8], [19, 8.2], [25, -.8]] : [[4.6, -.2], [6.5, .2], [9, 1.7], [12.5, 3.9], [14, 4.4], [18, 4.5], [25, -.8]];
       const at = (s, e, k) => { let i = 0; while (i < face.length - 2 && e > face[i + 1][0]) i++; const [x0, y0] = face[i], [x1, y1] = face[i + 1], y = lerp(y0, y1, clamp((e - x0) / (x1 - x0), 0, 1)); return Y(s) + (y > 0 ? y * k : y); };
       const sheet = (from, to, mat, u, v) => strip(8, s => { if (taken(s)) return face.slice(from, to).map(([e]) => [W(s) + e, Y(s) - 1]); const k = rise(s); return face.slice(from, to).map(([e, y]) => [W(s) + e, Y(s) + (y > 0 ? y * k : y)]); }, mat, (s, d, y, j) => [(s - s0) / u, (d - W(s) + y - Y(s)) / v], null, lo, hi);
+      yield;
       if (walled) { sheet(0, 3, M.turf, 14, 10); sheet(2, 6, M.conc, 6, 3); sheet(5, 9, M.turf, 14, 10); } else sheet(0, 7, M.turf, 14, 10);
       const tufts = [], shrubs = [], trees = [], dead = [];
       const set = (list, s, e, q, h = q, sink = .1) => { if (!taken(s)) list.push([s, W(s) + e, at(s, e, rise(s)) - sink, q, h, q, R() * 6, tint[R() * tint.length | 0]]); };
+      yield;
       for (let s = lo; s < hi; s += .7) set(tufts, s, 4.8 + R() * (walled ? 5 : 9), .25 + R() * .35, .2 + R() * .35);
+      yield;
       if (walled) { for (let s = lo + 3; s < hi; s += 9 + R() * 9) set(dead, s, 6 + R() * 3, .8 + R() * .5); for (let s = lo; s < hi; s += 2.6 + R() * 3) set(shrubs, s, 12.5 + R() * 4, .7 + R() * .6, .6 + R() * .6, .3); for (let s = lo; s < hi; s += 14 + R() * 14) set(dead, s, 13 + R() * 4, .5 + R() * .3); }
       else for (let s = lo; s < hi; s += 3.5 + R() * 2.5) if (noise(s / 70, 3.3) > .34) { set(trees, s, 14 + R() * 3.5, .75 + R() * .5, .7 + R() * .45, .4); if (R() < .5) set(shrubs, s + 2, 13 + R() * 2, .6 + R() * .4); }
+      yield;
       inst(PLANTS[3], leafMat, tufts, false, true); inst(PLANTS[0], leafMat, shrubs, false, true); inst(PLANTS[1], leafMat, trees, false, true); inst(bare, M.prop, dead, false, true);
     }
     const flats = PADDY.find(q => s0 + CH > q[0] && s0 < q[1]);
+    yield;
     if (flats && !wet && !elev && !flank) {
       const open = s => T.blocked(s, -W(s) - 20) || T.at(T.water, s) > .05;
+      yield;
       strip(25, s => [-104, -72, -46, -W(s) - 19, -W(s) - 13, -W(s) - 7.5].map(d => [d, T.ground(s, d) + (open(s) ? -.5 : .14)]), M.paddy, (s, d) => [d / 26, (s - s0) / 50], null, flats[0], flats[1]);
       const line = [], shrubs = [];
+      yield;
       for (let s = s0 + R() * 3; s < s0 + CH; s += 3.5 + R() * 3) { if (!within(PADDY, s) || sight(s, -1) || noise(s / 190, 8.1) < .42) continue; const d = -W(s) - 92 - R() * 14, q = .7 + R() * .5; line.push([s, d, T.ground(s, d) - .3, q, q * (.8 + R() * .5), q, R() * 6, tint[R() * tint.length | 0]]); }
+      yield;
       if (flats[0] < 200000) for (let s = s0 + R(); s < s0 + CH; s += 1.8 + R()) { if (!within(PADDY, s) || noise(s / 85, 2.4) < .45) continue; const d = -W(s) - 7.6 - R(), q = .6 + R() * .5; shrubs.push([s, d, T.ground(s, d) - .2, q, q * (.8 + R() * .4), q, R() * 6, tint[R() * tint.length | 0]]); }
+      yield;
       inst(PLANTS[1], leafMat, line, false, true); inst(PLANTS[0], leafMat, shrubs, false, true);
     }
     yield;
     // signs
     const gantry = s => { const w = W(s), y = Y(s), L = w + 5.2; inst(unit, M.steel, [[s, -1.3, y, .35, 8.6, .35], [s, w + 3.7, y, .35, 8.6, .35], [s, w / 2 + 1.2, y + 7.9, L, .2, .2], [s, w / 2 + 1.2, y + 6.5, L, .2, .2], ...Array.from({ length: 9 }, (_, k) => [s, -1 + k * L / 8.4, y + 6.5, .1, 1.5, .1])]); };
+    yield;
     for (const [s, name, ref] of T.ic) for (const [off, note] of [[1000, '1 公里'], [250, '出口 ↗']]) {
       const q = s - off; if (q < s0 || q >= s0 + CH || T.areas.some(a => q > a.s0 - a.fun - 90 && q < a.s1 + 30 || Math.abs(q - a.s0 + 1000) < 60)) continue; const svc = /服務區/.test(name), end = /端$/.test(name), num = ref.replace('高架', '');
-      gantry(q); const p = panel(6.6, 3.3, svc ? '#1c4f9c' : '#00693e', (x, w, h) => { fit(x, name.replace('交流道', ''), w / 2, h * .4, w - 60, 100, 900); fit(x, end && off < 999 ? '終點' : note, w / 2, h * .77, w - 160, 58); if (num) { x.fillStyle = '#ffd23a'; fit(x, num, w - 62, h * .8, 90, 44); } });
+      yield;
+      gantry(q); yield; const p = panel(6.6, 3.3, svc ? '#1c4f9c' : '#00693e', (x, w, h) => { fit(x, name.replace('交流道', ''), w / 2, h * .4, w - 60, 100, 900); fit(x, end && off < 999 ? '終點' : note, w / 2, h * .77, w - 160, 58); if (num) { x.fillStyle = '#ffd23a'; fit(x, num, w - 62, h * .8, 90, 44); } });
       put(p, q - .3, W(q) - 1.4, Y(q) + 7.2);
+      yield;
       const n = T.ic.find(v => v[0] > s + 500); if (n && W(q) > 9) put(panel(5, 2.5, '#00693e', (x, w, h) => { fit(x, '國道 1 南下', w / 2, h * .34, w - 60, 62); fit(x, n[1].replace('交流道', '') + ' ' + Math.round((n[0] - q) / 1000) + ' km', w / 2, h * .7, w - 50, 62, 900); }), q - .3, W(q) - 8, Y(q) + 7.2);
     }
-    for (let k = Math.ceil(T.realKm(s0)); k < T.realKm(s0 + CH); k++) { const s = s0 + (k - T.realKm(s0)) / (T.realKm(s0 + CH) - T.realKm(s0)) * CH; if (T.onLoop(s, W(s) + 4) || T.blocked(s, W(s) + 5)) continue; put(panel(1.1, .9, '#00693e', (x, w, h) => fit(x, String(k), w / 2, h * .54, w - 70, 270, 900)), s, W(s) + 4, Y(s) + 2.2); inst(post, M.steel, [[s, W(s) + 4, Y(s) - .3, 1, 2.6, 1]]); }
+    yield;
+    for (let k = Math.ceil(T.realKm(s0)); k < T.realKm(s0 + CH); k++) { yield; const s = s0 + (k - T.realKm(s0)) / (T.realKm(s0 + CH) - T.realKm(s0)) * CH; if (T.onLoop(s, W(s) + 4) || T.blocked(s, W(s) + 5)) continue; put(panel(1.1, .9, '#00693e', (x, w, h) => fit(x, String(k), w / 2, h * .54, w - 70, 270, 900)), s, W(s) + 4, Y(s) + 2.2); inst(post, M.steel, [[s, W(s) + 4, Y(s) - .3, 1, 2.6, 1]]); }
+    yield;
     if (i % 7 === 3 && !wet && !T.blocked(s0 + 230, W(s0 + 230) + 20) && !T.onLoop(s0 + 230, W(s0 + 230) + (flank ? 34 : 20), 16)) {
       const s = s0 + 230, d = W(s) + (flank ? 34 : 20), y = T.ground(s, d) - 1, top = Math.max(Y(s) + (flank ? 17 : 8), y + 13);
+      yield;
       inst(unit, M.steel, [[s, d, y, 1.1, top - y, 1.1], [s - .5, d, top - .4, 14.6, 7.6, .5]]); put(new THREE.Mesh(new THREE.PlaneGeometry(14, 7), M['bill' + (Math.floor(i / 7) % 4 + 1)]), s - .9, d, top + 3.4);
     }
+    yield;
     if (i % 17 === 9 && !T.onLoop(s0 + 200, W(s0 + 200) + 3.7, 12)) { const s = s0 + 200; gantry(s); inst(unit, M.white, Array.from({ length: T.laneCount(s) }, (_, k) => [s - .4, (k + .5) * LANE, Y(s) + 5.9, .7, .5, .8])); inst(unit, M.beacon, [[s, .5, Y(s) + 6.1, .15, .15, .15]]); }
-    yield; yield* flush(); yield; weld(g); this.scene.add(g); return { g, o, lod };
+    yield; yield* flush(); yield; yield* weld(g); this.scene.add(g); return { g, o, lod };
   }
 }
 const K = [ // position 0..1, zenith, horizon, sun colour, sun, ambient, sun height, sun east(+)/west(-), night

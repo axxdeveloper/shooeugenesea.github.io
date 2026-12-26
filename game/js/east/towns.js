@@ -332,7 +332,7 @@ export function building(K, D, st, R, w, d, floors, opts = {}) {
     for (const x of [xa - .05, xb - .01]) D.box(x, x + .06, y0 - .02, y1, 0, .07, '#a9aaa4', 'ktb');
   }
   const depthBays = Math.max(1, Math.round(d / 4.5)), dw = d / depthBays;
-  for (const dir of [-1, 1]) for (let i = 0; i < depthBays; i++) for (let j = 0; j < floors; j++) K.side(-d + i * dw, -d + (i + 1) * dw, j ? H1 + (j - 1) * H : 0, H1 + j * H, dir * w / 2, dir, wall, TILE(R() < .4 ? (up === 2 || up === 9 ? 0 : up) : R() < .5 ? 11 : 12), roomGlow(R() < .33 ? .75 : 0, K, i + 17, j));
+  for (const dir of [-1, 1]) for (let i = 0; i < depthBays; i++) for (let j = 0; j < floors; j++) K.side(-d + i * dw, -d + (i + 1) * dw, j ? H1 + (j - 1) * H : 0, H1 + j * H, dir * w / 2, dir, wall, TILE(R() < .4 ? (up === 2 || up === 9 ? 0 : up) : R() < .88 ? 11 : 12), roomGlow(R() < .33 ? .75 : 0, K, i + 17, j));
   K.quad([-x0, 0, -d], [x0, 0, -d], [x0, top, -d], [-x0, top, -d], wall, TILE(12));
   const tiled = R() < (st.tiled ?? 0) && floors < 4;
   if (tiled) roofGable(K, w, top, d, pick(R, ROOF));

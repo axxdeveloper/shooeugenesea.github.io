@@ -6,7 +6,7 @@ import { C } from '../east/cfg.js';
 import { HOUSES, TURBINES, RIVERS } from './houses.js';
 import { CROWD, soul } from '../crowd.js';
 import { PLANTS, leafMat } from '../verge.js';
-import { streetPlan, streetFront, streetLamp, streetMesh, uStreet } from '../east/street.js';
+import { streetPlan, Stamps, stampFront, stampLamp, uStreet } from '../east/street.js';
 const colored = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
 const lumpy = (g, amt, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * Math.sin(x * 9.1 + y * 5.3 + seed) * Math.sin(z * 7.7 + x * 3.9 + seed * 2); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
 
@@ -329,27 +329,25 @@ export default function (world) {
   const ONE_ = ['green', 'yellow', 'water', 'green', 'stubble', 'water', 'green', 'yellow'], TWO = ['veg', 'garlic', 'net', 'peanut', 'green', 'veg', 'water', 'yellow', 'garlic', 'net'];
   const COLS = PADDY;
   function* build(q) {
-    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { grass: [], veg: [], lantern: [], palm: [] }, M = new Mass(), W = new Mass(), G2 = new Signs(), K = new Kit();
+    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { grass: [], veg: [], lantern: [], palm: [] }, M = new Mass(), W = new Mass(), G2 = new Signs(), K = new Stamps();
     const pick = a => a[R() * a.length | 0];
     const at = (s, d) => { const p = T.pos(clamp(s, 0, T.length - 1), d, P); return [p.x, p.z]; };
     const put = (kind, x, y, z, k, yaw, c) => lists[kind].push([x, y, z, k, k, k, yaw, c]);
-    let made = 0;
     for (const l of lots) {
       if (l.s < s0 || l.s >= s1 || world.roadDist(l.x, l.z) < 2) continue;
       const y = q.groundAt(l.x, l.z); if (y < .8) continue;
       const roadY = T.roadY(l.s), base = Math.max(y, roadY - .4);
       if (l.spec) {
         const out = 1.2 - l.spec.set;
-        K.at(l.x - o.x + Math.sin(l.yaw) * out, base - o.y, l.z - o.z + Math.cos(l.yaw) * out, l.yaw); streetFront(K, l.spec, lite);
-        if (++made % 8 === 0) yield;
+        stampFront(K, l.spec, l.x - o.x + Math.sin(l.yaw) * out, base - o.y, l.z - o.z + Math.cos(l.yaw) * out, l.yaw, lite);
         continue;
       }
       M.at(l.x, base, l.z, l.yaw);
       const sign = BUILD[l.kind](M, rng(l.seed));
       if (sign) { const [a, b, c, d, z, name] = sign; G2.at(M.o[0], M.o[1], M.o[2], l.yaw); G2.sign(a, b, c, d, z, Math.max(0, SIGNTEXT.indexOf(name))); }
     }
-    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > .4) { K.at(l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); streetLamp(K); }
-    const fronts = streetMesh(K, !lite); if (fronts) group.add(fronts);
+    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > .4) { stampLamp(K, l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); }
+    const fronts = K.mesh(!lite); if (fronts) group.add(fronts);
     yield;
     const CL = 28, E0 = 3.4, WIDE = 15, ROWN = lite ? 3 : 5;
     for (let s = Math.ceil(s0 / CL) * CL; s < s1; s += CL) for (const side of [-1, 1]) {

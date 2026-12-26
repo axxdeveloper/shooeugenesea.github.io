@@ -51,17 +51,24 @@ const UP = [[9900, '國道 1 號 高架　南下', '往楊梅　中途不下橋'
 const AHEAD = [[NOSE - 2000, '前方 2 公里'], [NOSE - 1000, '前方 1 公里'], [NOSE - 500, '前方 500 公尺'], [NOSE - 45, '分岔點']];
 
 export class Viaduct {
-  constructor(scene, T) { this.scene = scene; this.T = T; this.chunks = new Map(); this.boards = new Map(); }
+  constructor(scene, T) { this.scene = scene; this.T = T; this.chunks = new Map(); this.boards = new Map(); this.job = null; this.budget = 3; }
   update(s, o, sync) {
     const first = Math.floor((NOSE - LEAD) / CH), last = Math.floor(END / CH), a = Math.max(first, Math.floor((s - 600) / CH)), b = Math.min(last, Math.floor((s + 3400) / CH));
     for (const [i, c] of this.chunks) if (i < a || i > b) { this.drop(c); this.chunks.delete(i); }
-    for (let i = a; i <= b; i++) if (!this.chunks.has(i)) { const c = this.build(i); this.chunks.set(i, c); this.scene.add(c.g); if (!sync) break; }
+    const add = (i, c) => { this.chunks.set(i, c); this.scene.add(c.g); };
+    if (sync || this.job && (this.job.i < a || this.job.i > b)) this.job = null;
+    for (let i = a; i <= b; i++) if (!this.chunks.has(i)) {
+      if (sync || i * CH - s < 900) { if (this.job?.i === i) this.job = null; add(i, this.build(i)); if (!sync) break; continue; }
+      if (this.job && this.job.i !== i && !this.chunks.has(this.job.i)) i = this.job.i; else if (this.job?.i !== i) this.job = { i, gen: this.parts(i) };
+      const t = performance.now(); let r; do r = this.job.gen.next(); while (!r.done && performance.now() - t < this.budget); if (r.done) { add(i, r.value); this.job = null; } break;
+    }
     for (const c of this.chunks.values()) c.g.position.set(c.o.x - o.x, c.o.y - o.y, c.o.z - o.z);
   }
-  reset() { for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); }
+  reset() { this.job = null; for (const c of this.chunks.values()) this.drop(c); this.chunks.clear(); }
   drop(c) { this.scene.remove(c.g); c.g.traverse(m => { if (m.isInstancedMesh) m.dispose(); else if (m.isMesh && !m.userData.shared) m.geometry.dispose(); }); }
   board(key, w, h, draw) { let p = this.boards.get(key); if (!p) this.boards.set(key, p = tools.panel(w, h, '#00693e', draw)); const m = p.clone(); m.userData = { shared: true }; return m; }
-  build(i) {
+  build(i) { const g = this.parts(i); let r; do r = g.next(); while (!r.done); return r.value; }
+  *parts(i) {
     const T = this.T, s0 = i * CH, s1 = s0 + CH, g = new THREE.Group(), o = T.pos(s0, 0, {}), P = {}, X = new THREE.Object3D();
     const L = s => edge(s), R = s => edge(s) + width(s), Y = s => T.roadY(s) + lift(T, s), G = s => T.at(T.gy, s), lf = s => lift(T, s);
     const strip = (prof, mat, a0, b0, step = 6.25, uv) => {
@@ -89,8 +96,10 @@ export class Viaduct {
       const y = T.roadY(s), split = s > NOSE - 100;
       gantry(s, -1.5, LINE + width(s) + 2.4, y);
       put(this.board('flat' + when, 9.6, 3, (x, w, h) => { x.fillStyle = '#fff'; tools.fit(x, '平面　林口 桃園', w / 2, h * .3, w - 40, h * .3, 900); tools.fit(x, '↑　↑　↑', w / 2, h * .62, w - 40, h * .28, 900); x.fillStyle = '#ffd23a'; tools.fit(x, when, w / 2, h * .86, w - 40, h * .17, 900); }), s - .3, 5.2, y + 6.3);
+      yield;
       put(this.board('up' + when, 8.6, 3, (x, w, h) => { x.fillStyle = '#fff'; tools.fit(x, '五楊高架 ↗', w / 2, h * .28, w - 30, h * .34, 900); tools.fit(x, '林口 桃園 中壢 楊梅', w / 2, h * .57, w - 30, h * .24, 900); x.fillStyle = '#ffd23a'; tools.fit(x, split ? '右側車道　直走上高架' : when + '　靠右側車道', w / 2, h * .83, w - 30, h * .19, 900); }), s - .3, LINE + 4.6, y + 6.3);
     }
+    yield;
     for (const back of [600, 380, 160]) { const s = NOSE - back; if (s >= s0 && s < s1) for (const [d, turn] of [[LANE * .5, 0], [LANE * 1.5, 0], [LANE * 2.5, 0], [LANE * 3.5, -.12]]) units.push([s, d, T.roadY(s) + .022, .22, .006, 5, turn], [s + 2.9, d - .34, T.roadY(s) + .022, .22, .006, 1.5, turn + .55], [s + 2.9, d + .34, T.roadY(s) + .022, .22, .006, 1.5, turn - .55]); }
     inst(tools.unit, M.white, units);
     strip(s => flat(LINE - .12, LINE + .12, T.roadY(s) + .022), M.white, NOSE - 350, NOSE);
@@ -104,6 +113,7 @@ export class Viaduct {
       for (let s = a0 + 2; s < b0; s += 10) if (s >= NOSE && apart(s)) for (let k = 1; k < lanes(s); k++) dashes.push([s, L(s) + k * LANE, Y(s) + .03, .15, .006, 4]);
       strip(s => nj(outer(s) + .35, Y(s), 1.05), M.conc, a0, c1, 12.5, (s, d, j) => [(s - s0) / 6, j * .35]);
       strip(s => nj(L(s) - .75, Y(s), lf(s) > 1 ? 1.05 : .8), M.conc, Math.max(a0, NOSE + 12), c0, 12.5, (s, d, j) => [(s - s0) / 6, j * .35]);
+      yield;
       const deep = s => Math.min(1.7, Math.max(.05, lf(s) - .2));
       if (lf(a0) > .1 || lf(b0) > .1 || lf((a0 + b0) / 2) > .1) strip(s => { const l = L(s) - 1.1, r = outer(s) + .7, y = Y(s), h = deep(s), w = (r - l) * .27; return [[r, y], [r, y - Math.min(.5, h)], [r - w * .75, y - h * .6], [r - w * 1.15, y - h], [l + w * 1.15, y - h], [l + w * .75, y - h * .6], [l, y - Math.min(.5, h)], [l, y]]; }, M.soffit, Math.max(a0, 8650), b0, 8, (s, d, j) => [(s - s0) / 9, j * .22]);
       for (let s = s0 + 20; s < b0; s += 40) if (s >= 8650 && lf(s) > .3) {
@@ -112,18 +122,22 @@ export class Viaduct {
         if (L(s) > T.width(s) + 4.5) piers.push([s, c, g0, lf(s) > 4 ? 2.6 : 4.4, t - g0, 2.1]);
         else if (lf(s) > 6) { const l = -1.3, r = Math.max(T.width(s), outer(s)) + 3.9; piers.push([s, l, g0, .9, t - g0 - .9, 1.4], [s, r, g0, .9, t - g0 - .9, 1.4], [s, (l + r) / 2, t - .95, r - l + .9, .95, 1.6]); }
       }
+      yield;
       for (let s = s0 + 40; s < b0; s += 80) if (s > NOSE + 40 && s < JOIN) { lamps.push([s, outer(s) + .2, Y(s) + 1]); heads.push([s, outer(s) + .2, Y(s) + 1]); }
       for (const [a, b] of WALLS) strip(s => [[R(s) + 3.3, Y(s) + 2.9], [R(s) + 3.3, Y(s) + .9]], M.wallWhite, Math.max(a, s0), Math.min(b, s1, c1), 12.5, (s, d, j) => [(s - s0) / 4, 1 - j]);
       for (const [s, big, small] of UP) if (s >= s0 && s < s1) {
+        yield;
         const w = width(s), y = Y(s); gantry(s, L(s) - 1.4, R(s) + 3.6, y);
         put(this.board(big, Math.min(11, w + 2), 2.9, (x, a, h) => { x.fillStyle = '#fff'; tools.fit(x, big, a / 2, h * .38, a - 50, h * .36, 900); x.fillStyle = '#ffd23a'; tools.fit(x, small, a / 2, h * .76, a - 60, h * .27, 900); }), s - .3, L(s) + w / 2, y + 6.2);
       }
+      yield;
       if (NOSE >= s0 && NOSE < s1) {
         const y = T.roadY(NOSE), yellow = new THREE.Color('#f0b41c');
         inst(tools.unit, M.white, [0, 1, 2, 3].map(k => [NOSE + 9 + k * 1.1, LINE - .2, y + .05, .75, .8 + k * .12, .75, 0, yellow]), true);
         put(this.board('nose', 1.6, 1.9, (x, w, h) => { x.fillStyle = '#ffd23a'; x.fillRect(20, 20, w - 40, h - 40); x.fillStyle = '#111'; tools.fit(x, '⇙ ⇘', w / 2, h * .55, w - 60, h * .4, 900); }), NOSE + 8, LINE - .2, y + 2);
       }
     }
+    yield;
     inst(tools.unit, M.soffit, piers, true); inst(tools.unit, M.white, dashes); inst(tools.lampPole, M.prop, lamps); inst(tools.lampHead, M.lamp, heads);
     return { g, o };
   }

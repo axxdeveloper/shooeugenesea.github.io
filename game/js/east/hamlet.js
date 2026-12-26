@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { clamp, noise, rng } from '../track.js';
 import { Kit, litPane } from './towns.js';
-import { C } from './cfg.js';
+import { C, ROUTE } from './cfg.js';
+import { Stamps, stampHouse, stampFence, HOUSES, uStreet } from './street.js';
 import { getFlora } from '../central/flora.js';
 
 const LOT = 13, ROOF = ['#9a4438', '#3f6d8c', '#8d9295', '#7c5a48', '#2f6e5c', '#a8aaa6'], WALL = ['#d8d4c8', '#c9c2b0', '#b9bfc0', '#8f9a8c', '#c7a58c', '#e4e2da', '#7d8a93'];
+const SHOPFRONTS = { central: [[31000, 36500, 0], [76000, 86000, 2], [160000, 168000, 0]], south: [[35000, 38500, 2], [40000, 45000, 0]], ali: [[0, 75000, 1]], wuling: [[0, 30000, 1], [30000, 41000, 2]], yangjin: [[9000, 27000, 0]], neicoast: [[0, 60000, 3]], nanhui: [[0, 80000, 2]] }[ROUTE] ?? [];
 const wireM = new THREE.LineBasicMaterial({ color: '#23252a' });
 const pick = (R, l) => l[R() * l.length | 0];
 
@@ -28,9 +30,11 @@ export default function (world) {
   const bare = T.bare; T.bare = (s, side) => bare?.(s, side) || world.lot(s, side > 0 ? T.width(s) + 3 : -3);
 
   world.layers.push({
+    update(dt, st) { if (!C.NOLOTS) uStreet.value = st.night; },
     build(q) {
       const { s0, s1, at, ground, group } = q, K = new Kit(), wires = [], grove = [], R = rng(q.i * 6151 + 29);
       const Y = s => T.roadY(s), edge = (s, side, e) => side > 0 ? T.width(s) + e : -e, rise = (s, side, e) => ground(s, edge(s, side, e)) - Y(s);
+      const built = new Stamps();
       const stand = (s, side, e) => { const p = at(s, edge(s, side, e)); K.at(p.x, p.y - .1, p.z, -p.h - side * Math.PI / 2); return p; };
 
       for (let k = Math.ceil((s0 - 6) / LOT); k * LOT + 6 < s1; k++) for (const side of [-1, 1]) {
@@ -38,23 +42,21 @@ export default function (world) {
         const r = rng(k * 313 + (side > 0 ? 17 : 11)), s = k * LOT + 6, e = 1.8 + r() * 1.6;
         if (kind === 'wall') {
           if (Math.abs(rise(s, side, 2)) > 2 || !world.clear(s, edge(s, side, 1.9), .4)) continue;
-          stand(s, side, 1.75); const h = .9 + r() * .8, c = pick(r, ['#a9a69c', '#8f8b80', '#9c6b52', '#7f8c92', '#b7b3a6']);
-          K.box(-5.6, 5.6, -1.5, h, -.22, 0, c); K.box(-5.65, 5.65, h, h + .08, -.26, .04, '#6f6c64'); for (let x = -5.4; x < 5.5; x += 1.8) K.box(x, x + .12, 0, h, -.01, .03, '#77746a');
+          stand(s, side, 1.75); stampFence(built, (k * 3 + (side > 0 ? 1 : 0)) % 4, K.x, K.y, K.z, K.a);
           continue;
         }
         const w = 5 + r() * 4.5, depth = 4 + r() * 2.5, front = rise(s, side, e), back = rise(s, side, e + depth);
         if (front > 2.5 || back > 5.5 || back < -16 || !world.clear(s, edge(s, side, e), .6) || !world.clear(s, edge(s, side, e + depth), w / 2)) continue;
         stand(s, side, e);
         const h = kind === 'shed' ? 2.7 + r() * .5 : r() < .3 ? 5.3 : 2.7 + r() * .6, roof = pick(r, ROOF), foot = Math.min(0, front, back) - 1;
-        K.box(-w / 2, w / 2, foot, .05, -depth, 0, '#8a867c');
         if (kind === 'shed') {
+          K.box(-w / 2, w / 2, foot, .05, -depth, 0, '#8a867c');
           for (const x of [-w / 2 + .15, 0, w / 2 - .15]) for (const z of [-.2, -depth + .2]) K.box(x - .07, x + .07, 0, h, z - .07, z + .07, '#6f7376');
           K.box(-w / 2, w / 2, 0, h - .3, -depth, -depth + .1, pick(r, WALL));
           for (let n = 0; n < 4; n++) { const x = -w / 2 + .5 + r() * (w - 1.8), z = -depth + .4 + r() * 1.5; K.box(x, x + .5 + r() * .8, 0, .4 + r() * .9, z, z + .6, pick(r, ['#b06a2c', '#3f6d8c', '#7b6a4c', '#c9c5b8'])); }
         } else {
-          const wall = pick(r, WALL); K.box(-w / 2, w / 2, 0, h, -depth, -.05, wall);
-          for (let y = .9; y < h - 1; y += 2.6) for (let x = -w / 2 + .6; x < w / 2 - 1.4; x += 2.1) { K.box(x, x + 1.2, y, y + 1.1, -.06, .01, '#34434d'); Math.abs(Math.sin(k * 12.9 + x * 37.7 + y * 4.6 + side) * 43758) % 1 < .55 ? K.face(x, x + 1.2, y, y + 1.1, .02, '#31414c', undefined, .9) : litPane(K, x, x + 1.2, y, y + 1.1, .02); }
-          K.box(-.5, .5, 0, 2.1, -.06, .02, '#5a3f30');
+          const shop = SHOPFRONTS.find(([a, b]) => s >= a && s < b), v = (k * 5 + (side > 0 ? 3 : 0)) % HOUSES;
+          stampHouse(built, v, h > 4, shop && (k + (side > 0 ? 3 : 0)) % 7 === 0 ? shop[2] : -1, K.x, K.y, K.z, K.a, w, depth, foot);
         }
         const hi = h + .9, z0 = -depth - .35, z1 = .7;
         K.quad([-w / 2 - .3, h, z1], [w / 2 + .3, h, z1], [w / 2 + .3, hi, z0], [-w / 2 - .3, hi, z0], roof); K.quad([w / 2 + .3, h - .05, z1], [-w / 2 - .3, h - .05, z1], [-w / 2 - .3, hi - .05, z0], [w / 2 + .3, hi - .05, z0], '#9a9d9f');
@@ -91,6 +93,7 @@ export default function (world) {
       }
 
       const m = K.mesh(false); if (m) group.add(m);
+      const houses = built.mesh(false); if (houses) group.add(houses);
       if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); g.computeBoundingSphere(); const { center, radius } = g.boundingSphere, lod = new THREE.LOD(); lod.position.copy(center); g.translate(-center.x, -center.y, -center.z); lod.addLevel(new THREE.LineSegments(g, wireM), 0); lod.addLevel(new THREE.Object3D(), radius + 90); group.add(lod); }
       const t = q.inst(F.shrub, F.leaves, grove); if (t) t.userData.shared = true;
     },

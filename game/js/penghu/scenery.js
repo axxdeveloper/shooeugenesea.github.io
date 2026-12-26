@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, rng, noise, smooth } from '../track.js';
 import { Kit, NAME } from '../east/towns.js';
-import { streetPlan, streetFront, streetLamp, streetMesh, uStreet } from '../east/street.js';
+import { streetPlan, Stamps, stampFront, stampLamp, uStreet } from '../east/street.js';
 import { C } from '../east/cfg.js';
 import { HOUSES } from './houses.js';
 import { PLANTS, leafMat } from '../verge.js';
@@ -213,8 +213,7 @@ export default function (world) {
   for (const l of lots.filter(q => q.front && !q.yard).sort((a, b) => a.s - b.s)) {
     const city = l.s < 2600, p = T.pos(l.s, T.axis(l.s), P), side = (l.x - p.x) * Math.cos(p.h) + (l.z - p.z) * Math.sin(p.h) > 0 ? 1 : -1;
     if (!city && rng(l.seed + 3)() > .55) continue;
-    l.pair = [plan(side, l.s - 3), plan(side, l.s + 3)];
-    if (!city) for (const q of l.pair) q.floors = Math.min(q.floors, 2);
+    l.pair = [plan(side, l.s - 3, city ? 9 : 2), plan(side, l.s + 3, city ? 9 : 2)];
   }
   for (const [a, b] of C.SETTLE) for (let s = a + 9, i = 0; s < b; s += 31, i++) {
     const side = i % 2 ? 1 : -1;
@@ -225,23 +224,21 @@ export default function (world) {
   const fields = (s, side) => !settled(s) && !settled(s + 12) && open(s) && !reserved(s, side) && noise(s / 420, side * 2.3 + 9) > .4;
 
   function* build(q) {
-    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { bloom: [], grass: [], tree: [] }, M = new Mass(), K = new Kit();
+    const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { bloom: [], grass: [], tree: [] }, M = new Mass(), K = new Stamps();
     const pick = a => a[R() * a.length | 0];
     const at = (s, side, e) => { const p = T.pos(clamp(s, 0, T.length - 1), side > 0 ? T.width(s) + e : -e, P); return [p.x, p.z, p.h]; };
     const put = (kind, x, z, lift, sx, sy, sz, yaw, c, clear = 4.5) => { if (world.roadDist(x, z) < clear || sacred(x, z)) return false; const y = q.groundAt(x, z); if (y < .9) return false; lists[kind].push([x, y + lift, z, sx, sy, sz, yaw, c]); return true; };
-    let made = 0;
     for (const l of lots) {
       if (l.s < s0 || l.s >= s1 || world.roadDist(l.x, l.z) < 6) continue;
       const y = q.groundAt(l.x, l.z); if (y < 1.2) continue;
       if (l.pair) {
-        l.pair.forEach((spec, i) => { const u = (i - .5) * 5.4, out = .8 - spec.set; K.at(l.x - o.x + Math.cos(l.yaw) * u + Math.sin(l.yaw) * out, y - o.y, l.z - o.z - Math.sin(l.yaw) * u + Math.cos(l.yaw) * out, l.yaw); streetFront(K, spec, lite); });
-        if (++made % 4 === 0) yield;
+        l.pair.forEach((spec, i) => { const u = (i - .5) * 5.4, out = .8 - spec.set; stampFront(K, spec, l.x - o.x + Math.cos(l.yaw) * u + Math.sin(l.yaw) * out, y - o.y, l.z - o.z - Math.sin(l.yaw) * u + Math.cos(l.yaw) * out, l.yaw, lite); });
         continue;
       }
       M.at(l.x, y, l.z, l.yaw); house(M, rng(l.seed), l.yard && world.roadDist(l.x, l.z) > 9.5);
     }
-    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > 1) { K.at(l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); streetLamp(K); }
-    const fronts = streetMesh(K, !lite); if (fronts) group.add(fronts);
+    for (const l of lamps) if (l.s >= s0 && l.s < s1 && world.roadDist(l.x, l.z) > 1) { stampLamp(K, l.x - o.x, q.groundAt(l.x, l.z) - o.y, l.z - o.z, l.yaw); }
+    const fronts = K.mesh(!lite); if (fronts) group.add(fronts);
     for (const [s, side, dist] of TEMPLES) if (s >= s0 && s < s1) {
       const [x, z] = at(s, side, Math.max(12, dist - 8)), p = T.pos(s, T.axis(s), P), y = Math.max(q.groundAt(x, z), p.y - .6);
       M.at(x, y, z, Math.atan2(p.x - x, p.z - z) * .55 + (-p.h) * .45); temple(M);

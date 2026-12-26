@@ -9,6 +9,7 @@ const HSIGNS = ['晨光早餐', '阿姨蛋餅', '永安藥局', '健生藥房', 
 const VSIGNS = ['早餐', '豆漿', '藥局', '漢藥', '五金行', '水電', '機車行', '補胎', '冰品', '茶飲', '香鋪', '佛具', '理髮', '燙髮', '餅鋪', '米行', '茶行', '雜貨', '鐘錶', '布行', '牙科', '代書'];
 const hcell = i => [i % 4 * 512, 768 + (i / 4 | 0) * 96, 512, 96], vcell = i => [i % 21 * 96, 1280 + (i / 21 | 0) * 384, 96, 384];
 const LAMP = R2([1900, 1960, 40, 40], 8);
+const EXTRA = ['溫泉民宿', '高山茶行', '山產雜貨', '現撈海產'], xcell = i => [512, 1692 + i * 88, 512, 84];
 
 const atlas = night => {
   const c = document.createElement('canvas'); c.width = c.height = night ? 1024 : TW;
@@ -159,6 +160,7 @@ const atlas = night => {
   const BG = ['#c8302a', '#f2c230', '#1f5fae', '#f4f1e8', '#1e7a4a', '#e8741c', '#8a2e5c', '#20303c'], INK = ['#fff6d8', '#b01e18', '#ffffff', '#c0241c', '#fff6d8', '#ffffff', '#fff0b0', '#ffd84a'];
   HSIGNS.forEach((t, i) => { const [X, Y, w, h] = hcell(i), k = (i * 3 + (i / 8 | 0)) % 8; box(X, Y, w, h, BG[k]); if (night) box(X, Y, w, h, 'rgba(0,0,0,.18)'); else { x.strokeStyle = INK[k]; x.lineWidth = 3; x.strokeRect(X + 8, Y + 8, w - 16, h - 16); } text(t, X + w / 2, Y + h / 2 + 3, w - 40, 68, INK[k]); });
   VSIGNS.forEach((t, i) => { const [X, Y, w, h] = vcell(i), k = (i * 5 + 2) % 8, n = t.length; box(X, Y, w, h, BG[k]); if (night) box(X, Y, w, h, 'rgba(0,0,0,.18)'); [...t].forEach((q, e) => text(q, X + w / 2, Y + h * (e + .5 + (3 - n) / 2) / 3, w - 14, 78, INK[k])); });
+  EXTRA.forEach((t, i) => { const [X, Y, w, h] = xcell(i), k = [4, 4, 5, 0][i]; box(X, Y, w, h, BG[k]); if (night) box(X, Y, w, h, 'rgba(0,0,0,.18)'); text(t, X + w / 2, Y + h / 2 + 3, w - 40, 68, INK[k]); });
   box(1996, 1996, 48, 48, night ? '#000' : '#fff');
   box(1900, 1960, 40, 40, night ? '#ffe4b0' : '#e8e4d4');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
@@ -167,7 +169,6 @@ const atlas = night => {
 export const uStreet = { value: 0 };
 let skin = null;
 export const streetSkin = () => skin ??= litMaterial(atlas(false), atlas(true), uStreet);
-export const streetMesh = (K, shadow = true) => K.mesh(shadow, streetSkin());
 
 const SHOPKIND = { breakfast: [0, [0, 1], [0, 1]], pharmacy: [1, [2, 3], [2, 3]], hardware: [2, [4, 5], [4, 5]], scooter: [3, [6, 7], [6, 7]], drinks: [4, [8, 9], [8, 9]], temple: [5, [10, 11], [10, 11]], salon: [6, [12, 13], [12, 13]] };
 const OLD = [[14, 14], [15, 15], [16, 16], [17, 17], [18, 18], [19, 19]];
@@ -176,25 +177,62 @@ const WALLS = ['#eee8da', '#e6c9a8', '#b7cdd0', '#d8a48c', '#c9d2b4', '#e8dcb0',
 const AWNING = ['#c2402e', '#2f6a8c', '#3c7a52', '#d89a2a', '#7a4a6a', '#8a8f93'];
 const CLOTH = ['#e8e8e4', '#3d6a8a', '#c25a44', '#2e3445', '#d9a62c', '#bd8293', '#6f9a7a'];
 
+const CATALOG = (() => {
+  const R = rng(9041), pick = a => a[R() * a.length | 0], list = [];
+  for (const type of TYPES) for (let v = 0; v < (type === 'tile' ? 12 : type === 'lot' ? 3 : 6); v++) {
+    const floors = type === 'lot' ? 0 : type === 'brick' ? 1 + v % 2 : type === 'tile' ? 3 + v % 2 : type === 'baroque' ? 2 + v % 2 : 1 + v % 3;
+    list.push({ id: list.length, type, floors, wall: WALLS[(list.length * 3 + v) % WALLS.length], skin: pick([15, 15, 16, 16, 14, 17]), top: (v + R() * 2 | 0) % 4, w: type === 'lot' ? 5.2 : 4.4 + R() * .8, seed: R() * 1e9 | 0, arcade: type === 'tile' || type === 'baroque' || R() < .3, name: v % 2 });
+  }
+  return list;
+})();
 export const streetPlan = seed => {
   const R = rng(seed), sides = new Map();
-  return (side, s, only) => {
+  return (side, s, high = 9) => {
     const list = sides.get(side) ?? sides.set(side, []).get(side), pick = a => a[R() * a.length | 0];
     const near = list.filter(q => Math.abs(q.s - s) < 150), recent = near.filter(q => Math.abs(q.s - s) < 34);
-    let spec;
+    let e;
     for (let k = 0; k < 40; k++) {
-      const pool = (only ?? ['tile', 'tile', 'tile', 'brick', 'brick', 'baroque', 'baroque', 'breakfast', 'pharmacy', 'hardware', 'scooter', 'drinks', 'temple', 'salon', 'shutter', 'shutter', 'lot']);
-      const type = pick(pool), floors = type === 'lot' ? 0 : type === 'brick' ? 1 + (R() < .45) : type === 'tile' ? 3 + (R() < .4) : type === 'baroque' ? 2 + (R() < .4) : 1 + (R() * 2.7 | 0);
-      spec = { s, type, floors, wall: pick(WALLS), skin: pick([15, 15, 16, 16, 14, 17]), top: R() * 4 | 0, set: R() * .9, w: type === 'lot' ? 5.2 : 4.4 + R() * .85, seed: R() * 1e9 | 0, arcade: type === 'tile' || type === 'baroque' || R() < .3, name: R() < .5 ? 0 : 1 };
-      spec.key = [type, floors, spec.wall, spec.skin, spec.top].join();
-      if (!recent.some(q => q.type === type) && !near.some(q => q.key === spec.key)) break;
+      const type = pick(['tile', 'tile', 'tile', 'brick', 'brick', 'baroque', 'baroque', 'breakfast', 'pharmacy', 'hardware', 'scooter', 'drinks', 'temple', 'salon', 'shutter', 'shutter', 'lot']);
+      const fit = CATALOG.filter(q => q.type === type && q.floors <= high); if (!fit.length) continue;
+      e = pick(fit);
+      if (!recent.some(q => q.type === type) && !near.some(q => q.id === e.id)) break;
     }
+    const spec = { s, id: e.id, type: e.type, set: R() * .9 };
     list.push(spec); if (list.length > 60) list.shift();
     return spec;
   };
 };
 
-export function streetFront(K, spec, lite = false) {
+const prefab = draw => { const K = new Kit(); draw(K); return { p: Float32Array.from(K.p), n: Float32Array.from(K.n), u: Float32Array.from(K.u), c: Float32Array.from(K.c), g: Float32Array.from(K.g), i: Uint32Array.from(K.i) }; };
+const cache = new Map(), cached = (key, draw) => { let q = cache.get(key); if (!q) cache.set(key, q = prefab(draw)); return q; };
+export class Stamps {
+  constructor() { this.list = []; this.verts = 0; this.indices = 0; }
+  add(q, x, y, z, a, sx = 1, sy = 1, sz = 1) { this.list.push([q, x, y, z, a, sx, sy, sz]); this.verts += q.g.length; this.indices += q.i.length; }
+  mesh(shadow) {
+    if (!this.verts) return null;
+    const P = new Float32Array(this.verts * 3), N = new Float32Array(this.verts * 3), U = new Float32Array(this.verts * 2), C = new Float32Array(this.verts * 3), G = new Float32Array(this.verts), I = new Uint32Array(this.indices);
+    let v = 0, t = 0;
+    for (const [q, x, y, z, a, sx, sy, sz] of this.list) {
+      const c = Math.cos(a), s = Math.sin(a), p = q.p, n = q.n, count = q.g.length;
+      for (let k = 0, o = v * 3; k < count * 3; k += 3, o += 3) {
+        const px = p[k] * sx, pz = p[k + 2] * sz;
+        P[o] = x + px * c + pz * s; P[o + 1] = y + p[k + 1] * sy; P[o + 2] = z - px * s + pz * c;
+        N[o] = n[k] * c + n[k + 2] * s; N[o + 1] = n[k + 1]; N[o + 2] = n[k + 2] * c - n[k] * s;
+      }
+      U.set(q.u, v * 2); C.set(q.c, v * 3); G.set(q.g, v);
+      for (let k = 0; k < q.i.length; k++) I[t + k] = q.i[k] + v;
+      v += count; t += q.i.length;
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, data, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3], ['glow', G, 1]]) g.setAttribute(name, new THREE.BufferAttribute(data, size));
+    g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, streetSkin()); m.castShadow = shadow; m.receiveShadow = true; return m;
+  }
+}
+export const stampFront = (S, spec, x, y, z, a, lite) => S.add(cached('f' + spec.id + lite, K => front(K, CATALOG[spec.id], lite)), x, y, z, a);
+export const stampLamp = (S, x, y, z, a) => S.add(cached('lamp', lamp), x, y, z, a);
+
+function front(K, spec, lite = false) {
   const R = rng(spec.seed), pick = a => a[R() * a.length | 0], { type, floors, wall, w } = spec, x0 = -w / 2, x1 = w / 2, d = 8.5 + R() * 2.5;
   const lit = () => R() < .5 ? 1 : 0;
   if (type === 'lot') {
@@ -326,10 +364,52 @@ export function streetFront(K, spec, lite = false) {
   return d;
 }
 
-export function streetLamp(K) {
+function lamp(K) {
   K.cyl(0, 0, -.5, 5.6, .085, .06, '#6f7478', 6, false);
   K.bar([0, 5.55, 0], [0, 5.75, 1.3], .05, '#6f7478');
   K.box(-.2, .2, 5.62, 5.82, 1.15, 1.75, '#5a5e62');
   K.quad([-.16, 5.61, 1.2], [.16, 5.61, 1.2], [.16, 5.61, 1.7], [-.16, 5.61, 1.7], '#ffffff', LAMP, 2);
   K.face(-.16, .16, 5.62, 5.74, 1.755, '#ffffff', LAMP, 2);
 }
+
+const HOUSE = [[14, '#ffffff'], [15, '#e9e2d2'], [16, '#d9c3a2'], [19, '#e8ddc8'], [15, '#b9cdc8'], [16, '#e6d2a8'], [17, '#b8c4b0'], [15, '#d8a890']];
+function house(K, v, upper, shop) {
+  const R = rng(577 + v * 13 + upper * 7 + (shop + 2) * 101), [skin, wall] = HOUSE[v], H = upper ? 5.3 : 3, floors = upper ? [[0, 2.7], [2.7, 5.3]] : [[0, 3]], tint = skin === 14 ? '#ffffff' : wall;
+  const trim = skin === 14 ? '#d9a48c' : wall, skinUv = cell(skin), lit = p => R() < p ? 1 : 0;
+  K.face(-3.5, 3.5, 0, H, -.05, tint, skinUv); K.face(3.5, -3.5, 0, H, -5.5, tint, cell(16));
+  for (const [e, dir] of [[-3.5, -1], [3.5, 1]]) for (let i = 0; i < 2; i++) for (const [j, [y0, y1]] of floors.entries()) {
+    const q = R() < .6 ? 12 : skin;
+    K.side(-5.5 + i * 2.75, -2.8 + i * 2.75, y0, y1, e, dir, q === 12 ? tint === '#ffffff' ? '#e4c8b4' : wall : tint, cell(q), q === 12 ? lit(.35) : 0);
+    if (j) K.side(-5.5 + i * 2.75, -2.8 + i * 2.75, y0 - .08, y0 + .06, e + dir * .012, dir, '#8c867a');
+  }
+  const door = shop >= 0 ? [-1.2, 1.9] : [-.95, .85], cellDoor = shop >= 0 ? (shop < 2 ? 4 : 2) : v % 3 ? 9 : 13;
+  K.face(door[0], door[1], 0, 2.45, -.02, shop >= 0 ? '#ffffff' : trim, cell(cellDoor), 1);
+  for (const [a, b] of shop >= 0 ? [[-3.2, -1.55], [2.2, 3.3]] : [[-3.2, -1.25], [1.2, 3.2]]) { K.face(a, b, .5, 2.35, -.02, trim, cell(11), lit(.55)); K.box(a + .05, b - .05, .62, .7, -.05, .14, '#cfcac0', 'k'); }
+  if (upper) { for (const [a, b] of [[-3.2, -1.3], [-.95, .95], [1.3, 3.2]]) K.face(a, b, 3.05, 4.95, -.02, trim, cell(R() < .6 ? 11 : 12), lit(.45)); K.box(-3.5, 3.5, 2.62, 2.8, -.1, .22, '#a9a59b', 'k'); K.box(1.6, 2.4, 2.85, 3.3, -.02, .36, '#e0dfd8', 'k'); }
+  const hood = AWNING[(v + shop + 1) % AWNING.length];
+  if (shop >= 0 || v % 2) { K.quad([-3.4, 2.4, .9], [3.4, 2.4, .9], [3.4, 2.72, -.04], [-3.4, 2.72, -.04], shop >= 0 ? hood : '#8fa0a8', cell(18)); K.quad([3.4, 2.36, .9], [-3.4, 2.36, .9], [-3.4, 2.68, -.04], [3.4, 2.68, -.04], '#55534d'); }
+  if (shop >= 0) {
+    K.face(-2, 2, 2.76, 3.42, .08, '#ffffff', R2(xcell(shop)), 1); K.box(-2.05, 2.05, 2.72, 3.46, -.02, .06, '#4a4a46', 'k');
+    for (let i = 0; i < 4; i++) K.box(-3.2 + i * .42, -2.86 + i * .42, 0, .34 + (i % 2) * .34, .05, .42, shop === 2 ? '#6e8a4a' : '#a8825a');
+    for (const e of [2.5, 2.95]) K.cyl(e, .25, 0, .45, .15, .18, '#c4321f', 7);
+  } else {
+    for (let i = 0; i < 3; i++) { const e = -3.2 + R() * 1.8 + i * .1, r = .12 + R() * .08; K.cyl(e, .25, 0, r * 2, r * .7, r, '#8a5a42', 6); K.cyl(e, .25, r * 2, r * 2 + .25 + R() * .35, r * 1.2, .02, '#4f7a38', 6, false); }
+    if (v % 3 === 1) { K.box(2, 3.2, .4, .48, .1, .5, '#6e4a2e'); for (const e of [2.08, 3.08]) K.box(e, e + .06, 0, .4, .14, .46, '#4a301e'); }
+    else K.box(1.05, 1.5, 1.3, 1.9, -.03, .12, '#8c9490', 'k');
+  }
+}
+function fence(K, v) {
+  const R = rng(911 + v), skin = [14, 19, 16, 17][v], tint = ['#ffffff', '#d8cfbc', '#e2d4b8', '#a8b8a8'][v], uv = cell(skin), h = [1.35, 1.2, 1.45, 1.6][v];
+  for (let i = 0; i < 4; i++) { const a = -5.6 + i * 2.8; K.face(a, a + 2.8, 0, h, 0, tint, uv); K.face(a + 2.8, a, 0, h, -.22, tint, uv); K.box(a - .14, a + .14, -.2, h + .18, -.26, .05, '#b9b2a2'); }
+  K.box(5.46, 5.74, -.2, h + .18, -.26, .05, '#b9b2a2'); K.box(-5.6, 5.6, h, h + .09, -.26, .04, v === 1 ? '#a9472f' : '#6f6c64');
+  for (let i = 0; i < 9; i++) { const x = -5.3 + R() * 10.4, r = .18 + R() * .26; K.cyl(x, .2, -.1, r * 1.2 + R() * .5, r, .03, ['#4f7a38', '#3f5c36', '#6d8c46'][R() * 3 | 0], 6, false); }
+  if (v % 2 === 0) { const x = -1 + R() * 2; K.face(x - .8, x + .8, 0, h - .05, .012, '#7a2a20'); for (let e = -.7; e < .75; e += .2) K.face(x + e, x + e + .06, .1, h - .15, .02, '#3c2420'); }
+  else for (let i = 0; i < 5; i++) K.cyl(-4 + R() * 8, -.11, h - .05, h + .12 + R() * .2, .2, .04, '#557a3a', 6);
+}
+const footing = K => { for (const [a, b] of [[-3.5, -1.17], [-1.17, 1.17], [1.17, 3.5]]) K.face(a, b, -1, 0, 0, '#b9ad98', cell(19)); K.face(3.5, -3.5, -1, 0, -5.5, '#8f8878', cell(19)); for (const [e, dir] of [[-3.5, -1], [3.5, 1]]) K.side(-5.5, 0, -1, 0, e, dir, '#a89c86', cell(19)); };
+export const stampHouse = (S, v, upper, shop, x, y, z, a, w, d, foot) => {
+  S.add(cached('h' + v + upper + shop, K => house(K, v, upper, shop)), x, y, z, a, w / 7, 1, d / 5.5);
+  S.add(cached('foot', footing), x, y + .05, z, a, w / 7, .05 - foot, d / 5.5);
+};
+export const stampFence = (S, v, x, y, z, a) => S.add(cached('w' + v, K => fence(K, v)), x, y, z, a);
+export const HOUSES = HOUSE.length;
