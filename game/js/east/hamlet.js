@@ -31,7 +31,7 @@ export default function (world) {
 
   world.layers.push({
     update(dt, st) { if (!C.NOLOTS) uStreet.value = st.night; },
-    build(q) {
+    *build(q) {
       const { s0, s1, at, ground, group } = q, K = new Kit(), wires = [], grove = [], R = rng(q.i * 6151 + 29);
       const Y = s => T.roadY(s), edge = (s, side, e) => side > 0 ? T.width(s) + e : -e, rise = (s, side, e) => ground(s, edge(s, side, e)) - Y(s);
       const built = new Stamps();
@@ -39,6 +39,7 @@ export default function (world) {
 
       for (let k = Math.ceil((s0 - 6) / LOT); k * LOT + 6 < s1; k++) for (const side of [-1, 1]) {
         const kind = lot(k, side); if (!kind) continue;
+        yield;
         const r = rng(k * 313 + (side > 0 ? 17 : 11)), s = k * LOT + 6, e = 1.8 + r() * 1.6;
         if (kind === 'wall') {
           if (Math.abs(rise(s, side, 2)) > 2 || !world.clear(s, edge(s, side, 1.9), .4)) continue;
@@ -67,6 +68,7 @@ export default function (world) {
 
       let prev = null;
       for (let k = Math.ceil(s0 / 32); k * 32 <= s1 + 31; k++) {
+        yield;
         const s = Math.min(k * 32, T.length - 30), side = noise(s / 900, 6.6) < .5 ? -1 : 1;
         if (!density(s) || !open(s) || !world.clear(s, edge(s, side, 1.7), .1)) { prev = null; continue; }
         const inside = s < s1, p = at(s, edge(s, side, 1.7)), head = [-.55, 0, .55].map((u, n) => [p.x + Math.cos(p.h) * u, p.y + 8.3 - (n === 1 ? .7 : 0), p.z + Math.sin(p.h) * u]);
@@ -84,6 +86,7 @@ export default function (world) {
 
       for (let s = Math.ceil(s0 / 3.4) * 3.4; s < s1; s += 3.4) {
         const c = T.curve(s), bend = Math.abs(c) >= 1 / 180; if (!open(s) || T.gorge?.(s) || T.roadY(s) > 2600 || C.BALD?.some(([a, b]) => s >= a && s < b)) continue;
+        yield;
         for (const side of [-1, 1]) {
           if (C.coast && T.view?.(s, side)) continue;
           const hill = rise(s, side, 8) > 1.2, inner = bend && c * side > 0 && !hill, e = (inner ? 13 : 3.4) + R() * R() * (bend ? 11 : 6), size = 1.3 + R() * 1.7; if (!bend && (!hill || R() > .5) || noise(s / 80, side * 4.4) < .26 || world.lot(s, edge(s, side, e))) continue;
@@ -92,8 +95,11 @@ export default function (world) {
         }
       }
 
+      yield;
       const m = K.mesh(false); if (m) group.add(m);
+      yield;
       const houses = built.mesh(false); if (houses) group.add(houses);
+      yield;
       if (wires.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); g.computeBoundingSphere(); const { center, radius } = g.boundingSphere, lod = new THREE.LOD(); lod.position.copy(center); g.translate(-center.x, -center.y, -center.z); lod.addLevel(new THREE.LineSegments(g, wireM), 0); lod.addLevel(new THREE.Object3D(), radius + 90); group.add(lod); }
       const t = q.inst(F.shrub, F.leaves, grove); if (t) t.userData.shared = true;
     },

@@ -1,0 +1,140 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rng, lerp, smooth } from '../track.js';
+import { M } from '../world.js';
+import { roadFinder, shaper, paint, CoastMap, paintLand, params, coastal, shoreDist, despike, uniforms } from '../east/shore.js';
+import { coarseH } from '../east/erelief.js';
+import { makeSea, prepare } from '../east/sea.js';
+import { WALLS_SEA, HARBOURS } from './data.js';
+import { boulder, rockMaterial } from './rocks.js';
+
+const std = o => new THREE.MeshStandardMaterial({ roughness: .95, ...o });
+const lumpy = (g, amt, seed) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + amt * (Math.sin(x * 5.1 + seed) * Math.sin(y * 4.3 + seed * 2) + Math.sin(z * 6.7 + x * 3.1 + seed)) / 2; p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
+function shapes() {
+  const rock = boulder(3, .65, 1.7), pebble = boulder(1, .6, 3.1);
+  const slab = boulder(2, .55, 4.2).scale(.55, .55, .55);
+  const up = new THREE.Vector3(0, 1, 0), leg = v => { const g = new THREE.CylinderGeometry(.19, .36, 1, 7).translate(0, .5, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, v.normalize())); return g; };
+  const tetrapod = mergeGeometries([new THREE.Vector3(0, 1, 0), new THREE.Vector3(.943, -.333, 0), new THREE.Vector3(-.471, -.333, .816), new THREE.Vector3(-.471, -.333, -.816)].map(leg));
+  const mushroom = lumpy(new THREE.LatheGeometry([[.62, 0], [.3, .8], [.34, 1.15], [.75, 1.3], [.72, 1.75], [0, 2]].map(([x, y]) => new THREE.Vector2(x, y)), 8), .1, 2.3);
+  const colored = (g, hex) => { const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
+  const hull = new THREE.BoxGeometry(4, 1.7, 14, 1, 1, 6), hp = hull.attributes.position; for (let i = 0; i < hp.count; i++) { const z = hp.getZ(i), bow = Math.max(0, (z - 2.5) / 4.5); hp.setX(i, hp.getX(i) * (1 - bow * .9) * (hp.getY(i) < 0 ? .7 : 1)); hp.setY(i, hp.getY(i) + bow * .9); } hull.computeVertexNormals();
+  const boat = mergeGeometries([colored(hull, '#ffffff'), colored(new THREE.BoxGeometry(4.1, .25, 11).translate(0, .25, -1.4), '#3d5f86'), colored(new THREE.BoxGeometry(2.6, 2.1, 3.6).translate(0, 1.9, -3.4), '#dcdcd4'), colored(new THREE.BoxGeometry(2.7, .5, 3.7).translate(0, 2.4, -3.4), '#39424a'), colored(new THREE.CylinderGeometry(.07, .07, 5, 5).translate(0, 3.2, 1.5), '#9a9a92')]);
+  return { rock, pebble, slab, tetrapod, mushroom, boat, log: new THREE.CylinderGeometry(.6, 1, 1, 6).rotateZ(Math.PI / 2) };
+}
+const tints = a => a.map(h => new THREE.Color(h));
+const CLIFF = tints(['#77716a', '#5c5954', '#8a8378', '#4a4845']), ROCKW = tints(['#948c80', '#827c73', '#a49b8c', '#6c675f']), REEF = tints(['#6e675a', '#857a6c', '#59554c', '#938672']), GREY = tints(['#605d58', '#4e4c48', '#7a756e', '#403f3d']), TAN = tints(['#a08a66', '#8c7656', '#b19c78', '#776a52']), CONC = tints(['#a3a199', '#908e87', '#b0ada4']), WOOD = tints(['#9b8d78', '#857662', '#aea28e']), HULL = tints(['#e8e6de', '#2f6e9e', '#c9452f', '#3c7a62', '#e8e6de', '#d8c25a']);
+
+function props(world) {
+  const T = world.T, G = shapes();
+  const stone = rockMaterial(), smoothStone = std({}), paintMat = std({ vertexColors: true, roughness: .6 }), wallMat = std({ color: '#a5a39b', side: THREE.DoubleSide });
+  const X = new THREE.Object3D(), P = {}, p = {};
+  const emit = (lists, o, group) => {
+    for (const [kind, list] of Object.entries(lists)) {
+      if (!list.length) continue;
+      const geo = kind === 'breakwater' ? G.box ??= new THREE.BoxGeometry(1, 1, 1) : G[kind], mat = kind === 'boat' ? paintMat : kind === 'rock' || kind === 'pebble' || kind === 'slab' || kind === 'mushroom' ? stone : smoothStone;
+      const m = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach(([x, y, z, sx, sy, sz, rx, ry, rz, c], k) => { X.position.set(x - o.x, y - o.y, z - o.z); X.rotation.set(rx, ry, rz, 'YXZ'); X.scale.set(sx, sy, sz); X.updateMatrix(); m.setMatrixAt(k, X.matrix); m.setColorAt(k, c); });
+      m.receiveShadow = true; m.castShadow = kind === 'tetrapod' || kind === 'mushroom'; m.computeBoundingSphere(); m.userData.shared = true; group.add(m);
+    }
+  };
+  const walls = [], boats = [];
+  {
+    const R = rng(95900), pick = a => a[R() * a.length | 0];
+    for (const [at, pts] of WALLS_SEA) for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 14)), yaw = Math.atan2(bx - ax, bz - az);
+      for (let k = 0; k < n; k++) { const t = (k + .5) / n, px = ax + (bx - ax) * t, pz = az + (bz - az) * t; walls.push([at, px, pz, yaw, L / n + .8, R(), pick(CONC)]); }
+    }
+    for (const [, at, pts] of HARBOURS) {
+      const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), want = Math.min(10, Math.max(4, (x1 - x0) * (z1 - z0) / 900));
+      for (let tries = 0, got = 0; tries < 600 && got < want; tries++) {
+        const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); let inside = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > z) !== (pts[j][1] > z) && x < (pts[j][0] - pts[i][0]) * (z - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) inside = !inside;
+        if (!inside) continue; got++; boats.push([at, x, z, .6 + R() * .45, R() * 6.3, pick(HULL)]);
+      }
+    }
+  }
+  const warm = () => { const g = new THREE.Group(), white = new THREE.Color(); for (const [geo, mat] of [[G.rock, stone], [G.tetrapod, smoothStone], [G.boat, paintMat]]) { const m = new THREE.InstancedMesh(geo, mat, 1); m.setColorAt(0, white); m.receiveShadow = true; g.add(m); } const w = new THREE.Mesh(G.slab, wallMat); w.receiveShadow = true; g.add(w); return g; };
+  return { warm, build: function* (q) {
+    const { s0, s1, origin: o, group } = q; let any = false; for (let s = s0; s <= s1; s += 50) any ||= coastal(T, s);
+    if (!any) return;
+    const R = rng(q.i * 3571 + 91), lists = { pebble: [], rock: [], slab: [], tetrapod: [], mushroom: [], boat: [], log: [], breakwater: [] };
+    const put = (kind, x, y, z, sx, sy, sz, rx, ry, rz, c) => { if (world.roadDist(x, z) < Math.max(sx, sz) * 1.5 + 7.5) return; lists[kind === 'rock' && sx < 1.3 ? 'pebble' : kind].push([x, y, z, sx, sy, sz, rx, ry, rz, c]); };
+    const pick = a => a[R() * a.length | 0];
+    const shore = [];
+    for (let s = s0; s < s1; s += 8) {
+      if (!coastal(T, s) || T.inTunnel(s)) continue;
+      const c = T.coast(s), W = T.width(s), h = T.heading(s), nx = Math.cos(h) * c.sign, nz = Math.sin(h) * c.sign;
+      T.pos(s, c.sign > 0 ? W + 2 : -2, P); const reach = Math.min(c.dist + 160, 1400); params(s, p);
+      let a = 0; while (a < reach && shoreDist(P.x + nx * a, P.z + nz * a, p.grain) > 0) a += 9;
+      if (a >= reach) continue;
+      let lo = Math.max(0, a - 9), hi = a; for (let k = 0; k < 4; k++) { const m = (lo + hi) / 2; if (shoreDist(P.x + nx * m, P.z + nz * m, p.grain) > 0) lo = m; else hi = m; }
+      shore.push({ s, x: P.x + nx * lo, z: P.z + nz * lo, nx, nz, a: lo, p: { ...p }, h });
+    }
+    yield;
+    for (const e of shore) {
+      const { s, x, z, nx, nz, p } = e, tx = -nz, tz = nx;
+      const at = (off, slide = 8) => { const t = (R() - .5) * slide * 1.3; return [x + nx * off + tx * t, z + nz * off + tz * t]; };
+      const land = (px, pz) => Math.max(0, q.groundAt(px, pz));
+      const cliffy = p.rise > 1.6;
+      for (let n = R() + p.rocks * 4.5; n >= 1; n--) {
+        const off = cliffy ? -9 + R() * 17 : 4 - R() * p.W * .7, [px, pz] = at(off), big = R() ** 3, r = (cliffy ? .8 + big * 3.4 : .35 + big * 1.5) * (.5 + p.grain * .6);
+        put('rock', px, land(px, pz) + r * .12, pz, r * (1 + R() * .5), r * (.55 + R() * .4), r * (1 + R() * .5), R(), R() * 6.3, R(), pick(p.tone > .48 ? CLIFF : GREY));
+      }
+      for (let n = R() + p.reef * 3.2; n >= 1; n--) {
+        const off = 6 + R() ** 2 * 60, [px, pz] = at(off, 20), r = 1 + R() ** 2 * 5.5;
+        put('rock', px, -.2 - r * .05, pz, r * (1 + R()), .5 + r * .28 * (.6 + R()), r * (.6 + R() * .7), R() * .3, R() * 6.3, R() * .3, pick(REEF));
+      }
+      if (p.plat > .5) {
+        const sand = false, strike = .9;
+        for (let n = 0; n < (sand ? 4 : 2); n++) {
+          const off = 6 - R() * (p.W * .75), [px, pz] = at(off, 10), len = 4 + R() * 11;
+          put('slab', px, land(px, pz) - .05, pz, len, .5 + R() * (sand ? 1.3 : .8), .7 + R() * 2.2, -.45 - R() * .25, strike + (R() - .5) * .25, (R() - .5) * .2, pick(sand ? TAN : ROCKW));
+        }
+      }
+    }
+    for (const [at, px, pz, yaw, len, r, c] of walls) {
+      if (at < s0 || at >= s1 || world.roadDist(px, pz) < len / 2 + 4) continue;
+      lists.breakwater.push([px, .5, pz, 6, 4.4, len, 0, yaw, 0, c]);
+      for (const side of [-1, 1]) if (r * 7 % 1 < .8) put('tetrapod', px + Math.cos(yaw) * side * (4 + r), .4, pz - Math.sin(yaw) * side * (4 + r), 1.7, 1.7, 1.7, r * 6.3, r * 19 % 6.3, r * 41 % 6.3, c);
+    }
+    for (const [at, px, pz, k, ry, c] of boats) if (at >= s0 && at < s1 && world.roadDist(px, pz) > 14) lists.boat.push([px, .45 * k, pz, k, k, k, 0, ry, 0, c]);
+    yield;
+    emit(lists, o, group);
+  } };
+}
+
+export default function (world) {
+  const T = world.T, road = roadFinder(T), map = new CoastMap(T, road), { build, warm } = props(world);
+  world.seaWall = (s, side) => { const c = T.coast(s); return side === c.sign && !T.onBridge(s) && !T.inTunnel(s) && !T.inShed(s) && c.dist < 45; };
+  prepare();
+  world.shapers.push(despike(T));
+  world.shapers.push(shaper(T, road));
+  world.paint.push(paint(T, road));
+  if (matchMedia('(pointer: coarse)').matches) {
+    map.N = 256; map.tex = map.tex.map(pair => pair.map(() => { const t = new THREE.DataTexture(new Uint8Array(256 * 256 * 4), 256, 256); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }));
+    const byte = v => v < 0 ? 0 : v > 1 ? 255 : v * 255 + .5 | 0;
+    map.build = function* (cx, cz, rough) {
+      const [A, B] = rough ? this.rough : this.tex[1 - this.front], N = A.image.width, step = this.size / N, x0 = Math.floor((cx - this.size / 2) / step) * step, z0 = Math.floor((cz - this.size / 2) / step) * step, a = A.image.data, b = B.image.data;
+      for (let j = 0; j < N; j++) {
+        for (let i = 0; i < N; i++) {
+          const x = x0 + (i + .5) * step, z = z0 + (j + .5) * step, p = this.paramsAt(x, z), D = shoreDist(x, z, p.grain), k = (j * N + i) * 4;
+          a[k] = byte(D / 640 + .5); a[k + 1] = byte(p.tone); a[k + 2] = byte(p.grain); a[k + 3] = byte(p.W / 128);
+          b[k] = byte(p.milky); b[k + 1] = byte(p.calm); b[k + 2] = byte(p.plat); b[k + 3] = 255;
+          if (i % 128 === 127) yield;
+        }
+      }
+      A.needsUpdate = B.needsUpdate = true; if (!rough) this.front = 1 - this.front; this.corner.set(x0, z0); uniforms.uCoastA.value = A; uniforms.uCoastB.value = B;
+    };
+  }
+  let sea = null;
+  world.layers.push({
+    build,
+    update(dt, state) {
+      if (!sea) { sea = makeSea(state.scene); paintLand(world.land.mat); world.land.far.visible = false; world.land.sea.visible = false; state.renderer.compile(state.scene, state.cam); state.renderer.compile(warm(), state.cam, state.scene); }
+      const p = T.pos(Math.max(0, Math.min(T.length - 1, state.s + 1200)), 0, {});
+      map.update(p.x, p.z, state.s, state.o);
+      sea.update(state);
+    },
+    dispose() { sea?.dispose(); },
+  });
+}

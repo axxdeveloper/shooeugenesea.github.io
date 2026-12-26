@@ -28,6 +28,8 @@ import penghuScenery from '../penghu/scenery.js';
 import penghuFields from '../penghu/fields.js';
 import mazuCoast from '../mazu/coast.js';
 import mazuScenery from '../mazu/scenery.js';
+import lanyuCoast from '../lanyu/coast.js';
+import lanyuScenery from '../lanyu/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery, aliLight], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery, penghuFields], mazu: [mazuCoast, mazuScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery, aliLight], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery, penghuFields], mazu: [mazuCoast, mazuScenery], lanyu: [lanyuCoast, lanyuScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

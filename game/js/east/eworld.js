@@ -202,10 +202,13 @@ export class EWorld {
   step(job) {
     if (this.chunks.get(job.i)?.info !== job.info) return true;
     const list = job.info.group.children; job.from ??= list.length;
-    if (!job.gen) { const r = job.l.build(job.info); if (r?.next) job.gen = r; }
-    if (job.gen && !job.gen.next().done) return false;
-    if (list.length > job.from) this.prepare?.(list.slice(job.from));
-    return true;
+    if (!job.held) {
+      if (!job.gen) { const r = job.l.build(job.info); if (r?.next) job.gen = r; }
+      if (job.gen && !job.gen.next().done) return false;
+      job.held = list.slice(job.from).filter(o => o.visible); for (const o of job.held) o.visible = false;
+    }
+    const o = job.held.shift(); if (o) { this.prepare?.([o]); o.visible = true; }
+    return !job.held.length;
   }
   update(s, o, sync) { for (const _ of this.work(s, o, sync)); }
   *work(s, o, sync) {
