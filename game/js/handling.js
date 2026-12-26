@@ -56,7 +56,7 @@ export function rail(G, dt, lo, hi, k, inp = 0) {
   G.scrape = inp * side < 0 ? 0 : fresh ? 0 : (G.scrape || 0) + el;
   if (fresh) {
     const hard = imp > (G.phys ? 13.4 : 11);
-    G.v = G.phys ? v * (1 - clamp(imp * [.013, .016, .02][G.level ?? 1], .008, .45)) : hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - clamp(imp * .012, .03, .1));
+    G.v = G.phys ? v * (1 - clamp(imp * [.013, .016, .02][G.sim ? 1 : G.level ?? 1], .008, .45)) : hard ? Math.max(v * .55, Math.min(v, 17)) : v * (1 - clamp(imp * .012, .03, .1));
     G.vd = -side * (G.phys ? Math.min(1.3, imp * .1) : hard ? 6 : Math.min(3, imp * .3)); G.knock = .8;
   } else G.vd *= -.25;
   G.v = Math.max(0, G.v - Math.min(.35 * G.v, G.phys ? 1 + .012 * G.v + Math.min(1, G.scrape * 1.5) * .3 * G.v : 2 + .04 * G.v + Math.max(0, Math.abs(k) * G.v * G.v - 14) * .5) * el);

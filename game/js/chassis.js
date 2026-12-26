@@ -1,3 +1,4 @@
+import { chassisSim } from './chassis-sim.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const GR = 9.81, FRONT = .485, ROLL_F = .57, BIAS = .66, OMEGA = 2 * Math.PI * 1.9, ZETA = .62, LOCK = 2.6, PEAK = .122, SENS = .09, RELAX = .1;
 const torque = n => n < .62 ? .62 + .38 * smooth(.1, .62, n) : 1 - .24 * smooth(.62, 1, n);
@@ -8,6 +9,7 @@ export const TOUCH = { REACH: 4.5, MORE: 9, BACK: 3, T0: .08, T1: .22 };
 export const coupeDrag = car => (car.power * 1000 * .9 / car.mass / (car.top / 3.6) - .15) / (car.top / 3.6) ** 2;
 
 export const chassis = (G, dt, o) => {
+  if (o.sim) return chassisSim(G, dt, o);
   const C = G.car, R = G.real, n = Math.max(1, Math.ceil(dt * 200)), h = dt / n, sim = o.sim, easy = (G.level ?? 1) < 2;
   const m = C.mass, L = C.wheelbase, a = L * (1 - FRONT), b = L - a, T = C.track, high = C.size.H * .36, Iz = m * a * b * (o.sim ? .9 : .75), mu = C.mu * (sim ? 1 : 1.24) * (o.wet ?? 1) * [1.18, 1.1, 1][G.level ?? 1], Fz0 = m * GR / 4;
   if (R.gear === undefined) Object.assign(R, { gear: 1, thr: 0, shift: 0, s: 0, delta: 0, qx: 0, qy: 0, vx_: 0, vy_: 0, al: [0, 0, 0, 0], ffb: 0, odo: 0, sig: [0, 0], load: [Fz0, Fz0, Fz0, Fz0] });
