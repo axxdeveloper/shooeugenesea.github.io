@@ -107,6 +107,53 @@ function crowdSound(s, G) {
   g.cancelScheduledValues(now); g.setTargetAtTime(.12 * Math.min(1, heard), now, .25); g.setTargetAtTime(0, now + .3, .12);
   if (murmur.side.pan) murmur.side.pan.setTargetAtTime(heard ? pan / heard : 0, now, .1);
 }
+const sat = v => Math.max(0, Math.min(1, v)), step = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const grip_ = s => s <= .8 ? 0 : s < 1 ? ((s - .8) / .2) ** 1.2 : 1 + .7 * sat((s - 1) / .15);
+export function tyreSignals(G, coupe, latMax, peak, wet) {
+  const R = G.real, V = G.v; if (!R || G.mode !== 'race' || G.rev || G.acc || V < 6) return null;
+  const lat = Math.min(1.5, Math.abs(G.ay || 0) / latMax(V, G.sim)), turning = step(.15, .4, lat);
+  let f = 0, r = 0, lock = 0, spin = 0, pan = -Math.sign(R.delta || 0) * sat(Math.abs(R.delta || 0) * 25);
+  if (coupe) {
+    f = (R.sig?.[0] ?? 0) * turning; r = (R.sig?.[1] ?? 0) * turning;
+    if (G.sim && R.w) { const rw = G.car.id === 'f1' ? .36 : .31; if (G.ax < -3) lock = step(.5, .85, 1 - Math.min(...R.w.map(w => Math.abs(w))) * rw / V); spin = step(2, 7, Math.max(R.w[2], R.w[3]) * rw - V); }
+    if (R.load) pan = (R.load[1] + R.load[3] - R.load[0] - R.load[2]) / Math.max(1, R.load[0] + R.load[1] + R.load[2] + R.load[3]) * 1.6;
+  } else if (G.sim) {
+    f = R.front > 0 ? 1.05 + 1.2 * R.front : lat * turning; r = R.spin ? 1.5 : R.slide > 0 ? .8 + 1.2 * R.slide : lat * .95 * turning;
+  } else if (V > 15) { f = Math.min(G.use || 0, lat * 1.25); r = Math.min(Math.abs(R.sr || 0) / peak, lat); }
+  if (G.drift?.amt > 0) r = Math.max(r, 1 + .15 * G.drift.amt);
+  return { f, r, lock, spin, wheel: V + 6 * spin, pan: Math.max(-.35, Math.min(.35, pan * .35)), rumble: G.surface === 'shoulder' ? sat(V / 25) : 0, wet, k: G.sim ? 1 : .5 };
+}
+export function tyreSynth() {
+  let ac = null, out, side, dest = null, L = null;
+  const build = a => {
+    ac = a; out = ac.createGain(); side = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain(); side.connect(out);
+    const src = ac.createBufferSource(); src.buffer = noise(ac); src.loop = true; src.start();
+    const filter = (type, f, q) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    const layer = (type, f, q, to, buzz) => { const band = filter(type, f, q), top = filter('lowpass', 2400, .5), top2 = filter('lowpass', 2800, .5), g = ac.createGain(); g.gain.value = 0; src.connect(band).connect(top).connect(top2); let last = top2, depth = null; if (buzz) { const am = ac.createGain(), o = ac.createOscillator(); depth = ac.createGain(); depth.gain.value = 0; o.frequency.value = buzz; o.connect(depth).connect(am.gain); o.start(); last.connect(am); last = am; } last.connect(g).connect(to); return { band, g, depth }; };
+    L = { scrub: layer('bandpass', 420, 1.4, side, 27), howl: layer('bandpass', 900, 9, side), lock: layer('bandpass', 1350, 14, side), spin: layer('bandpass', 500, 8, side), hiss: layer('bandpass', 1800, .9, side), rumble: layer('lowpass', 170, .8, out, 38) };
+  };
+  const set = (p, v, tau = .06) => { const t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, tau); };
+  const hold = (g, v) => { set(g.gain, v); if (v) g.gain.setTargetAtTime(0, ac.currentTime + .2, .08); };
+  return {
+    get out() { return out; },
+    update(s, q) {
+      if (!s) return;
+      if (s.ac !== ac) { if (!q) return; build(s.ac); dest = null; }
+      if (dest !== s.bus) { out.disconnect(); out.connect(dest = s.bus); }
+      if (!q) { for (const l of Object.values(L)) set(l.g.gain, 0, .03); return; }
+      const f = grip_(q.f), r = grip_(q.r), push = step(1, 1.15, q.f), slide = step(.98, 1.15, q.r), near = sat((Math.max(q.f, q.r) - .8) / .2), dry = q.wet ? 0 : 1, k = q.k;
+      set(L.scrub.band.frequency, (300 + 260 * near) * (1 - .4 * push * (1 - slide))); set(L.scrub.depth.gain, .7 * push);
+      set(L.howl.band.frequency, 850 + 220 * sat((q.r - 1) / .3)); set(L.spin.band.frequency, Math.min(1500, 260 + 11 * q.wheel));
+      hold(L.scrub.g, k * dry * .2 * Math.max(f, r * .8) * (1 + .5 * push));
+      hold(L.howl.g, k * dry * .24 * slide * r);
+      hold(L.lock.g, k * dry * .3 * q.lock);
+      hold(L.spin.g, k * dry * .24 * q.spin);
+      hold(L.hiss.g, k * (q.wet ? .09 * Math.max(f, r, q.lock * 1.5, q.spin * 1.5) : 0));
+      hold(L.rumble.g, k * .3 * q.rumble);
+      if (side.pan) set(side.pan, q.pan, .1);
+    },
+  };
+}
 export function sfx(get, G, T, course, cars) {
   const sweep = passing(get, G, T, cars);
   let quiet = 0, last = 0, lastAt = 0, clock = 0, next = 0, hot = null, glare = null, voices = [];

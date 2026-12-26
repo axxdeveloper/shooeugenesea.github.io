@@ -16,7 +16,7 @@ import { recorder } from './report.js';
 import { Sound, prepare } from './engine.js';
 import { NICKS, roll } from './names.js';
 import { stats } from './stats.js';
-import { sfx } from './sfx.js';
+import { sfx, tyreSignals, tyreSynth } from './sfx.js';
 import { weather, TIME_NAMES, WX_NAMES, setWeather, rollWeather, showTime, raceTime, makeWeather } from './weather.js';
 import { makeCrash } from './crash.js';
 import { makeAccident, ACC } from './accident.js';
@@ -25,7 +25,7 @@ import { unseenTraffic } from './vtraffic.js';
 import { makeWarn } from './warn.js';
 import { makeThrown } from './thrown.js';
 import { makeCliff, qualifies } from './cliff.js';
-import { HANDLING, tyres, tyreGrip, tyreStep, state as realState, steer as steerReal, drive as realDrive, Marks } from './real.js';
+import { HANDLING, PEAK, tyres, tyreGrip, tyreStep, state as realState, steer as steerReal, drive as realDrive, Marks } from './real.js';
 import { Track, LANE, STAGES, clamp, lerp, smooth } from './track.js';
 import { corner } from './corner.js';
 import { Closures } from './closures.js';
@@ -138,7 +138,7 @@ const VOL = [0, .17, .32, .55], VOLN = ['關', '小', '中', '大']; let ac, snd
 const session = type => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} };
 const silent = () => document.hidden || G.mode === 'pause' || G.mode === 'menu' || G.mode === 'done' || G.mode === 'crash' && !!G.crashFx?.info?.shown;
 const still = p => { p.cancelScheduledValues(0); p.value = 0; };
-const hush = () => { if (!snd) return; for (const g of [snd.eg, snd.hit.g, snd.pass.g, snd.sea?.g, screech, draft]) if (g) still(g.gain); snd.car.hush(); snd.bus.disconnect(); snd.bus = ac.createGain(); snd.bus.connect(snd.comp); };
+const hush = () => { if (!snd) return; for (const g of [snd.eg, snd.hit.g, snd.pass.g, snd.sea?.g, draft]) if (g) still(g.gain); snd.car.hush(); snd.bus.disconnect(); snd.bus = ac.createGain(); snd.bus.connect(snd.comp); };
 const hold = () => { clearTimeout(nap); nap = 0; asleep = true; };
 const rouse = () => { clearTimeout(nap); nap = 0; asleep = false; if (!snd) return; session('playback'); const g = snd.out.gain; g.cancelScheduledValues(0); g.setValueAtTime(VOL[vol], ac.currentTime); ac.resume()?.catch(() => {}); };
 const lull = () => { if (!snd || asleep) return; asleep = true; const g = snd.out.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(VOL[vol], t); g.setValueAtTime(VOL[vol], t + 1); g.linearRampToValueAtTime(0, t + 1.6); nap = setTimeout(() => { nap = 0; hush(); ac.suspend()?.catch(() => {}); }, 1700); };
@@ -366,12 +366,13 @@ function drive(dt) {
   G.gas = gas; G.inp = inp;
   if (G.acc) { accident.drive(dt, inp, gas, brake); if (go) { G.t += dt; if (G.c >= G.end) accident.reset(), finish(); } return; }
   G.throttle = gas && !brake ? !bot && key.thr || 1 : 0; if (G.ers <= 0) G.spent = true; else if (!key.boost && G.ers > .04) G.spent = false; G.boost = !COUPE && go && (key.boost || G.auto && G.ers > .5) && !G.spent && G.ers > 0 && G.v > 15 && !brake; if (G.boost) G.ers = Math.max(0, G.ers - dt / 7); else if (go) G.ers = Math.min(1, G.ers + dt / 90 + (brake ? dt / 14 : 0));
-  G.still = go && !bot && brake && G.v < .3 ? (G.still || 0) + dt : 0; if (G.still > REVERSE.hold && !(COUPE && G.sim && Math.abs(G.real.psi) > .6)) G.rev = true;
-  const chas = !!COUPE && !bot && go, sim = !chas && G.sim && go, body = G.phys = !sim && !bot && go; GRIP.sim = !!G.sim; GRIP.wet = G.br ? wetAt(G.s) : weather.grip; if (X && T.sim !== GRIP.sim) T.speeds(GRIP.sim);
-  if (sim && G.br && !G.br.kind && G.v < 2) { G.real.fit += dt; if (G.real.fit > .6 && G.tyre.w > .001) { G.tyre = tyres(); toast('換上新胎', '胎溫要重新跑熱', 1.8); } } else if (sim) G.real.fit = 0;
+  G.still = go && !bot && brake && G.v < .3 ? (G.still || 0) + dt : 0; if (G.still > REVERSE.hold && !(G.sim && Math.abs(G.real.psi) > .6)) G.rev = true;
+  const chas = (!!COUPE || !!G.sim) && !bot && go, sim = !chas && G.sim && go, body = G.phys = !sim && !bot && go; GRIP.sim = !!G.sim; GRIP.wet = G.br ? wetAt(G.s) : weather.grip; if (X && T.sim !== GRIP.sim) T.speeds(GRIP.sim);
+  const worn = sim || chas && !COUPE;
+  if (worn && G.br && !G.br.kind && G.v < 2) { G.real.fit += dt; if (G.real.fit > .6 && G.tyre.w > .001) { G.tyre = tyres(); toast('換上新胎', '胎溫要重新跑熱', 1.8); } } else if (worn) G.real.fit = 0;
   if (G.rev) { if (sim || body) G.real.psi = G.real.rr = 0, G.Lp = BL, G.Wp = BW; return reverse(dt, bot); }
-  const slid = driftState(dt, G, course, inp, brake && (!key.brk || key.brk > .5), go && !bot && !sim); if (slid) { const add = Math.min(.2, slid * .08); G.ers = Math.min(1, G.ers + add); toast('甩尾', COUPE ? '' : `電池 +${add * 100 | 0}%`, .9); }
-  const near = G.corner = corner(G, T, course, weather.gripAt), held = aid && !sim && !bot && go && G.v > near.lim - .5;
+  const slid = driftState(dt, G, course, inp, brake && (!key.brk || key.brk > .5), go && !bot && !sim && (!!COUPE || !G.sim)); if (slid) { const add = Math.min(.2, slid * .08); G.ers = Math.min(1, G.ers + add); toast('甩尾', COUPE ? '' : `電池 +${add * 100 | 0}%`, .9); }
+  const near = G.corner = corner(G, T, course, weather.gripAt), held = aid && !sim && (!!COUPE || !G.sim) && !bot && go && G.v > near.lim - .5;
   let along;
   if (sim) {
   steer = tilting() || gamepad.active || key.axis ? steer + clamp(inp - steer, -30 * dt, 30 * dt) : steerReal(steer, inp, G.v, dt);
@@ -381,7 +382,7 @@ function drive(dt) {
   } else if (body) {
   if (held) G.boost = false;
   const R = G.real, tow = !X && drafts(G, rivals.filter(r => r.on && same(r, G))) ? DRAFT : 1, thumb = touched && !tilting() && !gamepad.active && !key.axis, v = G.v;
-  along = (chas ? chassis : bodyDrive)(G, dt, { sim: !!G.sim, tc: aids.tc, abs: aids.abs, thr: !bot && key.thr || 1, brk: !bot && key.brk || 1, wet: GRIP.wet, boost: G.boost, hand: G.drift.on, ahead: (() => { const sg = Math.sign(inp || G.real.s || 0); let q = k * sg; for (const e of [.12, .25, .4]) q = Math.max(q, sg * course.curve(G.br ? { br: G.br, u: Math.min(G.u + v * e, G.br.L), s: G.s, d: G.d } : { s: Math.min(G.s + v * e, T.length - 1), d: G.d, via: G.via })); return q * sg; })(), brake: brake || held && v > near.lim + 1, gas: gas && !held, input: inp, k, device: tilting() || gamepad.active || key.axis ? 'analog' : thumb ? 'touch' : 'key', hold: !G.drift.on ? null : brake && BODY.SLIDE ? Math.min(driftSpeed(G, course, T), -brake_(v) * BODY.SLIDE) : driftSpeed(G, course, T), tx: T.lineD && !G.br ? T.lineD(G.s + v * .25) + G.drift.dir * .4 : G.d, slope: hill, drag: DRAG * tow, vmax: 200, limit: X ? 200 : TOP, coast: q => { const rest = DRAG * tow * q * q + hill; return -idle(-coast(q) - rest, sl) - rest; }, stop: q => brake_(q) * (key.brk || 1), power: q => drive_(q, G.boost) * G.crashFx.power * (key.thr || 1) });
+  along = (chas ? chassis : bodyDrive)(G, dt, { sim: !!G.sim, tc: aids.tc, abs: aids.abs, thr: !bot && key.thr || 1, brk: !bot && key.brk || 1, wet: GRIP.wet, boost: G.boost, tyre: COUPE ? 1 : tyreGrip(G.tyre), limp: COUPE ? 1 : G.crashFx.power, hand: G.drift.on, ahead: (() => { const sg = Math.sign(inp || G.real.s || 0); let q = k * sg; for (const e of [.12, .25, .4]) q = Math.max(q, sg * course.curve(G.br ? { br: G.br, u: Math.min(G.u + v * e, G.br.L), s: G.s, d: G.d } : { s: Math.min(G.s + v * e, T.length - 1), d: G.d, via: G.via })); return q * sg; })(), brake: brake || held && v > near.lim + 1, gas: gas && !held, input: inp, k, device: tilting() || gamepad.active || key.axis ? 'analog' : thumb ? 'touch' : 'key', hold: !G.drift.on ? null : brake && BODY.SLIDE ? Math.min(driftSpeed(G, course, T), -brake_(v) * BODY.SLIDE) : driftSpeed(G, course, T), tx: T.lineD && !G.br ? T.lineD(G.s + v * .25) + G.drift.dir * .4 : G.d, slope: hill, drag: DRAG * tow, vmax: 200, limit: X ? 200 : TOP, coast: q => { const rest = DRAG * tow * q * q + hill; return -idle(-coast(q) - rest, sl) - rest; }, stop: q => brake_(q) * (key.brk || 1), power: q => drive_(q, G.boost) * G.crashFx.power * (key.thr || 1) });
   steer = R.s;
   G.Lp = Math.abs(Math.cos(R.psi)) * BL + Math.abs(Math.sin(R.psi)) * BW; G.Wp = Math.abs(Math.cos(R.psi)) * BW + Math.abs(Math.sin(R.psi)) * BL;
   } else {
@@ -393,9 +394,10 @@ function drive(dt) {
   G.ay += (ay + k * v * v - G.ay) * (1 - Math.exp(-dt * 8)); G.vd += ay * dt; G.d += G.vd * dt;
   along = Math.sqrt(Math.max(0, G.v * G.v - G.vd * G.vd)) * dt;
   }
+  if (chas && G.sim && !COUPE) tyreStep(G.tyre, dt, G.v, Math.min(1, Math.abs(G.ay) / grip_(G.v)), Math.max(G.real.slide, G.real.front * .3));
   if (chas && G.real.spin) { G.still = 0; G.rev = false; if (G.real.spin < .05) toast('打滑', '車停下來後再出發', 1.8); }
   if (chas && G.real.spinDone) { const [a_, b_] = course.bounds(G); G.d = clamp(G.br ? G.br.d0 : X ? a_ + (b_ - a_) * .73 : (Math.floor(G.d / LANE) + .5) * LANE, a_ + .9, b_ - .9); G.real = realState(); G.v = 0; G.vd = 0; G.ax = 0; G.ay = 0; G.rail = 0; G.use = 0; G.Lp = BL; G.Wp = BW; G.immune = G.t + ACC.immune; G.clear = G.t + ACC.clear; }
-  const was = G.br; course.move(G, along); if (go && was !== G.br) toast(G.br ? G.br.kind ? '下交流道' : `${G.br.name}休息站` : was.kind === 'on' ? '加速車道' : was.kind ? '併入主線' : '回到主線', G.br ? G.br.kind ? '終點在匝道上，注意煞車牌' : '跟著箭頭跑，注意煞車牌' : was.kind === 'on' && !bot ? '主線在左邊，自己切進去' : `目前第 ${rank()} 名`, 1.8); if (sim && !was && G.br && !G.br.kind) toast(`${G.br.name}休息站`, '停下來可以換新胎', 1.8);
+  const was = G.br; course.move(G, along); if (go && was !== G.br) toast(G.br ? G.br.kind ? '下交流道' : `${G.br.name}休息站` : was.kind === 'on' ? '加速車道' : was.kind ? '併入主線' : '回到主線', G.br ? G.br.kind ? '終點在匝道上，注意煞車牌' : '跟著箭頭跑，注意煞車牌' : was.kind === 'on' && !bot ? '主線在左邊，自己切進去' : `目前第 ${rank()} 名`, 1.8); if (worn && !was && G.br && !G.br.kind) toast(`${G.br.name}休息站`, '停下來可以換新胎', 1.8);
   if (!bot && G.br?.kind === 'on' && inp >= 0 && G.u > G.br.L - 170) { const min = G.br.d0 - lerp(5.2, .6, smooth(G.br.L - 170, G.br.L - 40, G.u)); if (G.d < min) { G.d = min; G.vd = Math.max(0, G.vd); if (sim || body) { if (G.real.psi < .02) G.real.psi = Math.min(.02, G.real.psi + 4 * dt); if (G.real.rr < k * G.v) G.real.rr = k * G.v; } } }
   if (G.br && Math.abs(G.d - G.br.d0) > 4.9) { G.v *= Math.exp(-dt * .35); G.shake = Math.max(G.shake, .1); } const wide_ = (sim || body) && G.v > 20 ? Math.max(0, G.Wp - BW) / 2 : 0, [lo0, hi0] = course.bounds(G), lo = lo0 + wide_, hi = hi0 - wide_; if ((sim || body) && !G.real.spin && (G.d < lo || G.d > hi)) { const away = G.d < lo ? 1 : -1; if (sim) { if (G.real.psi * away < .05) G.real.psi = away * .05; G.real.rr = k * G.v; } else if (!(chas && G.sim && Math.abs(G.real.psi) > 1)) { const turn = (chas ? 11 : 4) * dt; if (G.real.psi * away < .02) G.real.psi += clamp(away * .02 - G.real.psi, -turn, turn); if ((G.real.rr - k * G.v) * away < 0) G.real.rr = k * G.v; } } G.rail = Math.max(0, (G.rail || 0) - dt); if (G.d < lo || G.d > hi) { const fast_ = Math.abs(G.vd) * 3.6, v_ = G.v, side_ = G.d < lo ? -1 : 1, imp = rail(G, dt, lo, hi, k, inp); if (imp >= 0) G.crashFx.wall(fast_, v_, side_); if (body) { G.d += G.d <= lo ? .12 : -.12; if (gas && G.v < 16 && Math.abs(G.real.psi) > .12 && !(chas && G.sim && Math.abs(G.real.psi) > 1)) G.real.psi -= Math.sign(G.real.psi) * Math.min(Math.abs(G.real.psi) - .1, 2.6 * dt), G.vd *= .5; } G.shake = Math.max(G.shake, .12); if (imp > 1.2) { G.shake = Math.max(G.shake, .35); burst('hit', .35, .25, G.br || course.lo(G.s) > T.lo(G.s) + .3 && G.d < course.lo(G.s) + .3 ? 'cone' : 'rail'); } }
   if (G.mode === 'done') G.over += dt; if (go) { G.t += dt; if (G.c >= G.end) finish(); else { if (G.full) { const i = STAGES.findIndex(q => G.s < q[1]); if (i > G.stage) { G.stage = i; if (G.sim && !course.areas.length) G.tyre = tyres(); G.cp = 0; toast(STAGES[i][2], `第 ${i + 1} 段，已存檔 ${fmt(G.t)}`, 2.5); } } if (!G.quick && !G.tour && !G.br && !G.acc && G.c - G.c0 >= G.cp && G.end - G.c > 3000) save(); } }
@@ -424,8 +426,8 @@ function cliffView(dt, time) {
 function viewCar(dt, time) {
   course.pose(G, 0, G.d, O); if (G.cliff && cliffView(dt, time)) return; const R = racer.root, yaw = G.acc ? -G.acc.psi : G.rev ? -Math.atan2(G.vd, Math.max(G.rv, 12)) * 1.25 : (G.sim || G.phys) && G.mode !== 'menu' && G.mode !== 'done' ? G.real.psi : Math.atan2(G.vd, Math.max(G.v, 12)) * 1.25 * (1 - .3 * G.slip) + G.drift.dir * G.drift.amt * .55, sl = Math.atan(course.slope(G)), bend = course.curve(G); R.position.set(0, .02, 0); G.roll = lerp(G.roll || 0, G.phys ? clamp(G.ay * .0007, -.035, .035) : 0, 1 - Math.exp(-dt * 8)); G.dive = lerp(G.dive || 0, G.phys ? clamp(G.ax * .0005, -.022, .012) : 0, 1 - Math.exp(-dt * 8)); R.rotation.set(sl + G.dive, -O.h - yaw, G.roll, 'YXZ'); crash.pose(R);
   wheel += (G.rev ? -G.rv : G.v) * dt / .36; racer.wheels.forEach(w => { w.m.rotation.x = -wheel; if (w.front) w.piv.rotation.y = G.phys ? -clamp(G.real.delta * 2.2 + Math.sign(steer) * Math.abs(steer) * .08 - G.drift.dir * G.drift.amt * .3, -.42, .42) : -(steer - G.drift.dir * G.drift.amt * 1.8) * .16 * (1 + .6 * (G.slip || 0)) - bend * 3.4; }); racer.flame.visible = !!G.boost; racer.flame.scale.set(1, 1, .45 + Math.random() * .5); racer.rain.visible = G.boost ? (time * 8 % 1) > .5 : sky.night > .25 || !!key.brake;
-  mirrored = rivals.filter(r => r.on && r.car.root.visible && G.c - r.c > 3 && G.c - r.c < 70).sort((a, b) => b.c - a.c).slice(0, 2).map(r => [r.d - G.d, G.c - r.c, r.car.color]);
-  racer.animate({ dt, v: G.v, wet: (weather.rainAt?.(G.s) ?? 0) > .2, ax: G.ax, ay: G.ay, steer: COUPE && G.phys ? steer * (1 - .35 * smooth(1, 1.6, G.real.sig?.[0] ?? 0)) + wheelShake(time) : steer, brake: G.mode === 'race' && G.ax < -8, boost: !!G.boost, sky, behind: mirrored }); if (COUPE) { const q = G.phys && !(calm && G.cam === 0) ? G.real : null; racer.body.rotation.set((q?.qx ?? 0) * .0024, 0, (q?.qy ?? 0) * .0032); }
+  mirrored = rivals.filter(r => r.on && r.car.root.visible && G.c - r.c > 3 && G.c - r.c < 70).sort((a, b) => b.c - a.c).slice(0, 2).map(r => [r.d - G.d, G.c - r.c, r.car.color]); mirrored.tunnel = !G.br && !!T.inTunnel?.(Math.max(0, G.s - 25));
+  racer.animate({ dt, v: G.v, wet: (weather.rainAt?.(G.s) ?? 0) > .2, ax: G.ax, ay: G.ay, steer: helmAt(time, dt), brake: G.mode === 'race' && G.ax < -8, boost: !!G.boost, sky, behind: mirrored }); if (COUPE) { const q = G.phys && !(calm && G.cam === 0) ? G.real : null; racer.body.rotation.set((q?.qx ?? 0) * .0024, 0, (q?.qy ?? 0) * .0032); }
   G.lift = G.mode === 'count' ? 1 : Math.max(0, (G.lift || 0) - dt * .8); const f = clamp(G.v / 100, 0, 1.1), menu = G.mode === 'menu', cm = G.mode === 'crash' ? 3 : G.cam, portrait = innerHeight > innerWidth, small = !portrait && innerHeight < 500; let back = 5.4 + clamp(G.ax * .035, -1.1, .5), up = 1.38, look = 10, side = G.d + .07 * (course.mid(G) - G.d), tilt = .75, on = 0;
   if (menu) { const a = time * .13; back = Math.cos(a) * 5.2 - 1; side = G.d + Math.sin(a) * 4.2; up = 1.7 + Math.sin(a * .7) * .45; const wide = innerHeight > innerWidth ? 1.9 : 1.3; back *= wide; side += Math.sin(a) * (wide - 1) * 4; side = clamp(side, course.bounds(G)[0] + .6, course.bounds(G)[1] + .4); up += Math.sqrt(Math.max(0, (4.4 * wide) ** 2 - back * back - (side - G.d) ** 2)) * .55; } else if (cm === 0) on = racer.view ? [CAR.eye.z, CAR.eye.y, -.042, CAR.eye.x] : portrait ? [TALL[0], TALL[1], TALL[2]] : small ? [LOW[0], LOW[1], LOW[2]] : [.5, 1.2, -.315 + .17 * smooth(0, 1, G.lift)]; else if (cm === 2) on = racer.view ? [-.66, 1.08, -.085] : [.13, .8, -.045]; else if (cm === 3) { back = 9.5; up = 3.4; tilt = .7; }
   const nose = !menu && cm === 4, slim = !menu && !on && !nose && innerHeight > innerWidth; document.body.classList.toggle('nose', nose); document.body.classList.toggle('rev', !!G.rev); if (slim) { const b = cm === 3 ? 11.6 : 9; up *= b / back; back = b; }
@@ -441,7 +443,7 @@ function viewCar(dt, time) {
   if (!menu) { const at = e => course.slope(G.br ? { br: G.br, u: G.u + e, s: G.s + e, d: G.d } : { s: G.s + e, d: G.d }); cam.position.y -= slopeLift(camSlope, dt, at(8), at(-8), G.v); }
   if (!menu) { const joint = feel.update(dt, time, cam); if (joint && snd && !(asleep && !nap)) snd.car.joint(joint); }
   const rush = !!G.boost && G.mode === 'race'; $('#rush').classList.toggle('on', rush); $('#rush').classList.toggle('lite', lite()); if (rush && !wasBoost && ac && ac.currentTime > (snd?.rushT || 0)) { burst('pass', .22, .5); if (snd) snd.rushT = ac.currentTime + 1.5; } wasBoost = rush; cam.updateProjectionMatrix(); sky.dome.position.copy(cam.position); sky.mt.position.set(cam.position.x, 0, cam.position.z);
-  { const v = G.v; G.v = Math.min(v, GEARS[GEARS.length - 1] - .1); const eg = engine(G, dt, GEARS, G.gas); G.v = v; gear = eg.gear; G.rpm = eg.rpm; if (COUPE && G.phys && G.real.gear) gear = G.real.gear, G.rpm = Math.max(.3, G.real.rpm); }
+  { const v = G.v; G.v = Math.min(v, GEARS[GEARS.length - 1] - .1); const eg = engine(G, dt, GEARS, G.gas); G.v = v; gear = eg.gear; G.rpm = eg.rpm; if ((COUPE || G.sim) && G.phys && G.real.gear) gear = G.real.gear, G.rpm = Math.max(.3, G.real.rpm); }
   racer.dash(G.rev ? 'R' : gear, Math.round((G.rev ? G.rv : G.v) * 3.6), G.rpm, mirrored, sky);
   if (snd && !(asleep && !nap)) { const t = ac.currentTime, on = G.mode === 'race' || G.mode === 'count', tun = T.inShed?.(G.s) || T.inTunnel?.(G.s), rock = !!T.gorge?.(G.s), hill = on ? clamp(course.slope(G), -.1, .1) : 0;
     snd.eg.gain.setTargetAtTime(on ? G.mode === 'count' ? .55 : (1 + Math.max(0, hill) * 1.5) * (fx.duck > t ? .5 : 1) : 0, t, .08);
@@ -503,16 +505,29 @@ const tourOf = q => { const i = Math.max(0, STAGES.findIndex(([a, b]) => q.s >= 
 $('#see').onclick = () => { const list = $('#sightlist'); list.replaceChildren(...sights.map(q => { const [i, at] = tourOf(q), l = document.createElement('li'); for (const [t, v] of [['b', q.name], ['span', `${placeAt(T, q.s, '')} ${Math.round(T.realKm?.(q.s) ?? (q.s - S0) / 1000)}K${q.side === '前' ? '' : `，${q.side}側`}`], ['small', `${STAGES[i][2]} → ${STAGES[i][3]}${q.note ? '。' + q.note : ''}`], ['button', '從這裡出發']]) { const e = document.createElement(t); e.textContent = v; if (t === 'button') e.onclick = () => { $('#sights').hidden = true; begin(i, false, null, at); }; l.append(e); } return l; })); $('#sights').hidden = false; $('#sightback').focus(); };
 $('#sightback').onclick = () => { $('#sights').hidden = true; };
 const spot = () => { const race = (G.mode === 'race' || G.mode === 'count') && !G.br, q = race && sights.find(q => G.s > (q.from ?? q.s - 150) - Math.max(G.v, 30) * 4 && G.s < (q.from ?? q.s - 150) + 500), text = q ? q.side === '前' ? `${G.s < q.s ? '前方：' : ''}${q.name}` : `${q.side}側：${q.name}` : ''; if ($('#sight').textContent !== text) $('#sight').textContent = text; $('#sight').hidden = !q; document.body.classList.toggle('glance', !!(race && sights.some(q => q.side === '右' && G.s > (q.from ?? q.s - 400) - 200 && G.s < q.s))); };
-G.begin = begin; const pause = () => { if (G.mode !== 'race' && G.mode !== 'count') return; release(); G.was = G.mode; G.mode = 'pause'; if (snd) { hold(); snd.eg.gain.value = 0; squeal(0); hiss(false); ac.suspend(); } mid('暫停', `${STAGES[G.stage][2]} → ${STAGES[G.stage][3]}\n${fmt(G.t)}`, '繼續', resume, '重新開始', () => begin(G.full ? 0 : G.stage, G.full, null, G.tour, G.quick, G.card)); $('#level0').hidden = !tilting(); };
+G.begin = begin; const pause = () => { if (G.mode !== 'race' && G.mode !== 'count') return; release(); G.was = G.mode; G.mode = 'pause'; if (snd) { hold(); snd.eg.gain.value = 0; hiss(false); ac.suspend(); } mid('暫停', `${STAGES[G.stage][2]} → ${STAGES[G.stage][3]}\n${fmt(G.t)}`, '繼續', resume, '重新開始', () => begin(G.full ? 0 : G.stage, G.full, null, G.tour, G.quick, G.card)); $('#level0').hidden = !tilting(); };
 const resume = () => { if (G.mode !== 'pause' || fb.open) return; release(); $('#mid').hidden = true; G.mode = G.was; gov.rest(); rouse(); };
 $('#pause').onclick = () => { pause(); };
-const smoke = new Smoke(scene); let screech = null, over = 0;
-const wheelShake = time => { const q = G.real, f = q.sig?.[0] ?? 0; return Math.sin(time * 71) * .02 * smooth(.85, 1.1, f) * (1 - smooth(1.3, 1.8, f)) + bumpAt(q.odo ?? 0) * .006 * Math.min(1, G.v / 30); };
-const squeal = level => { if (!ac || !snd) return; if (!screech) { if (!level) return; const q = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; q.buffer = b; q.loop = true; f.type = 'bandpass'; f.frequency.value = 1750; f.Q.value = 7; g.gain.value = 0; q.connect(f).connect(g).connect(snd.comp); q.start(); screech = g; screech.tone = f; } screech.gain.setTargetAtTime(level, ac.currentTime, .05); if (COUPE) screech.tone.frequency.setTargetAtTime(1750 - 650 * smooth(1.05, 1.7, Math.max(...G.real.sig ?? [0, 0])), ac.currentTime, .08); };
+const smoke = new Smoke(scene); let over = 0;
+const tyreNoise = G.tyreSynth = tyreSynth(); let pulsed = 0, helm = 0;
+G.tyreSignals = () => tyreSignals(G, !!COUPE || !!G.sim, latMax, PEAK, weather.grip < .97 || (weather.rainAt?.(G.s) ?? 0) > .2);
+function tyreFeel() {
+  const q = G.tsig = G.tyreSignals(); tyreNoise.update(snd && !asleep && { ac, bus: snd.bus }, q);
+  if (!q || performance.now() - pulsed < 250) return;
+  const slip = Math.max(q.f, q.r), hard = Math.max(q.lock, q.rumble); if (hard < .2 && slip < .9) return;
+  pulsed = performance.now(); const soft = slip < .9 ? 0 : .12 + .18 * smooth(.9, 1.2, slip);
+  if (gamepad.active) gamepad.buzz(q.k * .5 * hard, q.k * Math.max(soft, .4 * hard), 70); else if (coarse && gamepad.rumbles) navigator.vibrate?.(Math.round(q.k * (hard >= .2 ? 40 : 16)));
+}
+const helmAt = (time, dt) => {
+  if (!(G.phys || G.sim) || G.mode !== 'race') return helm = steer;
+  const q = G.tsig, f = q?.f ?? 0, want = clamp((G.real.delta || 0) * 5, -1, 1);
+  helm += (want - helm) * Math.min(1, dt * (Math.abs(want) < Math.abs(helm) ? 22 - 16 * smooth(.95, 1.15, f) : 30));
+  return helm + (q ? Math.sin(time * 71) * .022 * q.k * smooth(1, 1.12, f) * (1 - smooth(1.7, 2.2, f)) : 0) + (COUPE ? bumpAt(G.real.odo ?? 0) * .006 * Math.min(1, G.v / 30) : 0);
+};
 const marks = new Marks(scene); let tick = 0, shownTyre = 0;
 function realFeel(dt) {
   const R = G.real, on = G.mode === 'race' && !G.rev && G.v > 6, rear = on ? R.slide : 0, front = on ? R.front : 0, spin = on && R.spin ? 1 : 0, bad = Math.max(rear, front, spin);
-  R.warn += (bad - R.warn) * (1 - Math.exp(-dt * 12)); G.demand = bad; G.slip = R.warn > .12 ? Math.min(1, .4 + R.warn * .6) : 0; squeal(G.slip * .6);
+  R.warn += (bad - R.warn) * (1 - Math.exp(-dt * 12)); G.demand = bad; G.slip = R.warn > .12 ? Math.min(1, .4 + R.warn * .6) : 0;
   tick++; const at = (x, side) => course.pose(G, x * Math.cos(R.psi) - side * Math.sin(R.psi), G.d + x * Math.sin(R.psi) + side * Math.cos(R.psi), {});
   for (const [i, side] of [[0, -.8], [1, .8]]) {
     const skid = rear > .3 || spin ? at(COUPE ? -1.35 : -1.7, side) : front > .5 ? at(COUPE ? 1.4 : 1.9, side) : null;
@@ -524,13 +539,14 @@ function realFeel(dt) {
   const t = G.tyre.t, q = $('#tyre'), text = `${R.warn > .25 ? '打滑！' : ''}胎${t < 85 ? '冷' : t > 122 ? '過熱' : '溫正常'} 磨耗 ${Math.round(G.tyre.w * 100)}%`; if (q.textContent !== text) q.textContent = text; q.style.color = R.warn > .25 ? '#ffd23a' : t < 85 ? '#7fd0ff' : t > 122 ? '#ff7a45' : '#8dff9c';
 }
 function limitFeel(dt) {
+  tyreFeel();
   if (G.sim && G.mode !== 'menu') return realFeel(dt);
   const racing = G.mode === 'race' && !G.rev && G.v > 15, want = racing ? G.use || 0 : 0;
-  over = want > .8 ? over + dt : 0; G.demand = want; const grain = COUPE && G.phys && G.mode === 'race' ? Math.max(...G.real.sig ?? [0, 0]) : null; G.slip = grain === null ? Math.max(over > .08 ? smooth(.8, 1.1, want) : 0, G.mode === 'race' ? G.drift.amt : 0) : smooth(.62, 1.4, grain) * Math.min(1, G.v / 9); if (grain > .92 && gamepad.active && G.t * 14 % 1 < .25) gamepad.buzz(0, Math.min(.45, (grain - .92) * .9), 70); squeal(G.slip * .6);
+  over = want > .8 ? over + dt : 0; G.demand = want; const grain = COUPE && G.phys && G.mode === 'race' ? Math.max(...G.real.sig ?? [0, 0]) : null; G.slip = grain === null ? Math.max(over > .08 ? smooth(.8, 1.1, want) : 0, G.mode === 'race' ? G.drift.amt : 0) : smooth(.62, 1.4, grain) * Math.min(1, G.v / 9);
   if (G.drift.amt || want > 1.02 && over > .15) for (const side of [-.8, .8]) smoke.puff(course.pose(G, -1.6, G.d + side, {}));
   smoke.update(dt, O);
 }
-const aids = { tc: store.get('tc', true) !== false, abs: store.get('abs', true) !== false }, showAids = () => { for (const [k, name] of [['tc', '循跡'], ['abs', 'ABS']]) { const b = $('#' + k); b.hidden = !(COUPE && handle === 1); b.textContent = b.ariaLabel = name + '：' + (aids[k] ? '開' : '關'); b.onclick = () => { aids[k] = !aids[k]; store.set(k, aids[k]); showAids(); }; } };
+const aids = { tc: store.get('tc', true) !== false, abs: store.get('abs', true) !== false }, showAids = () => { for (const [k, name] of [['tc', '循跡'], ['abs', 'ABS']]) { const b = $('#' + k); b.hidden = handle !== 1; b.textContent = b.ariaLabel = name + '：' + (aids[k] ? '開' : '關'); b.onclick = () => { aids[k] = !aids[k]; store.set(k, aids[k]); showAids(); }; } };
 let handle = store.get('handle', 0) === 1 ? 1 : 0; const fullKey = () => CAR.prefix + FULL + (handle === 1 ? '.sim' : ''), showHandle = () => { $('#handle').textContent = '操控：' + HANDLING[handle]; showAids(); }; $('#handle').onclick = () => { handle = 1 - handle; store.set('handle', handle); showHandle(); menu(); }; showHandle();
 const combo_ = combo(); G.combo = combo_; let level = clamp(store.get('level', isPhone() ? 0 : 1) | 0, 0, 2), draft = null;
 const showLevel = () => { G.level = level; $('#level').textContent = '難度：' + LEVELS[level]; }; $('#level').onclick = () => { level = (level + 1) % 3; store.set('level', level); showLevel(); menu(); }; showLevel();

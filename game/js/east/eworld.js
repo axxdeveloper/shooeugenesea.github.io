@@ -14,6 +14,7 @@ import { vergeLook, skidLook } from '../look.js';
 import { getFlora } from '../central/flora.js';
 import { uNight } from './towns.js';
 import { bushes } from '../flora-tex.js';
+import { wallFace } from './wallface.js';
 
 export const CH = 200, BUDGET = 6, SHOULDER = .8;
 const std = o => new THREE.MeshStandardMaterial({ roughness: .9, ...o }), DS = THREE.DoubleSide;
@@ -33,7 +34,7 @@ const skids = (strip, { s0, s1, T }) => {
   }
 };
 const tone = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const SOIL = tone('#b9a88c'), GROWN = tone('#90a266'), DIRT = tone('#8a8270'), STONE = tone('#a5a49a'), COVER = tone('#55693a'), ASPH = tone('#ffffff'), HARD = tone('#c9c4b8'), unitC = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+const SOIL = tone('#b9a88c'), GROWN = tone('#90a266'), DIRT = tone('#8a8270'), STONE = tone('#a5a49a'), COVER = tone('#55693a'), ASPH = tone('#ffffff'), HARD = tone('#c9c4b8'), COPE = tone('#b9b6ab'), unitC = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
 
 const merge = g => {
   const by = new Map();
@@ -121,6 +122,12 @@ export class EWorld {
       }
       const runs = l => l.reduce((o, [a, b]) => { const p = o.at(-1); p && a - p[1] < .1 ? p[1] = b : o.push([a, b]); return o; }, []);
       for (const [a, b] of runs(wall)) {
+        const face = (lo, top) => { strip(s => { const d = at(s, 1.9), P = T.pos(s, d, {}); if (this.roadDist(P.x, P.z, s) < 1) return null; const y = Y(s), t = top(s); return [[at(s, 1.52), y - .6], [at(s, 1.62 + t * .13), y + t]]; }, wallFace(), { a, b, uv: (s, d, y) => [s % 10200, y - Y(s)] }); strip(s => { const d = at(s, 1.9), P = T.pos(s, d, {}); if (this.roadDist(P.x, P.z, s) < 1) return null; const y = Y(s), t = top(s), e = 1.62 + t * .13; return [[at(s, e), y + t, COPE], [at(s, e + .45), y + t + .02, COPE], [at(s, e + .5), y + t - .05, DIRT], [at(s, e + 2), Math.min(y + t + .5, ground(s, at(s, e + 2))) - .2, DIRT]]; }, MATS.verge, { a, b, uv: (s, d, y) => [s / 4, y / 3] }); };
+        if (C && b - a > 18 && Math.floor(a / 170) % 3 !== 0 && ground((a + b) / 2, at((a + b) / 2, 4.6)) - Y((a + b) / 2) > 2) {
+          const tall = s => clamp(ground(s, at(s, 4.6)) - Y(s) + .3, 1.2, 4.6);
+          face(Y, s => (tall(s - 8) + tall(s - 4) + 2 * tall(s) + tall(s + 4) + tall(s + 8)) / 6 * (.4 + .6 * Math.min(1, (s - a) / 6 + (a === s0 ? 1 : 0), (b - s) / 6 + (b === s1 ? 1 : 0))));
+          continue;
+        }
         if (C) {
           const rise = s => clamp(ground(s, at(s, 4.6)) - Y(s), .3, 2.6) * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
           strip(s => { const y = Y(s), t = rise(s) * (.8 + .4 * noise(s / 13, side * 3)), P = T.pos(s, at(s, 3), {}); if (this.roadDist(P.x, P.z, s) < 1) return null; return [[at(s, 1.5), y - .6, SOIL], [at(s, 1.95), y + t * .3, noise(s / 9, side) > .6 ? SOIL : GROWN], [at(s, 2.9), y + t * .85, GROWN], [at(s, 3.9), y + t + .15, GROWN], [at(s, 4.8), Math.min(y + t, ground(s, at(s, 4.8))) - .3, GROWN]]; }, earth(), { a, b, uv: (s, d, y) => [s / 2.5, (y + d) / 2.5] });
@@ -131,8 +138,7 @@ export class EWorld {
         }
         const h = s => { const d = at(s, 1.9), P = T.pos(s, d, {}); return this.roadDist(P.x, P.z, s) < 1 ? .4 : clamp(ground(s, at(s, 4.6)) - Y(s) - .2, .4, 3.6); };
         const taper = s => (h(s - 6) + 2 * h(s) + h(s + 6)) / 4 * (.35 + .65 * Math.min(1, (s - a) / 8 + (a === s0 ? 1 : 0), (b - s) / 8 + (b === s1 ? 1 : 0)));
-        strip(s => [[at(s, 1.55), Y(s) - .8], [at(s, 1.85), Y(s) + taper(s)]], M.conc, { a, b, uv: (s, d, y) => [s / 3, y / 3] });
-        strip(s => { const y = Y(s), t = taper(s); return [[at(s, 1.85), y + t, DIRT], [at(s, 2.6), y + t - .05, DIRT], [at(s, 3.3), Math.min(y + t, ground(s, at(s, 3.3))) - .3, DIRT]]; }, MATS.verge, { a, b, uv: (s, d, y) => [s / 4, y / 3] });
+        face(Y, taper);
       }
     }
     yield; this.bridge(q); this.tube(q); yield; barriers(this, q);

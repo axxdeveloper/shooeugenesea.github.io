@@ -9,6 +9,7 @@ export class Pad {
     this.o = o; this.key = o.key; this.active = false; this.id = null; this.index = null; this.prev = []; this.last = null; this.rumbles = o.store.get('rumble', true); this.setup = null; this.nav = 0; this.hits = 0; this.rail = 0; this.shake = 0; this.buzzAt = 0; this.noteT = 0;
     const show = () => { $('#rumble').textContent = '搖桿震動：' + (this.rumbles ? '開' : '關'); };
     $('#rumble').onclick = () => { this.rumbles = !this.rumbles; o.store.set('rumble', this.rumbles); show(); }; show();
+    if (navigator.vibrate && matchMedia('(pointer: coarse)').matches) $('#rumble').hidden = false;
     $('#padset').onclick = () => this.open(); $('#padcancel').onclick = () => this.close();
   }
   get pad() { return this.index === null ? null : navigator.getGamepads?.()[this.index] ?? null; }
@@ -23,7 +24,7 @@ export class Pad {
     const m = this.o.mode(); if (was && (m === 'race' || m === 'count')) { this.o.pause(); $('#mid h2').textContent = '搖桿已拔除'; } else this.note('搖桿已拔除');
   }
   menu() {
-    const p = this.pad, on = !!p; for (const s of ['#rumble', '#padset', '#padhint']) $(s).hidden = !on;
+    const p = this.pad, on = !!p; for (const s of ['#rumble', '#padset', '#padhint']) $(s).hidden = !on && !(s === '#rumble' && navigator.vibrate && matchMedia('(pointer: coarse)').matches);
     if (!on) return void document.querySelector('.pf')?.classList.remove('pf');
     $('#padset').hidden = p.mapping === 'standard';
     const [gas, brake, a, y, start] = NAMES[p.mapping === 'standard' ? family(p.id) : 'other'];

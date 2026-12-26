@@ -11,6 +11,7 @@ import { ROUTE, SUHUA } from './cfg.js';
 import hamlet from './hamlet.js';
 import southScenery from '../south/scenery.js';
 import aliScenery from '../ali/scenery.js';
+import aliLight from '../ali/light.js';
 import wulingScenery from '../wuling/scenery.js';
 import guo5Scenery from '../guo5/scenery.js';
 import guo3Scenery from '../guo3/scenery.js';
@@ -24,8 +25,9 @@ import nanhuiCoast from '../nanhui/coast.js';
 import nanhuiScenery from '../nanhui/scenery.js';
 import penghuCoast from '../penghu/coast.js';
 import penghuScenery from '../penghu/scenery.js';
+import penghuFields from '../penghu/fields.js';
 import mazuCoast from '../mazu/coast.js';
 import mazuScenery from '../mazu/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery], mazu: [mazuCoast, mazuScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery, aliLight], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery, penghuFields], mazu: [mazuCoast, mazuScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

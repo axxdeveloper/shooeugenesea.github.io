@@ -44,7 +44,7 @@ const stages = node('div', { id: 'stages' }), detail = node('div', { id: 'detail
 const start = node('button', { id: 'start', innerHTML: ICON.go + '<b>開始</b>' }), options = node('div', { id: 'startopts' });
 let picked = null;
 const choices = () => [quick, ...list.children];
-const idOf = b => b === quick ? 'quick' : [...list.children].indexOf(b);
+const idOf = b => { const t = b === quick ? 'quick' : b.querySelector('strong')?.textContent ?? ''; return t.startsWith('繼續') ? '繼續' : t; };
 
 function quickLabel() {
   if (quick.firstElementChild || !quick.textContent) return;
@@ -76,10 +76,11 @@ function fill() {
   if (!list.children.length) return;
   quickLabel(); profile();
   const saved = read('ui.pick', {})[ROUTE];
-  const b = saved === undefined || saved === 'quick' ? quick : list.children[saved] ?? quick;
+  const b = [...list.children].find(c => idOf(c) === saved) ?? quick;
   show(b);
   requestAnimationFrame(() => { b.scrollIntoView({ block: 'nearest', inline: 'center' }); $('#routes a.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); });
 }
+for (const box of [$('#routes'), list]) box.addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || box.scrollWidth <= box.clientWidth) return; e.preventDefault(); box.scrollLeft += e.deltaY * (e.deltaMode ? 30 : 1); }, { passive: false });
 stages.addEventListener('click', e => {
   const b = e.target.closest('#quick, #list button'); if (!b) return;
   const all = read('ui.pick', {}); all[ROUTE] = idOf(b); write('ui.pick', all);

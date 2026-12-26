@@ -1,27 +1,10 @@
 import * as THREE from 'three';
 import { C } from './cfg.js';
 import { clamp, smooth, rng } from '../track.js';
+import { tunnelSkin, uDay } from './tunnelskin.js';
 
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
-const liningTex = () => canvas(512, 1024, (x, w, h) => {
-  const R = rng(41);
-  const g = x.createLinearGradient(0, 0, 0, h); for (const [f, c] of [[0, '#6b675c'], [.04, '#8d8a7e'], [.17, '#c9c4b2'], [.21, '#57544b'], [.3, '#46443e'], [.5, '#34332f'], [.7, '#46443e'], [.79, '#57544b'], [.83, '#c9c4b2'], [.96, '#8d8a7e'], [1, '#6b675c']]) g.addColorStop(f, c); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 9000; i++) { x.fillStyle = `rgba(${R() < .55 ? '10,9,7' : '220,214,196'},${R() * .1})`; x.fillRect(R() * w, R() * h, 2 + R() * 4, 2 + R() * 5); }
-  for (let i = 0; i < 130; i++) { const px = R() * w, py = h * (.05 + R() * .9), rx = 8 + R() * 40, gr = x.createRadialGradient(px, py, 0, px, py, rx); gr.addColorStop(0, `rgba(12,10,8,${.1 + R() * .22})`); gr.addColorStop(1, 'rgba(12,10,8,0)'); x.fillStyle = gr; x.fillRect(px - rx, py - rx, rx * 2, rx * 2); }
-  x.globalCompositeOperation = 'lighter';
-  for (const v of [.28, .72]) for (const px of [0, w]) { x.save(); x.translate(px, h * v); x.scale(1, 1.5); const gr = x.createRadialGradient(0, 0, 0, 0, 0, 180); gr.addColorStop(0, 'rgba(150,118,66,.75)'); gr.addColorStop(.35, 'rgba(100,76,40,.35)'); gr.addColorStop(1, 'rgba(60,44,22,0)'); x.fillStyle = gr; x.fillRect(-190, -190, 380, 380); x.restore(); }
-  x.globalCompositeOperation = 'source-over';
-  x.fillStyle = 'rgba(0,0,0,.34)'; for (let px = 0; px < w; px += 128) x.fillRect(px, 0, 3, h); for (const v of [.04, .2, .34, .66, .8, .96]) x.fillRect(0, h * v, w, 3);
-  x.fillStyle = 'rgba(255,255,240,.12)'; for (let px = 3; px < w; px += 128) x.fillRect(px, 0, 2, h);
-  x.fillStyle = 'rgba(20,17,12,.4)'; for (const [a, b] of [[0, .05], [.95, 1]]) x.fillRect(0, h * a, w, h * (b - a));
-});
-const floorTex = () => canvas(512, 256, (x, w, h) => {
-  x.fillStyle = 'rgba(0,0,6,.58)'; x.fillRect(0, 0, w, h);
-  x.globalCompositeOperation = 'destination-out';
-  for (const px of [w * .18, w * .82]) for (const py of [0, h]) { x.save(); x.translate(px, py); x.scale(1.5, 1); const g = x.createRadialGradient(0, 0, 0, 0, 0, 108); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(-120, -120, 240, 240); x.restore(); }
-  x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(70,46,12,.25)'; x.fillRect(0, 0, w, h);
-});
 const faceTex = () => canvas(1024, 1024, x => {
   const R = rng(58);
   x.fillStyle = '#a4a298'; x.fillRect(0, 0, 1024, 512);
@@ -43,9 +26,7 @@ class Bag {
 }
 
 export default function (world) {
-  const T = Object.assign(Object.create(world.T), { inTunnel: s => !world.T.gorge(s) && world.T.inTunnel(s), inShed: s => !world.T.gorge(s) && world.T.inShed(s) }), face = faceTex(), lin = liningTex(), flo = floorTex(); for (const t of [lin, flo]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const linM = new THREE.MeshBasicMaterial({ map: lin, side: THREE.DoubleSide, fog: false });
-  const floM = new THREE.MeshBasicMaterial({ map: flo, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const T = Object.assign(Object.create(world.T), { inTunnel: s => !world.T.gorge(s) && world.T.inTunnel(s), inShed: s => !world.T.gorge(s) && world.T.inShed(s) }), face = faceTex(), skin = tunnelSkin(!C?.LIT);
   const conM = new THREE.MeshStandardMaterial({ map: face, vertexColors: true, roughness: .9, side: THREE.DoubleSide });
   const glowM = new THREE.MeshBasicMaterial({ map: face, vertexColors: true, side: THREE.DoubleSide, fog: false });
   const dotGeo = new THREE.BoxGeometry(.05, .09, .16), dotM = new THREE.MeshBasicMaterial(), amber = new THREE.Color('#ffb02a').multiplyScalar(1.5), pale = new THREE.Color('#e8f0e6'), chunks = new Map();
@@ -60,14 +41,10 @@ export default function (world) {
     const along = (a, b, d, y0, y1, uv, bag, k) => bag.quad(V(a, d, y0), V(b, d, y0), V(b, d, y1), V(a, d, y1), uv, k);
     const across = (s, d0, d1, y0, y1, uv, bag, k) => bag.quad(V(s, d0, y0), V(s, d1, y0), V(s, d1, y1), V(s, d0, y1), uv, k);
     const arch = (s, inset) => { const w = W(s), y = Y(s), c = w / 2, r = w / 2 + 1.25 - inset; return [[-1.25 + inset, y - .2], [-1.25 + inset, y + 1.6], [-1.25 + inset, y + 3.4], ...[1, 2, 3, 4, 5, 6, 7].map(k => { const a = Math.PI * (1 - k / 8); return [c + Math.cos(a) * r, y + 3.4 + Math.sin(a) * (2.9 - inset)]; }), [w + 1.25 - inset, y + 3.4], [w + 1.25 - inset, y + 1.6], [w + 1.25 - inset, y - .2]]; };
-    const VS = [0, .11, .22, .28, .35, .42, .5, .58, .65, .72, .78, .89, 1];
-    const base = Math.floor(s0 / 800) * 800;
-    strip(s => T.inTunnel(s) && !T.gorge(s) ? arch(s, .06) : null, linM, { uv: (s, d, y) => { const a = arch(s, .06); let k = 0, best = 1e9; a.forEach((p, i) => { const e = Math.abs(p[0] - d) + Math.abs(p[1] - y); if (e < best) best = e, k = i; }); return [(s - base) / 8, VS[k]]; } });
-    const fl = !C?.LIT && strip(s => T.inTunnel(s) ? [[-.75, Y(s) + .036], [W(s) / 2, Y(s) + .036], [W(s) + .75, Y(s) + .036]] : null, floM, { uv: (s, d) => [(d + .75) / (W(s) + 1.5), (s - base) / 8] });
-    if (fl) { fl.renderOrder = 2; fl.receiveShadow = false; }
+    const shell = skin(q, T, arch);
     const dl = [], dr = [];
     for (let s = Math.ceil(s0 / 4) * 4; s < s1; s += 4) if (T.inTunnel(s)) { dl.push([s, -1.06, Y(s) + .17, 1, 1, 1, 0, amber]); dr.push([s, W(s) + 1.06, Y(s) + .17, 1, 1, 1, 0, pale]); }
-    const dots = inst(dotGeo, dotM, dl.concat(dr)); chunks.set(q.i, { s0, s1, list: [fl, dots].filter(Boolean) });
+    const dots = inst(dotGeo, dotM, dl.concat(dr)); chunks.set(q.i, { s0, s1, list: [...shell, dots].filter(Boolean) });
     for (let s = Math.ceil(s0 / 60) * 60; s < s1 - 1; s += 60) if (T.inTunnel(s) && T.inTunnel(s + 2)) for (const [d, f] of [[-1.1, 0], [W(s) + 1.1, 1]]) along(f ? s + .7 : s - .7, f ? s - .7 : s + .7, d, Y(s) + 1.45, Y(s) + 2.15, EXIT, glow);
     for (const tn of q.tunnels) {
       if (tn.shed || tn.len < 600) continue;
@@ -95,6 +72,13 @@ export default function (world) {
         face4(hole[0][0], y - 1.5, hole[0][0], y + 3.4, hole[2][0], y + 3.4, hole[2][0], y - 1.5);
         const ringS = m - f * .2;
         for (let i = 0; i < hole.length - 1; i++) { const [a, ha] = hole[i], [b, hb] = hole[i + 1], g = (d, h) => { const dx = d - w / 2, dy = h - (y + 2.6), l = Math.hypot(dx, dy) || 1; return [d + dx / l * .6, h + dy / l * .6]; }, A = g(a, ha), B = g(b, hb); con.quad(V(ringS, a, ha), V(ringS, b, hb), V(ringS, ...B), V(ringS, ...A), RING, i % 2 ? 1.25 : 1.05); con.quad(V(ringS, a, ha), V(ringS, b, hb), V(m + f * .4, b, hb), V(m + f * .4, a, ha), RING, .8); }
+        for (let i = 0; i < hole.length - 1; i++) {
+          const g = (d, h, k) => { const dx = d - w / 2, dy = h - (y + 2.6), l = Math.hypot(dx, dy) || 1; return [d + dx / l * k, h + dy / l * k]; }, [a, ha] = hole[i], [b, hb] = hole[i + 1], A = g(a, ha, .6), B = g(b, hb, .6), D = g(a, ha, 1.15), E = g(b, hb, 1.15), o = m - f * .95;
+          if (Math.min(ha, hb) < y - .1) continue;
+          con.quad(V(o, ...A), V(o, ...B), V(o, ...E), V(o, ...D), RING, i % 2 ? 1.35 : 1.18);
+          con.quad(V(o, ...A), V(o, ...B), V(ringS, ...B), V(ringS, ...A), RING, .42);
+          con.quad(V(o, ...D), V(o, ...E), V(ringS, ...E), V(ringS, ...D), CONC, 1.05);
+        }
         con.quad(V(m - f * .5, lx, top()), V(m - f * .5, rx, top()), V(m - f * .5, rx, top() + .45), V(m - f * .5, lx, top() + .45), CONC, 1.15);
         con.quad(V(m - f * .5, lx, top() + .45), V(m - f * .5, rx, top() + .45), V(m + f * 1.2, rx, top() + .45), V(m + f * 1.2, lx, top() + .45), CONC, 1.2);
         for (const d of [-1.62, w + 1.62]) con.quad(V(m - f * .22, d - .28, y), V(m - f * .22, d + .28, y), V(m - f * .22, d + .28, y + 3.6), V(m - f * .22, d - .28, y + 3.6), [HAZ[0], HAZ[1], HAZ[2], HAZ[3]], 1);
@@ -144,7 +128,7 @@ export default function (world) {
       lamp.intensity = 34 * k;
       if (k > 0) { const v = clamp(Math.round((s + 3) / 8) * 8, 0, T.length - 1), p = T.pos(v, st.G.d, {}); lamp.position.set(p.x - st.o.x, p.y + 4.3 - st.o.y, p.z - st.o.z); }
       for (const c of chunks.values()) { const close = c.s0 - s < 400 && s - c.s1 < 120; for (const m of c.list) m.visible = close; }
-      const night = st.night; linM.color.setScalar(1 + night * .1);
+      uDay.value = 1 - clamp(st.night ?? 0, 0, 1);
     },
     drop(q) { chunks.delete(q.i); },
   });

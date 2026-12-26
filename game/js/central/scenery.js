@@ -8,17 +8,13 @@ import { Kit, NAME, SHIELD } from '../east/towns.js';
 import { air } from '../east/eterrain.js';
 import { height } from '../east/erelief.js';
 import { getFlora } from './flora.js';
+import { wallFace } from '../east/wallface.js';
 import { FOG, LAKE, SHEDS, SCREES, BASINS, RESORT, ORCHARDS, VILLAGES, WALLS } from './config.js';
 
 const canvasTex = (w, h, draw, rep = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h, rng(w * 3 + h)); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 const speckle = (x, w, h, R, n, a) => { for (let i = 0; i < n; i++) { const v = R() < .5 ? 40 : 200; x.fillStyle = `rgba(${v},${v},${v - 8},${R() * a})`; x.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); } };
 const stains = (x, w, h, R, n, hue) => { for (let i = 0; i < n; i++) { const px = R() * w, py = R() * h * .6, g = x.createLinearGradient(0, py, 0, py + 40 + R() * 160); g.addColorStop(0, `rgba(${hue},${.15 + R() * .4})`); g.addColorStop(1, `rgba(${hue},0)`); x.fillStyle = g; x.fillRect(px, py, 2 + R() * 14, 200); } };
 
-const anchored = () => canvasTex(512, 256, (x, w, h, R) => {
-  x.fillStyle = '#74736a'; x.fillRect(0, 0, w, h); speckle(x, w, h, R, 5000, .34); stains(x, w, h, R, 90, '34,34,26');
-  for (let i = 0; i < w; i += 170) { x.fillStyle = 'rgba(30,28,24,.55)'; x.fillRect(i, 0, 3, h); }
-  for (const py of [96]) for (let px = 45; px < w; px += 170) { x.fillStyle = 'rgba(20,18,14,.45)'; x.fillRect(px - 2, py + 4, 34, 40); x.fillStyle = '#8d8b81'; x.fillRect(px, py, 28, 34); x.fillStyle = '#45423b'; x.fillRect(px + 9, py + 11, 10, 10); }
-});
 const masonry = () => canvasTex(512, 256, (x, w, h, R) => {
   x.fillStyle = '#4b4c42'; x.fillRect(0, 0, w, h);
   for (let row = 0, y = 0; y < h; row++) { const bh = 30 + (row % 3) * 4; for (let px = -(row % 2) * 34; px < w;) { const bw = 46 + R() * 44, v = 92 + R() * 62; x.fillStyle = `rgb(${v},${v - 2},${v - 14})`; x.fillRect(px + 2, y + 2, bw - 4, bh - 4); px += bw; } y += bh; }
@@ -44,13 +40,12 @@ export default function (world) {
   const T = world.T, F = getFlora(), G = world.gorge, P = {};
   if (!M.road.userData.lit) M.road.userData.lit = true, M.road.color.multiplyScalar(1.18);
   const textured = (map, extra) => new THREE.MeshStandardMaterial({ map, roughness: .92, side: THREE.DoubleSide, ...extra });
-  const wallM = textured(anchored()), ivyM = textured(masonry()), screeM = textured(rubble(), { flatShading: true }), shedM = textured(corrugated('#a8352a'), { roughness: .6, metalness: .25 }), tinM = textured(corrugated('#8c9296'), { roughness: .55, metalness: .3 });
+  const wallM = wallFace(), stoneM = wallFace(2), ivyM = textured(masonry()), screeM = textured(rubble(), { flatShading: true }), shedM = textured(corrugated('#a8352a'), { roughness: .6, metalness: .25 }), tinM = textured(corrugated('#8c9296'), { roughness: .55, metalness: .3 });
   const fallM = new THREE.MeshBasicMaterial({ map: falls(), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: '#f4fbff' });
   fallM.onBeforeRender = () => fallM.color.set('#f4fbff').multiplyScalar(1 - .85 * THREE.MathUtils.smoothstep(dark_.value, .4, 1));
   const panes = canvasTex(512, 512, (x, w, h, R) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (const px of [12, 72]) if (R() < .42) { x.fillStyle = R() < .8 ? '#ffc478' : '#cfe0ff'; x.fillRect(i * 128 + px, j * 128 + 34, 44, 62); x.fillStyle = '#000'; x.fillRect(i * 128 + px + 20, j * 128 + 34, 4, 62); x.fillRect(i * 128 + px, j * 128 + 62, 44, 4); } });
   panes.repeat.set(.25, .25);
   const facades = [['#d9d2c2', '#9c3b2e'], ['#c9b08c', '#6d4a32'], ['#e8e6de', '#2f6f6a'], ['#b7564a', '#e6d9bd']].map(([a, b]) => textured(facade(a, b), { emissive: '#ffffff', emissiveMap: panes, emissiveIntensity: 0 }));
-  const headGeo = new THREE.BoxGeometry(1, 1, 1), headM = new THREE.MeshStandardMaterial({ color: '#8e8c82', roughness: .9 });
   const soil = new THREE.MeshStandardMaterial({ color: '#66653f', roughness: 1, side: THREE.DoubleSide });
   const bankM = textured(canvasTex(256, 256, (x, w, h, R) => { x.fillStyle = '#6d7a3c'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const px = R() * w, py = R() * h, v = R(); x.strokeStyle = v < .12 ? '#9a9180' : v < .5 ? '#8a9448' : v < .8 ? '#57682c' : '#a59a5c'; x.lineWidth = 1 + R() * 2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (R() - .5) * 6, py + 4 + R() * 12); x.stroke(); } }));
 
@@ -88,10 +83,10 @@ export default function (world) {
 
   const walls = (s, side) => {
     if (!open(s) || T.gorge(s) || side === sideOf(s) || orchard(s, side) || scree(s, side) || (world.townAt?.(s) ?? 'farm') !== 'farm') return null;
-    const forced = within(WALLS, s); if (forced) return forced[2] === 'slope' ? [wallM, 6.5] : [ivyM, forced[2] === 'low' ? 2 : 3.6];
-    if (s > 20000 && s < 45000) return noise(s / 140, side * 6.1) > .6 ? [ivyM, 2.4] : null;
-    if (s > 95800 && s < 123500) return noise(s / 210, side * 4.4) > .62 ? [wallM, 6] : noise(s / 130, 9) > .7 ? [ivyM, 2.6] : null;
-    if (s > 66000 && s < 95800 || s > 147900 && s < 156000) return noise(s / 170, side * 2.2) > .6 ? [ivyM, 3.2] : null;
+    const forced = within(WALLS, s); if (forced) return forced[2] === 'slope' ? [wallM, 6.5] : [stoneM, forced[2] === 'low' ? 2 : 3.6];
+    if (s > 20000 && s < 45000) return noise(s / 140, side * 6.1) > .6 ? [stoneM, 2.4] : null;
+    if (s > 95800 && s < 123500) return noise(s / 210, side * 4.4) > .62 ? [wallM, 6] : noise(s / 130, 9) > .7 ? [stoneM, 2.6] : null;
+    if (s > 66000 && s < 95800 || s > 147900 && s < 156000) return noise(s / 170, side * 2.2) > .6 ? [stoneM, 3.2] : null;
     return null;
   };
   const wallHeight = (s, side) => { const w = walls(s, side); if (!w) return 0; const rise = ground(s, at_(s, side, 7)); if (within(WALLS, s)) return w[1]; return rise < 2.6 ? 0 : Math.min(w[1] * (.75 + noise(s / 45, 1.1) * .5), rise + 1.2); };
@@ -272,19 +267,17 @@ export default function (world) {
     if (here.length) { const K = new Kit(); for (const [, f] of here) f(K, at, group, q); const m = K.mesh(false); if (m) group.add(m); yield; }
 
     for (const side of [-1, 1]) {
-      const rows = [], ivy = [], heads = [], banks = [];
+      const rows = [], ivy = [], banks = [];
       const R = rng(q.i * 71 + side + 5);
       for (let s = s0; s <= s1 + .1; s += 4) {
         const v = Math.min(s, T.length - 1), w = walls(v, side), h = w ? wallHeight(v, side) : 0;
         rows.push(h ? { mat: w[0], pts: [[v, at_(v, side, 1.75), T.roadY(v) - .5], [v, at_(v, side, 1.95 + h * .12), T.roadY(v) + h], [v, at_(v, side, 2.5 + h * .12), T.roadY(v) + h + .05], [v, at_(v, side, 6), T.roadY(v) + Math.min(h - .3, ground(v, at_(v, side, 6)))]] } : null);
         banks.push(h && within(WALLS, v)?.[2] === 'slope' ? { pts: [[v, at_(v, side, 2.5 + h * .12), T.roadY(v) + h], [v, at_(v, side, 7), T.roadY(v) + h + 3.5 + noise(v / 17, 2) * 3], [v, at_(v, side, 12), T.roadY(v) + h + 7 + noise(v / 23, 8) * 5], [v, at_(v, side, 19), T.roadY(v) + Math.min(h + 4, ground(v, at_(v, side, 19))) - 2]] } : null);
-        if (h && w[0] === ivyM) for (let t = 0; t < 5; t++) { if (R() > noise(v / 30, side * 3) * 1.1) continue; const y = t < 3 ? h - R() * h * .35 : R() * h, size = .35 + R() * .6; ivy.push([v + R() * 4, at_(v, side, 1.8 + y * .12), T.roadY(v) + y - size * .4, size * .5, size, size * 1.5, -T.heading(v), new THREE.Color().setHSL(.22 + R() * .08, .25, .6 + R() * .3)]); }
-        if (h && w[0] === wallM && (s / 4 | 0) % 2 === 0) for (const f of [.35, .72]) heads.push([v + 2, at_(v, side, 1.83 + h * f * .12), T.roadY(v) + h * f, .26, .5, .5, -T.heading(v)]);
+        if (h && w[0] === stoneM) for (let t = 0; t < 5; t++) { if (R() > noise(v / 30, side * 3) * 1.1) continue; const y = t < 3 ? h - R() * h * .35 : R() * h, size = .35 + R() * .6; ivy.push([v + R() * 4, at_(v, side, 1.8 + y * .12), T.roadY(v) + y - size * .4, size * .5, size, size * 1.5, -T.heading(v), new THREE.Color().setHSL(.22 + R() * .08, .25, .6 + R() * .3)]); }
       }
-      for (const mat of [wallM, ivyM]) ribbon(mat, q, rows.map(r => r?.mat === mat ? r : null), (s, d, y) => [s / (mat === wallM ? 8 : 4), (y - T.roadY(clamp(s, 0, T.length - 1))) / (mat === wallM ? 4 : 2)]);
+      for (const mat of [wallM, stoneM]) ribbon(mat, q, rows.map(r => r?.mat === mat ? r : null), (s, d, y) => [s % 10200, y - T.roadY(clamp(s, 0, T.length - 1))]);
       ribbon(bankM, q, banks, (s, d, y) => [s / 7, (Math.abs(d) + y) / 7]);
       const m = q.inst(F.shrub, F.leaves, ivy); if (m) m.userData.shared = true;
-      { const m = q.inst(headGeo, headM, heads); if (m) m.userData.shared = true; }
       yield;
     }
 

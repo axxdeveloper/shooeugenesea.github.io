@@ -311,7 +311,7 @@ export default function (world) {
           const w = tall ? .62 + R() * .3 : mid ? .55 + R() * .45 : .35 + R() * .35, h = tall ? (kind === 2 ? 1.15 + R() * .45 : 1.3 + R() * .5) : w * (.85 + R() * .4);
           if (T.view(s, side) && e < 60 && y + F.conifers[kind].height * h > Y(s) + 1 && !tall) continue;
           const q = T.pos(clamp(v, 0, T.length - 1), d, P); if (world.hides(q.x, q.z, 2.5 * w, y + F.conifers[kind].height * h)) continue;
-          const tone = .62 + R() * .42; trees[kind].push([v, d, y - .35, w, h, w, R() * 6.3, new THREE.Color(tone * .95, tone, tone * .93)]);
+          const tone = .8 + R() * .36; trees[kind].push([v, d, y - .35, w, h, w, R() * 6.3, new THREE.Color(tone * .95, tone, tone * .93)]);
         }
         if (meadow > 0) for (let n = 0; n < 5; n++) { if (R() > meadow * .85) continue; const e = 2.4 + R() * R() * 34, d = at_(s, side, e), y = free(s + R() * 3, d, 1.8); if (y === null) continue; const size = .5 + R() * .8, tone = .9 + R() * .35; grass.push([s + R() * 3, d, y - .2, size, size * .6, size, R() * 6.3, new THREE.Color(tone * 1.7, tone * 1.35, tone * .75)]); }
       }

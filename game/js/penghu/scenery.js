@@ -5,6 +5,7 @@ import { Kit, NAME } from '../east/towns.js';
 import { streetPlan, Stamps, stampFront, stampLamp, uStreet } from '../east/street.js';
 import { C } from '../east/cfg.js';
 import { HOUSES } from './houses.js';
+import { farmed } from './fields.js';
 import { PLANTS, leafMat } from '../verge.js';
 
 const xz = (lat, lon) => [(lon - 121.4979022) * 111320 * Math.cos(23.8 * Math.PI / 180), (25.0766762 - lat) * 110700];
@@ -50,13 +51,13 @@ const RGB = new Map(), rgb = hex => { let c = RGB.get(hex); if (!c) RGB.set(hex,
 class Mass {
   constructor() { this.lit = []; this.p = []; this.u = []; this.c = []; this.o = [0, 0, 0]; this.cos = 1; this.sin = 0; }
   at(x, y, z, yaw) { this.o = [x, y, z]; this.cos = Math.cos(yaw); this.sin = Math.sin(yaw); }
-  quad(a, b, c, d, kind, hex) {
+  quad(a, b, c, d, kind, hex, shift = 0) {
     const span = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), U = UV[kind], col = rgb(hex), flat = kind === 'paint';
     const w = Math.max(span(a, b), span(d, c)), h = Math.max(span(a, d), span(b, c)), nx = flat ? 1 : Math.max(1, Math.ceil(w / 2.4)), ny = flat ? 1 : Math.max(1, Math.ceil(h / 2.4));
     const mix = (s, t) => [0, 1, 2].map(k => (a[k] + (b[k] - a[k]) * s) * (1 - t) + (d[k] + (c[k] - d[k]) * s) * t);
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const q = [mix(i / nx, j / ny), mix((i + 1) / nx, j / ny), mix((i + 1) / nx, (j + 1) / ny), mix(i / nx, (j + 1) / ny)];
-      const uw = (U[2] - U[0]) * Math.min(1, w / nx / 2.4), vh = (U[3] - U[1]) * Math.min(1, h / ny / 2.4), uv = [[U[0], U[1]], [U[0] + uw, U[1]], [U[0] + uw, U[1] + vh], [U[0], U[1] + vh]];
+      const uw = (U[2] - U[0]) * Math.min(1, w / nx / 2.4), vh = (U[3] - U[1]) * Math.min(1, h / ny / 2.4), u0 = U[0] + shift * Math.max(0, U[2] - U[0] - uw), uv = [[u0, U[1]], [u0 + uw, U[1]], [u0 + uw, U[1] + vh], [u0, U[1] + vh]];
       for (const n of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = q[n]; this.p.push(this.o[0] + x * this.cos + z * this.sin, this.o[1] + y, this.o[2] - x * this.sin + z * this.cos); this.u.push(...uv[n]); this.c.push(...col); }
     }
   }
@@ -163,11 +164,16 @@ const std = o => new THREE.MeshStandardMaterial({ roughness: .95, ...o });
 const LIT = std({ color: '#2d4656', emissive: '#ffbe62', emissiveIntensity: 0, side: THREE.DoubleSide });
 
 function shapes() {
-  const bloom = [];
-  for (let i = 0; i < 6; i++) {
-    const x = Math.cos(i * 2.4) * .34 * (i ? 1 : 0), z = Math.sin(i * 2.4) * .34 * (i ? 1 : 0), y = .24 + (i % 3) * .07;
-    bloom.push(colored(new THREE.CircleGeometry(.14, 7).rotateX(-Math.PI / 2 + .25).translate(x, y, z), '#ffc21a'), colored(new THREE.CircleGeometry(.09, 6).rotateX(-Math.PI / 2 + .25).translate(x, y + .012, z), '#d02c14'), colored(new THREE.ConeGeometry(.09, y, 4).translate(x, y / 2 - .02, z), '#6f8a3c'));
+  const B = rng(8), bp = [], bc = [], tri = ([a, b, c], hex) => { for (const q of (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) < 0 ? [a, c, b] : [a, b, c]) bp.push(...q), bc.push(...rgb(hex)); };
+  for (let i = 0; i < 40; i++) {
+    const a = B() * 6.3, r = Math.sqrt(B()) * .28, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .13 * (1 - (r / .34) ** 2) * (.4 + B() * .6), q = B() * 6.3, l = .09 + B() * .06;
+    tri([[x - Math.sin(q) * .045, y, z + Math.cos(q) * .045], [x + Math.cos(q) * l, y + .03, z + Math.sin(q) * l], [x + Math.sin(q) * .045, y, z - Math.cos(q) * .045]], B() < .5 ? '#2c5214' : '#46741f');
   }
+  for (let i = 0; i < 18; i++) {
+    const a = B() * 6.3, r = Math.sqrt(B()) * .29, x = Math.cos(a) * r, z = Math.sin(a) * r, y = .14 * (1 - (r / .34) ** 2) + .05 + B() * .05, tip = (B() - .5) * .012;
+    for (const [rad, lift, hex, n] of [[.026, 0, '#ffc400', 6], [.015, .005, '#a81404', 4]]) for (let k = 0; k < n; k++) { const u = k * 6.283 / n, w = (k + 1) * 6.283 / n; tri([[x, y + lift, z], [x + Math.cos(u) * rad, y + lift + tip * Math.cos(u) * 2, z + Math.sin(u) * rad], [x + Math.cos(w) * rad, y + lift + tip * Math.cos(w) * 2, z + Math.sin(w) * rad]], hex); }
+  }
+  const bloom = new THREE.BufferGeometry(); bloom.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bloom.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3)); bloom.setAttribute('normal', new THREE.Float32BufferAttribute(bp.map((v, k) => k % 3 === 1 ? 1 : 0), 3));
   const R = rng(5), tuft = [], col = [];
   for (let i = 0; i < 16; i++) {
     const a = R() * 6.3, r = R() * .2, h = .45 + R() * .4, lean = .12 + R() * .3, dx = Math.cos(a), dz = Math.sin(a), bx = dx * r, bz = dz * r;
@@ -176,7 +182,7 @@ function shapes() {
   }
   const grass = new THREE.BufferGeometry(); grass.setAttribute('position', new THREE.Float32BufferAttribute(tuft, 3)); grass.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); grass.setAttribute('normal', new THREE.Float32BufferAttribute(tuft.flatMap((v, i) => i % 3 === 1 ? 1 : 0), 3));
   const tree = mergeGeometries([colored(new THREE.CylinderGeometry(.13, .24, 2.6, 6).translate(0, 1.3, 0).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, .42, 0, 0, 0)), '#6d5a45'), colored(lumpy(new THREE.IcosahedronGeometry(1, 2), .3, 2.2).scale(2.5, .8, 1.5).translate(1.9, 2.9, 0), '#4f6b33'), colored(lumpy(new THREE.IcosahedronGeometry(1, 1), .35, 4.1).scale(1.4, .65, 1.1).translate(.4, 2.6, .2), '#425c2c')]);
-  return { bloom: mergeGeometries(bloom), grass, tree };
+  return { bloom, grass, tree };
 }
 const tints = a => a.map(h => new THREE.Color(h));
 const ONE = tints(['#ffffff', '#e9e9e0', '#fff6e8']);
@@ -185,7 +191,7 @@ export default function (world) {
   const T = world.T, P = {}, G = shapes();
   const [lx, lz] = xz(...LIGHT);
   const lite = matchMedia('(pointer: coarse)').matches;
-  const MAT = { bloom: std({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2a1800' }), grass: std({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2c2614' }), tree: std({ vertexColors: true, flatShading: true }) };
+  const MAT = { bloom: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#060701' }), grass: std({ vertexColors: true, side: THREE.DoubleSide, emissive: '#2c2614' }), tree: std({ vertexColors: true, flatShading: true }) };
   const town = std({ map: atlas(), vertexColors: true, side: THREE.DoubleSide });
   const ground = (x, z) => world.land.surface(x, z).h;
   const settled = s => C.SETTLE.some(([a, b]) => s >= a && s < b);
@@ -221,7 +227,7 @@ export default function (world) {
     const p = T.pos(s, side > 0 ? T.width(s) + 2.2 : -2.2, P);
     lamps.push({ s, x: p.x, z: p.z, yaw: -p.h - side * Math.PI / 2 });
   }
-  const fields = (s, side) => !settled(s) && !settled(s + 12) && open(s) && !reserved(s, side) && noise(s / 420, side * 2.3 + 9) > .4;
+  const fields = (s, side) => !settled(s) && !settled(s + 12) && open(s) && !reserved(s, side) && noise(s / 420, side * 2.3 + 9) > (farmed(s) ? -.1 : .4);
 
   function* build(q) {
     const { s0, s1, origin: o, group } = q, R = rng(q.i * 2917 + 5), lists = { bloom: [], grass: [], tree: [] }, M = new Mass(), K = new Stamps();
@@ -244,27 +250,36 @@ export default function (world) {
       M.at(x, y, z, Math.atan2(p.x - x, p.z - z) * .55 + (-p.h) * .45); temple(M);
     }
     yield;
-    const wall = (ax, az, bx_, bz_, h) => {
-      const L = Math.hypot(bx_ - ax, bz_ - az), n = Math.max(1, Math.round(L / 4.5)), tx = (bx_ - ax) / L, tz = (bz_ - az) / L;
+    const wall = (ax, az, bx_, bz_, h, hex = '#ffffff') => {
+      const L = Math.hypot(bx_ - ax, bz_ - az), n = Math.max(1, Math.round(L / (lite ? 2 : 1.2))), tx = (bx_ - ax) / L, tz = (bz_ - az) / L, ox = -tz, oz = tx, k = .26, k2 = .17;
+      const node = i => { const x = ax + (bx_ - ax) * i / n, z = az + (bz_ - az) * i / n, j = Math.abs(Math.sin(x * 12.9 + z * 78.2) * 437.5) % 1; return { x, z, y: q.groundAt(x, z), h: h + (noise(x * .55, z * .55) - .5) * .3 + (j - .5) * .2, j }; };
+      const P_ = (p, y, off) => [p.x + ox * off, y, p.z + oz * off];
+      const stone = (x, y, z, size, yaw) => { M.at(x, y, z, yaw); M.box(-size, size, -.04, size * 1.1, -size * .7, size * .7, 'dry', hex); M.at(0, 0, 0, 0); };
+      let open_ = true;
       for (let i = 0; i < n; i++) {
-        const x0 = ax + (bx_ - ax) * i / n, z0 = az + (bz_ - az) * i / n, x1 = ax + (bx_ - ax) * (i + 1) / n, z1 = az + (bz_ - az) * (i + 1) / n, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-        if (world.roadDist(mx, mz) < 3.2 || sacred(mx, mz)) continue;
-        const y0 = q.groundAt(x0, z0), y1 = q.groundAt(x1, z1); if (y0 < .9 || y1 < .9) continue;
+        const a = node(i), b = node(i + 1), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+        if (world.roadDist(mx, mz) < 3.2 || sacred(mx, mz) || a.y < .9 || b.y < .9) { open_ = true; continue; }
         M.at(0, 0, 0, 0);
-        const k = .26, k2 = .18, ox = -tz, oz = tx, P_ = (x, z, y, off) => [x + ox * off, y, z + oz * off];
-        M.quad(P_(x0, z0, y0 - .2, k), P_(x1, z1, y1 - .2, k), P_(x1, z1, y1 + h, k2), P_(x0, z0, y0 + h, k2), 'dry', '#ffffff');
-        M.quad(P_(x1, z1, y1 - .2, -k), P_(x0, z0, y0 - .2, -k), P_(x0, z0, y0 + h, -k2), P_(x1, z1, y1 + h, -k2), 'dry', '#ffffff');
-        M.quad(P_(x0, z0, y0 + h, k2), P_(x1, z1, y1 + h, k2), P_(x1, z1, y1 + h, -k2), P_(x0, z0, y0 + h, -k2), 'paint', '#aaa293');
-        if (i === 0) M.quad(P_(x0, z0, y0 - .2, -k), P_(x0, z0, y0 - .2, k), P_(x0, z0, y0 + h, k2), P_(x0, z0, y0 + h, -k2), 'dry', '#ffffff');
+        if (a.j > .91 && i > 0 && i < n - 1) {
+          for (let t = 0; t < 6; t++) { const u = (a.j * 97 + t * .37) % 1, v = (a.j * 53 + t * .61) % 1, off = (v - .5) * 1.5; stone(a.x + (b.x - a.x) * u + ox * off, q.groundAt(mx, mz), a.z + (b.z - a.z) * u + oz * off, .09 + .09 * ((u + v) % 1), v * 6.3); }
+          open_ = true; continue;
+        }
+        M.quad(P_(a, a.y - .2, k), P_(b, b.y - .2, k), P_(b, b.y + b.h, k2), P_(a, a.y + a.h, k2), 'dry', hex, a.j);
+        M.quad(P_(b, b.y - .2, -k), P_(a, a.y - .2, -k), P_(a, a.y + a.h, -k2), P_(b, b.y + b.h, -k2), 'dry', hex, b.j);
+        M.quad(P_(a, a.y + a.h, k2), P_(b, b.y + b.h, k2), P_(b, b.y + b.h, -k2), P_(a, a.y + a.h, -k2), 'paint', '#a89f8c');
+        if (open_) M.quad(P_(a, a.y - .2, -k), P_(a, a.y - .2, k), P_(a, a.y + a.h, k2), P_(a, a.y + a.h, -k2), 'dry', hex);
+        const nx = node(i + 1); if (i === n - 2 || nx.j > .91) M.quad(P_(b, b.y - .2, k), P_(b, b.y - .2, -k), P_(b, b.y + b.h, -k2), P_(b, b.y + b.h, k2), 'dry', hex);
+        open_ = false;
+        if (b.j < .4) stone(mx, (a.y + a.h + b.y + b.h) / 2, mz, .08 + b.j * .2, b.j * 20);
       }
     };
     const CW = 13, rows = lite ? 3 : 5;
     for (let s = Math.ceil(s0 / CW) * CW; s < s1; s += CW) for (const side of [-1, 1]) {
       if (!fields(s, side) || Math.abs(T.curve(s)) > 1 / 90) continue;
       for (let r = 0; r < rows; r++) {
-        const e = 5.5 + r * 8.5, h = 1.05 + noise(s / 90, r * 3.1) * .35, shift = (r % 2) * CW / 2;
-        const [ax, az] = at(s, side, e), [bx2, bz2] = at(s + CW, side, e); wall(ax, az, bx2, bz2, h);
-        if (r < rows - 1) { const [cx1, cz1] = at(s + shift, side, e), [dx, dz] = at(s + shift, side, e + 8.5); wall(cx1, cz1, dx, dz, h); }
+        const e = 5.5 + r * 8.5, h = (1.05 + noise(s / 90, r * 3.1) * .35) * (r || !farmed(s) ? 1 : .55), shift = (r % 2) * CW / 2;
+        const [ax, az] = at(s, side, e), [bx2, bz2] = at(s + CW, side, e); wall(ax, az, bx2, bz2, h, farmed(s) ? '#fff0d4' : '#ffffff');
+        if (r < rows - 1) { const [cx1, cz1] = at(s + shift, side, e), [dx, dz] = at(s + shift, side, e + 8.5); wall(cx1, cz1, dx, dz, h, farmed(s) ? '#fff0d4' : '#ffffff'); }
       }
     }
     yield;
@@ -272,7 +287,10 @@ export default function (world) {
       if (!open(s) || settled(s)) continue;
       for (const side of [-1, 1]) {
         const flowers = noise(s / 170, side * 3.1 + 7);
-        if (flowers > .56) for (let n = 0; n < (lite ? 4 : 9); n++) { const [x, z] = at(s + R() * 2.5, side, 1.1 + R() * R() * (flowers > .68 ? 4.2 : 3.6)), k = .65 + R() * .45; put('bloom', x, z, -.03, k, k, k, R() * 6.3, pick(ONE), .25); }
+        if (flowers > (farmed(s) ? .36 : .56) && R() < .7) {
+          const cs = s + R() * 2.5, ce = 5 - R() * R() * 3.6, dense = ce > 3.6 ? 7 : 3;
+          for (let n = 0; n < (lite ? dense * .5 : dense); n++) { const a = R() * 6.3, r = Math.sqrt(R()) * 1.1, [x, z] = at(cs + Math.cos(a) * r, side, clamp(ce + Math.sin(a) * r, 1, 5.1)), k = .6 + R() * .7; put('bloom', x, z, -.02, k, k, k, R() * 6.3, pick(ONE), .25); }
+        }
         for (let n = 0; n < (lite ? 1 : 2); n++) { const [x, z] = at(s + R() * 2.5, side, 1 + R() * R() * 26), k = .7 + R() * .7; put('grass', x, z, -.05, k, k, k, (R() - .5) * .9, pick(ONE), .3); }
       }
     }

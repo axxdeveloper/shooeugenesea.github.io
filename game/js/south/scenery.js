@@ -8,6 +8,7 @@ import { height } from '../east/erelief.js';
 import { cliffMat } from '../east/verge-e.js';
 import { getFlora } from '../central/flora.js';
 import { FOG, SIGHTS, SUSPENSION, UNSURE, ZONES } from './config.js';
+import { wallFace } from '../east/wallface.js';
 
 STYLES['s-town'] = { ...STYLES.hualien, fl: [2, 3], wid: [5, 9], set: [3.9, 4.6], gap: .16, walk: 1, back: .25, fence: 0, sign: .75, vsign: .35 };
 
@@ -19,12 +20,6 @@ const SHADE = [[85100, 85900], [111500, 115800]], TALL = [140930, 141360], GALLE
 const SCREES = [[43800, 43960], [47000, 47160], [94900, 95130], [56200, 56460], [62900, 63060], [105250, 105600], [106100, 106520], [108080, 108360], [110300, 110520], [118480, 118660], [120420, 120590]];
 const CLOUD = [[93, 2000], [101, 2430], [105, 2600], [109.5, 2450], [115, 1950], [122, 1750]];
 
-const concrete = () => canvasTex(512, 256, (x, w, h, R) => {
-  x.fillStyle = '#a5a39a'; x.fillRect(0, 0, w, h);
-  for (let i = 0; i < 5000; i++) { const v = 90 + R() * 110; x.fillStyle = `rgba(${v},${v},${v - 6},.28)`; x.fillRect(R() * w, R() * h, 1 + R() * 3, 1 + R() * 3); }
-  for (let i = 0; i < 70; i++) { const px = R() * w, py = R() * h * .7, g = x.createLinearGradient(0, py, 0, py + 40 + R() * 140); g.addColorStop(0, `rgba(48,46,38,${.14 + R() * .3})`); g.addColorStop(1, 'rgba(48,46,38,0)'); x.fillStyle = g; x.fillRect(px, py, 3 + R() * 16, 180); }
-  for (let i = 0; i < w; i += 128) { x.fillStyle = 'rgba(40,38,32,.5)'; x.fillRect(i, 0, 3, h); x.fillStyle = 'rgba(30,28,24,.8)'; for (const py of [120, 190]) { x.beginPath(); x.arc(i + 64, py, 5, 0, 7); x.fill(); } }
-});
 const dapple = () => canvasTex(256, 256, (x, w, h, R) => {
   x.clearRect(0, 0, w, h); x.fillStyle = 'rgba(6,14,10,.56)'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < 150; i++) { const px = R() * w, py = R() * h, r = 3 + R() * R() * 20; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); g.addColorStop(0, `rgba(0,0,0,${.5 + R() * .5})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2); } }
@@ -53,7 +48,7 @@ export default function (world) {
   if (!M.road.userData.lit) M.road.userData.lit = true, M.road.color.multiplyScalar(1.18);
   const rockM = cliffMat(), screeM = new THREE.MeshStandardMaterial({ map: rubble(), roughness: .95, side: THREE.DoubleSide, flatShading: true });
   const slideM = new THREE.MeshStandardMaterial({ map: rubble(), vertexColors: true, roughness: .95, side: THREE.DoubleSide, flatShading: true }), stoneM = new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true, color: '#a8a59c' });
-  const concM = new THREE.MeshStandardMaterial({ map: concrete(), roughness: .92, side: THREE.DoubleSide }), shadeM = new THREE.MeshBasicMaterial({ map: dapple(), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+  const concM = wallFace(), shadeM = new THREE.MeshBasicMaterial({ map: dapple(), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
   const brownM = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const redM = new THREE.MeshLambertMaterial({ color: '#b8412f', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const netM = new THREE.MeshLambertMaterial({ map: netTex(), transparent: false, alphaTest: .4, side: THREE.DoubleSide });
@@ -362,7 +357,7 @@ export default function (world) {
       const flip = list => side < 0 ? list : list.map(r => r && r.slice().reverse());
       ribbon(rockM, q, flip(rows), (s, d, y) => [s, y], true);
       ribbon(netM, q, flip(nets), (s, d, y) => [s / 3, y / 3]);
-      ribbon(concM, q, flip(walls.concrete), (s, d, y) => [s / 8, (y - Y(clamp(s, 0, T.length - 1))) / 4]);
+      ribbon(concM, q, flip(walls.concrete), (s, d, y) => [s % 10200, y - Y(clamp(s, 0, T.length - 1))]);
       for (const k of ['rock', 'green']) ribbon(rockM, q, flip(walls[k]), (s, d, y) => [s, y], true);
       const m = q.inst(F.shrub, F.leaves, tufts); if (m) m.userData.shared = true;
       yield;

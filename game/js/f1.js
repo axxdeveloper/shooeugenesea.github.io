@@ -315,7 +315,7 @@ export function makeF1(c1 = '#0a5a3a', c2 = '#e9ece6', c3 = '#c9302a', own = fal
     wheels.forEach((w, i) => w.piv.position.y = .336 + (i < 2 ? 1 : .6) * buzz * .0016);
     rubber.userData.blur.value = .11 * Math.min(1, Math.max(0, (v - 8) / 55));
     heat = brake && v > 12 ? Math.min(1, heat + dt * 1.8) : Math.max(0, heat - dt * .7); U.heat.value = heat; U.bodyM.value.copy(body.matrix); U.roll.value = (U.roll.value + v * dt * .6) % 997;
-    if (sky) { U.top.value.copy(sky.u.top.value); U.hor.value.copy(sky.u.hor.value); U.night.value = sky.night; }
+    if (sky) { U.top.value.copy(sky.u.top.value); U.hor.value.copy(sky.u.hor.value); U.night.value = sky.night; } if (behind?.tunnel) U.top.value.set('#3b3a36'), U.hor.value.set('#1c1b19'), U.night.value = Math.max(.7, U.night.value);
     U.blobs.value.forEach((b, i) => { const c = behind?.[i]; if (!c) return b.z = 0; const [dx, back, col] = c, side = dx < 0 ? -1 : 1; b.set(Math.max(-.9, Math.min(.9, dx / back * 2.6 - side * .3)), .3 - 3 / back, Math.min(.85, 6 / back), side); U.tint.value[i].set(col); });
     if (!hub) { const turn = Math.max(-.42, Math.min(.42, ay * .012)); helmet.rotation.set(Math.max(-.08, Math.min(.05, ax * .0022)), -turn, Math.max(-.16, Math.min(.16, ay * .0036))); const c = V(0, .66, .12); helmet.position.copy(c).sub(c.clone().applyEuler(helmet.rotation)); return; }
     const to = boost ? 1 : 0; if (open !== to) { open = Math.max(0, Math.min(1, open + (to ? 7 : -9) * dt)); drs(open); }

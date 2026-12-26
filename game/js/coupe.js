@@ -427,11 +427,12 @@ const instruments = () => {
       x.fillStyle = '#ffb347'; x.font = `700 34px ${FONT}`; x.textAlign = 'center'; x.fillText(gear, 396, 262);
     }
     if (look) {
-      mirrorAt = time; const night = sky?.night ?? 0, top = sky ? '#' + sky.u.top.value.getHexString() : '#7f9ab5', hor = sky ? '#' + sky.u.hor.value.getHexString() : '#c3cfd8';
+      mirrorAt = time; const tube = !!behind.tunnel, night = tube ? 1 : sky?.night ?? 0, top = sky ? '#' + sky.u.top.value.getHexString() : '#7f9ab5', hor = sky ? '#' + sky.u.hor.value.getHexString() : '#c3cfd8';
       x.save(); x.beginPath(); x.rect(0, 320, 512, 192); x.clip();
       const g = x.createLinearGradient(0, 320, 0, 410); g.addColorStop(0, top); g.addColorStop(1, hor); x.fillStyle = g; x.fillRect(0, 320, 512, 96);
       x.fillStyle = night > .5 ? '#0b0d0c' : '#34432f'; x.beginPath(); x.moveTo(0, 410); for (let i = 0; i <= 512; i += 32) x.lineTo(i, 402 + Math.sin(i * .045) * 9); x.lineTo(512, 512); x.lineTo(0, 512); x.fill();
       x.fillStyle = night > .5 ? '#151719' : '#54585a'; x.beginPath(); x.moveTo(216, 412); x.lineTo(296, 412); x.lineTo(470, 512); x.lineTo(42, 512); x.fill();
+      if (tube) { x.fillStyle = '#23221f'; x.fillRect(0, 320, 512, 92); x.fillStyle = '#5d5a50'; for (const k of [-1, 1]) { x.beginPath(); x.moveTo(256 + k * 42, 380); x.lineTo(256 + k * 256, 330); x.lineTo(256 + k * 256, 512); x.lineTo(256 + k * 214, 512); x.lineTo(256 + k * 42, 412); x.fill(); } x.fillStyle = '#0c0c0b'; x.fillRect(214, 380, 84, 32); x.fillStyle = '#fff1cf'; for (const [p, w, h] of [[.12, 5, 2], [.3, 9, 3], [.55, 16, 5], [.95, 28, 8]]) for (const k of [-1, 1]) x.fillRect(256 + k * (14 + 90 * p) - w / 2, 378 - 54 * p, w, h); }
       x.strokeStyle = night > .5 ? '#56584f' : '#d9d8c8'; x.lineWidth = 3; x.setLineDash([14, 12]); x.beginPath(); x.moveTo(256, 414); x.lineTo(256, 512); x.stroke(); x.setLineDash([]);
       for (const [dx, back, col] of [...behind].sort((a, b) => b[1] - a[1])) {
         const s = 260 / Math.max(3, back), px = 256 - dx * s * .9, py = 418 + s * 1.05, w = s * 1.72, h = s * 1.1;
