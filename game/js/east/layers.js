@@ -18,6 +18,7 @@ import guo3Scenery from '../guo3/scenery.js';
 import guo3nScenery from '../guo3n/scenery.js';
 import guo3cScenery from '../guo3c/scenery.js';
 import guo6Scenery from '../guo6/scenery.js';
+import guo10Scenery from '../guo10/scenery.js';
 import yangjinScenery from '../yangjin/scenery.js';
 import neicoastCoast from '../neicoast/coast.js';
 import neicoastScenery from '../neicoast/scenery.js';
@@ -33,7 +34,7 @@ import kinmenCoast from '../kinmen/coast.js';
 import lanyuScenery from '../lanyu/scenery.js';
 import kinmenScenery from '../kinmen/scenery.js';
 import kentingCoast from '../kenting/coast.js';
-import kentingScenery from '../kenting/scenery.js';
+import kentingScenery from '../kenting/scenery.js'; import sunmoonScenery from '../sunmoon/scenery.js';
 
-const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery, aliLight], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery, penghuFields], mazu: [mazuCoast, mazuScenery], lanyu: [lanyuCoast, lanyuScenery], kinmen: [kinmenCoast, kinmenScenery], kenting: [kentingCoast, kentingScenery] }[ROUTE];
+const own = { south: [southScenery], central: [gorge, scenery], ali: [aliScenery, aliLight], wuling: [wulingScenery], guo5: [guo5Scenery], guo3: [guo3Scenery], guo3n: [guo3nScenery], guo3c: [guo3cScenery], guo6: [guo6Scenery], guo10: [guo10Scenery], yangjin: [yangjinScenery], neicoast: [neicoastCoast, neicoastScenery], nanhui: [nanhuiCoast, nanhuiScenery], penghu: [penghuCoast, penghuScenery, penghuFields], mazu: [mazuCoast, mazuScenery], lanyu: [lanyuCoast, lanyuScenery], kinmen: [kinmenCoast, kinmenScenery], kenting: [kentingCoast, kentingScenery], sunmoon: [sunmoonScenery] }[ROUTE];
 export const extras = own ? [tunnel, verge, towns, ...own, hamlet] : [coastLayer, tunnel, verge, towns, marks, ...SUHUA ? [suhua] : []];

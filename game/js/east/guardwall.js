@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ROUTE } from './cfg.js';
 
 export const GUARD = ['south', 'central', 'wuling', 'ali', 'nanhui', 'neicoast', 'lanyu',
-  'kenting'].includes(ROUTE);
+  'kenting', 'sunmoon'].includes(ROUTE);
 export const MARK = { low: 10, cut: 10, curb: 10, seawall: 20, parapet: 20 };
 
 const PX = 64, ROW = 128, W = 2048;

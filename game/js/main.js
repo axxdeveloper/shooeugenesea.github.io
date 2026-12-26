@@ -48,7 +48,7 @@ import { sunUniforms, sunFrame, SUN_HEAD, SUN_SCENE } from './daylight.js';
 import { roadLook, paintLook, grime, POST_HEAD, POST_SCENE, POST_GRADE, postUniforms, postFrame } from './look.js';
 const $ = q => document.querySelector(q), store = { get(k, d) { try { return JSON.parse(localStorage.getItem('n2.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('n2.' + k, JSON.stringify(v)); } catch {} } };
 const fmt = t => { t = Math.round(t * 100) / 100; const h = t / 3600 | 0, m = (t / 60 | 0) % 60, s = (t % 60).toFixed(2).padStart(5, '0'); return h ? `${h}:${String(m).padStart(2, 0)}:${s}` : `${m}:${s}`; };
-const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'guo6', 'yangjin', 'neicoast', 'nanhui', 'penghu', 'mazu', 'lanyu', 'kinmen', 'kenting'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
+const ROUTE = new URLSearchParams(location.search).get('route'), EAST = ['east', 'nine', 'suhua', 'central', 'south', 'ali', 'wuling', 'guo5', 'guo3', 'guo3n', 'guo3c', 'guo6', 'guo10', 'yangjin', 'neicoast', 'nanhui', 'penghu', 'mazu', 'lanyu', 'kinmen', 'kenting', 'sunmoon'].includes(ROUTE), E = EAST ? await import('./east/index.js') : null;
 const ROAD = E ? null : await (await fetch('route.json')).json(), T = E ? await E.loadTrack(ROUTE) : new Track(ROAD), course = new Course(T, E ? [] : await (await fetch('rest.json')).json()), ramps = E ? null : loadRamps(T, await (await fetch('ramps.json')).json());
 if (!E) install(T, course);
 let plain = null;

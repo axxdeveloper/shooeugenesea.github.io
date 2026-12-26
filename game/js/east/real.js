@@ -12,9 +12,9 @@ export const earth = () => {
   return earthM = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, side: THREE.DoubleSide });
 };
 
-const TONE = { kenting: [.82, 1.08],
+const TONE = { sunmoon: [.82, 1.06], kenting: [.82, 1.08],
   lanyu: [.92, 1.02], kinmen: [.74, 1.1],
-  mazu: [.74, 1.12], penghu: [.82, 1.1], penghu: [.5, 1.2], guo6: [.74, 1.08], guo3c: [.72, 1.08], nanhui: [.72, 1.08], guo3n: [.72, 1.08], guo3: [.72, 1.08], neicoast: [.7, 1.08], guo5: [.72, 1.08], yangjin: [.7, 1.08], wuling: [.7, 1.1], ali: [.66, 1.14], south: [.7, 1.12], central: [.7, 1.1] };
+  mazu: [.74, 1.12], penghu: [.82, 1.1], penghu: [.5, 1.2], guo6: [.74, 1.08], guo10: [.74, 1.08], guo3c: [.72, 1.08], nanhui: [.72, 1.08], guo3n: [.72, 1.08], guo3: [.72, 1.08], neicoast: [.7, 1.08], guo5: [.72, 1.08], yangjin: [.7, 1.08], wuling: [.7, 1.1], ali: [.66, 1.14], south: [.7, 1.12], central: [.7, 1.1] };
 export function grade(route) {
   const [keep, warm] = TONE[route];
   THREE.ShaderChunk.opaque_fragment = `if (outgoingLight.g > outgoingLight.r && outgoingLight.g > outgoingLight.b && outgoingLight.r > outgoingLight.b * .9) {
